@@ -1,4 +1,5 @@
 /* Cards: the device cards, their lines and chips, and the Cards view (split out of 02-views.js, which re-exports it). */
+import { openPorts } from './views-ports.js';
 import { respText } from './11-contacts.js';
 import { linkKind } from './links.js';
 import { fold, registeredOnly, dirLocOf, vmsOn, GONE_FILTERS, goneFrom, typeText, REVIEW, addedTime, listCountShown, closeMoreOnPick, evEl, twinsOf, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, lastSeenOf, GRAPH_STALE_DAYS, GRAPH_TYPES, joinBadges, SYNC, scanOld, relIndex, FIELD_LAYOUT, warrantyState, dayText, agoText, COMPLIANCE, isAttached, markHtml, handHtml, TYPE_FIELDS, hasPorts, $, LOCS, STATUS, TYPES, byId, esc, filtered, objs, relsOf, st, syncChip, tico, used, noMatchHtml } from './01-core.js';
@@ -156,7 +157,8 @@ function rowChips(o, idx){
   if (twinOf(o)) out.push(String(twinChip(o))); else if (twinsOf(o).length) out.push(String(twinsChip(o)));
   const gp = graphProblem(o); if (gp) out.push(gp);
   const h = hostOf(o, idx); if (h && ((!o.user && h.user) || (!o.loc && h.loc))) out.push(String(html`<span class="chip via" title="User and location come from ${h.name}, the device it is attached to">via ${h.name}</span>`));
-  if ((['switch', 'patch', 'router', 'firewall'].includes(o.type) || hasPorts(o)) && (+o.ports || +o.sfp)){ const pt = cardLine(o, 'ports', idx)[1]; if (pt) out.push(String(html`<span class="chip">${pt}</span>`)); }
+  /* The ports in use, a link to the device's Ports tab. */
+  if ((['switch', 'patch', 'router', 'firewall'].includes(o.type) || hasPorts(o)) && (+o.ports || +o.sfp)){ const pt = cardLine(o, 'ports', idx)[1]; if (pt) out.push(String(hasPorts(o) ? html`<button type="button" class="chip chip-go" data-goports="${o.id}" title="${`The ports of ${o.name}: ${pt}`}">${used(o)}/${(+o.ports || 0) + (+o.sfp || 0)} ports →</button>` : html`<span class="chip">${pt}</span>`)); }
   if (o.handAt && Date.parse(o.handAt) > SYNC.time) out.push(handHtml(o));
   return out;
 }
@@ -350,6 +352,12 @@ document.addEventListener('click', e => {
   const c = evEl(e).closest && evEl(e).closest('#view [data-resolve]'); if (!c) return;
   e.preventDefault(); e.stopImmediatePropagation();
   resolveModal(c.dataset.resolve.split(',').map(byId).filter(Boolean));
+}, true);
+/* The ports chip of a switch opens its Ports tab instead of the card. */
+document.addEventListener('click', e => {
+  const c = evEl(e).closest && evEl(e).closest('#view [data-goports]'); if (!c) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  openPorts(c.dataset.goports);
 }, true);
 /* Up and down arrows move between the rows of the list (to each row's name, which Enter opens). */
 document.addEventListener('keydown', e => {

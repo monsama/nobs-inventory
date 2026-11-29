@@ -18,7 +18,7 @@ import { goneAllWith } from './gone.js';
 import { twinsOf, portRangeError, portValue, pickHand, twinOf, setByHand, joinBadges, GRAPH_TYPES, hiddenOf, lsLive, SCAN_ONLY, isAttached, MODELS, FIELD_LAYOUT, KIND_HINTS, patchPort, TYPE_FIELDS, VLANS, releaseRetiredPort, feedLinked, vlanLabel, hasPorts, used, registeredOnly, $, FIELD_LABEL, HISTORY, KINDS, LS_ON, STATUS, TYPES, byId, hist, now, objs, pathUp, pfxOf, portLabel, rels, relsOf, rid, st, tico, toast } from './01-core.js';
 import { SERVER, coloursModal, queueServerSave, render, renderStatus, view } from './07-render.js';
 import { showOnPlan } from './20-plans.js';
-import { openSettings, pickLocTexts, RACKABLE, ensureUser, isAdmin, personById, checkAddress, rackCheck, rackFields, rackLocFollow, rackTopUsed, who } from './04-settings.js';
+import { applyRole, openSettings, pickLocTexts, RACKABLE, ensureUser, isAdmin, personById, checkAddress, rackCheck, rackFields, rackLocFollow, rackTopUsed, who } from './04-settings.js';
 import { newObjModal } from './05-new-object.js';
 import { joinCardsAvailable, openObj } from './02-views.js';
 import { sheetModal } from './08-sheets.js';
@@ -29,7 +29,7 @@ import { timelinePanel, bindTimeline } from './29-timeline.js';
 import { html, rawHtml } from './html.js';
 import { anyOutlets, bindPatchPanel, patchPanel } from './24-patch.js';
 import { cordTarget, findOutlet, outletLabel, outletOf, panelPortNo } from './cabling.js';
-import { portSetupError } from './views-ports.js';
+import { openPorts, plugOf, portSetupError, portsInto } from './views-ports.js';
 import { HOST_KINDS, PORT_KINDS, kindProblem, linkKind, relationProblem } from './relations.js';
 /* The device page: its fields, the panels beside them (links, maintenance, photos, software, responsibles, contracts,
    relations, path to the network, history, timeline), and retiring or deleting a device. */
@@ -179,8 +179,8 @@ export function purgeModal(o){
   modal(html`<div class="mh">Delete ${o.name}?</div>
     <div class="mb"><p class="note">This removes the device, its relations and its history for good. Retire keeps the record instead. Devices that were plugged into it or mounted on top of it stay, without that link.</p>
     ${fromLs ? html`<p class="fieldnote warn">Lansweeper still has this device: its next push adds it again, as a new device with a new code. To keep it out, retire it and exclude it from the sync instead.</p>` : ''}</div>
-    <div class="mf">${fromLs ? html`<button id="pgOk" class="danger-text">Delete permanently</button><span class="grow"></span>` : ''}<button id="pgCancel">Cancel</button>${fromLs ? html`<button id="pgExcl" class="primary">Retire and exclude</button>` : html`<button id="pgOk" class="danger-text">Delete permanently</button>`}</div>`, 'sm');
-  $('#pgCancel').onclick = closeModal;
+    <div class="mf">${fromLs ? html`<button id="pdOk" class="danger-text">Delete permanently</button><span class="grow"></span>` : ''}<button id="pdCancel">Cancel</button>${fromLs ? html`<button id="pgExcl" class="primary">Retire and exclude</button>` : html`<button id="pdOk" class="danger-text">Delete permanently</button>`}</div>`, 'sm');
+  $('#pdCancel').onclick = closeModal;
   const ex = $('#pgExcl');
   if (ex) ex.onclick = () => {
     const was = snapshot([o, ...objs.filter(x => x.ontop === o.id)]), relsWas = [...rels];
@@ -190,7 +190,7 @@ export function purgeModal(o){
     closeModal(); render();
     toastUndo(`${o.name} is retired and excluded: Lansweeper will not add it again`, () => { restoreSnapshot(was, 'Retire and exclude undone by ' + who()); for (const r of relsWas) if (!rels.includes(r)) rels.push(r); ctsBack(); render(); });
   };
-  $('#pgOk').onclick = () => { deleteObject(o.id); closeModal(); toast(`${o.name} deleted`); };
+  $('#pdOk').onclick = () => { deleteObject(o.id); closeModal(); toast(`${o.name} deleted`); };
 }
 /* Removes a device (or a record in Pending devices) for good: its relations, its history, rack and on-top links to it, and its
    tab. Records merged into it stay ignored. No Undo. */
@@ -341,24 +341,26 @@ export function renderObj(o){
   const srcHtml = sourcesPanel(o);
   const seen = lastSeenOf(o), hostRel = rs.find(x => x.out && isAttached(x.r.kind));
   const owner = !o.user && registeredOnly(o) && o.graph && !o.graph.gone ? o.graph.ownerName || o.graph.owner || '' : '';
+  /* The switch and port it is plugged into, one click to that port. */
+  const plug = plugOf(o);
   const facts = [['User', o.user || (hostRel && hostRel.other.user) || (owner ? owner + ' (Intune)' : ''), o.user ? '' : hostRel && hostRel.other.user ? 'From ' + hostRel.other.name : owner ? 'Owner as Intune names them: a personal device, only registered in Entra' : ''],
-    ['Location', o.loc || (hostRel && hostRel.other.loc) || ''], ['IP', o.ip || ''], ['Last seen', seen ? agoText(seen.day) : '', seen ? `${seen.at} by ${seen.src}` : '']];
+    ['Location', o.loc || (hostRel && hostRel.other.loc) || ''], ...(plug ? [['Network', `${plug.sw.name} · ${pfxOf(plug.sw) + plug.port}${plug.via ? ` (behind ${plug.via.name})` : ''}`, `${plug.via ? `Behind ${plug.via.name}, on` : 'Plugged into'} ${plug.sw.name}, port ${pfxOf(plug.sw) + plug.port}: open its ports`]] : []), ['IP', o.ip || ''], ['Last seen', seen ? agoText(seen.day) : '', seen ? `${seen.at} by ${seen.src}` : '']];
   /* The sources it has been in, the ones that no longer list it marked gone (with when, in the tooltip). */
   const srcs = o.status === 'retired' ? [] : sourcesOf(o);
   if (srcs.length) facts.push(['Sources', srcs.length > 1 && srcs.every(x => x.gone) ? 'Gone from all' : srcs.map(x => x.gone ? `${x.src === 'ad' ? 'AD' : x.name} gone` : (x.src === 'ad' ? 'AD' : x.name)).join(' · '),
     srcs.map(x => `${x.name}: ${x.gone ? 'gone, ' + x.when : 'lists it'}`).join('\n')]);
-  const TABS = [['details', 'Details', 0], ['relations', 'Relations', rs.length], ...(srcHtml ? [['sources', 'Sources', 0]] : []), ['history', 'History', 0]];
-  /* A device with ports (a switch, router, firewall): its port view one click away, with the ports in use. A link to
-     another view, not a tab of this page: the arrow keys pass it by. */
+  /** @type {[string, string, number|string][]} */ const TABS = [['details', 'Details', 0], ['relations', 'Relations', rs.length], ...(srcHtml ? [/** @type {[string, string, number]} */ (['sources', 'Sources', 0])] : []), ['history', 'History', 0]];
+  /* A device with ports (a switch, router, firewall): its ports are a tab of its own page, with the ports in use. */
   const portsUsed = hasPorts(o) ? used(o) : 0;   /* as the List counts them: the ports with a device, and linked LAGs */
   const total = (+o.ports || 0) + (+o.sfp || 0);
-  const portsBtn = hasPorts(o) && (total > 0 || ['switch', 'router', 'firewall'].includes(o.type)) ? html`<button type="button" class="otab otab-go" data-portsgo title="${`The ports of ${o.name}: what is plugged in where, port groups and port setup (Network → Ports)`}">Ports${total ? html` <span class="cnt">${portsUsed} of ${total}</span>` : ''} <span aria-hidden="true">→</span></button>` : '';
+  const portsTab = hasPorts(o) && (total > 0 || ['switch', 'router', 'firewall'].includes(o.type));
+  if (portsTab) TABS.splice(1, 0, ['ports', 'Ports', total ? `${portsUsed} of ${total}` : 0]);
   /* Another device opens on Details, as a new record does; the tab picked stays while this one is redrawn. */
   if (st.objTabFor !== o.id){ st.objTab = 'details'; st.objTabFor = o.id; }
   const tab = TABS.some(t => t[0] === st.objTab) ? st.objTab : 'details';
   $('#view').innerHTML = html`${rawHtml(reviewBanner(o))}${twinBanner(o)}${retiredBar}<div class="obj otabbed${o.status === 'retired' ? ' is-retired' : ''}" data-otab="${tab}">
-    <div class="ofacts" aria-label="Key facts">${facts.map(([k, v, t]) => html`<span class="of"><small>${k}</small>${k === 'User' && o.uid && o.user ? html`<button type="button" class="link of-person" data-showperson="${o.uid}" title="${o.user}'s devices">${v}</button>` : html`<span title="${t || v}">${v || '-'}</span>`}</span>`)}</div>
-    <div class="otabs"><div class="otablist" role="tablist" aria-label="Parts of the device page">${TABS.map(([k, l, n]) => html`<button type="button" role="tab" class="otab${tab === k ? ' on' : ''}" data-otabgo="${k}" aria-selected="${String(tab === k)}" tabindex="${tab === k ? '0' : '-1'}">${l}${n ? html` <span class="cnt">${n}</span>` : ''}</button>`)}</div>${portsBtn}</div>
+    <div class="ofacts" aria-label="Key facts">${facts.map(([k, v, t]) => html`<span class="of"><small>${k}</small>${k === 'User' && o.uid && o.user ? html`<button type="button" class="link of-person" data-showperson="${o.uid}" title="${o.user}'s devices">${v}</button>` : k === 'Network' && plug ? html`<button type="button" class="link of-person of-net mono" data-netport="${plug.sw.id}" title="${t}">${v}</button>` : html`<span title="${t || v}">${v || '-'}</span>`}</span>`)}</div>
+    <div class="otabs"><div class="otablist" role="tablist" aria-label="Parts of the device page">${TABS.map(([k, l, n]) => html`<button type="button" role="tab" class="otab${tab === k ? ' on' : ''}" data-otabgo="${k}" aria-selected="${String(tab === k)}" tabindex="${tab === k ? '0' : '-1'}">${l}${n ? html` <span class="cnt">${n}</span>` : ''}</button>`)}</div></div>
     <section class="opane ogrid" data-pane="details"><div class="col">
       <div class="panelbox"><div class="hdr">Properties</div><div class="form props${edit ? "" : " ro"}" data-edit>${fields.map(row)}
         ${rawHtml(rackFields(o))}
@@ -371,6 +373,7 @@ export function renderObj(o){
       ${o.type === 'patch' ? patchPanel(o) : ''}
       ${extras(o)}
     </div></section>
+    ${portsTab ? html`<section class="opane" data-pane="ports"><div id="objPorts"></div></section>` : ''}
     <section class="opane ogrid" data-pane="relations"><div class="col">
       <div class="panelbox"><div class="hdr">Relations <span class="cnt">${rs.length || 'none'}</span></div>
         <div class="relist" data-edit>${rs.length ? byGroup.map((x, i) => html`${groupHead(i)}<div class="relrow"><span class="k">${x.label}</span><span class="t">${rawHtml(tico(x.other.type,'tico sm'))}<a class="link" data-open="${x.other.id}">${x.other.name}</a>${x.other.status === 'retired' ? html`<span class="chip warn" title="${x.other.name} is retired: remove the link, or link the device it is with now">retired</span>` : goneAllWith(x.other, st.lsPresence) ? html`<span class="chip warn" title="No source knows ${x.other.name} any more">gone</span>` : ''}${x.r.src === 'Lansweeper' ? html`<span class="chip src-ls" title="Made by the Lansweeper sync: it follows what Lansweeper sees (a link set by hand never changes)">Lansweeper</span>` : ''}${x.r.kind === 'connected' && outletOf(byId(x.r.to), x.r.port) ? html`<span class="chip" title="${outletLabel({...outletOf(byId(x.r.to), x.r.port), panel: byId(x.r.to), port: x.r.port})}">Outlet ${outletOf(byId(x.r.to), x.r.port).name}</span>` : ''}${x.r.lag == null && PORT_KINDS.includes(x.r.kind) && (hasPorts(byId(x.r.to)) || byId(x.r.to).type === 'patch') ? html`${rawHtml(comboHtml(String(html`<input id="rp_${x.r.id}" class="rport mono" data-rport="${x.r.id}" data-combo="port" data-port-to="${x.r.to}" value="${x.r.port ?? ''}" placeholder="Port" aria-label="Port on ${x.other.name}: type one, or pick a free port">`), 'rp_' + x.r.id).replace('<div class="combo">', '<div class="combo rportbox">'))}<span class="rvlan">${x.r.vlan ? html`<span class="chip" title="VLAN ${vlanLabel(x.r.vlan)}">VLAN ${vlanLabel(x.r.vlan)}</span>` : ''}</span>` : html`${x.port ? html`<span class="p">${x.out ? '' : 'on '}${x.port}</span>` : ''}${x.r.vlan ? html`<span class="chip">VLAN ${vlanLabel(x.r.vlan)}</span>` : ''}`}</span><button class="icon ghost" data-delrel="${x.r.id}" title="Remove relation" aria-label="Remove relation">×</button></div>`) : html`<p class="note lempty">${isAdmin() ? 'No relations yet.' : 'No relations.'}</p>`}</div>
@@ -388,8 +391,11 @@ export function renderObj(o){
     </div>`;
 
   /* From here on: the controls of the page are wired. */
+  /* The Ports tab is drawn when it is shown (its port picked stays while the page is redrawn), locked for a viewer as the
+     rest of the page is. */
+  const drawPorts = () => { const h = /** @type {HTMLElement|null} */ ($('#objPorts')); if (h && !h.childElementCount){ portsInto(o, h, { embedded: true }); applyRole(); } };
   /* The tabs: a click or the arrow keys pick one. */
-  { const bar = $('#view .otabs'), go = k => { st.objTab = k; const ob = $('#view .obj'); if (ob) ob.dataset.otab = k;
+  { const bar = $('#view .otabs'), go = k => { st.objTab = k; const ob = $('#view .obj'); if (ob) ob.dataset.otab = k; if (k === 'ports') drawPorts();
       bar.querySelectorAll('[data-otabgo]').forEach(b => { const on = b.dataset.otabgo === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }); };
     if (bar){ bar.querySelectorAll('[data-otabgo]').forEach(b => b.addEventListener('click', () => go(b.dataset.otabgo)));
       bar.addEventListener('keydown', e => { if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
@@ -420,7 +426,8 @@ export function renderObj(o){
       });
     }; }
   /* Ports: the port view of this device. */
-  { const pb = $('#view [data-portsgo]'); if (pb) pb.onclick = () => { if (st.portsDevice !== o.id) st.portNo = null; st.portsDevice = o.id; st.tab = 'net'; view(); }; }
+  { const np = /** @type {HTMLElement|null} */ ($('#view [data-netport]')); if (np && plug) np.onclick = () => openPorts(plug.sw.id, typeof plug.port === 'number' ? plug.port : null); }
+  if (portsTab && tab === 'ports') drawPorts();
   /* + Add a relation opens the form, and it stays open on every device until the page is reloaded. */
   { const ob = $('#arOpen'); if (ob) ob.onclick = () => { st.relAdd = true; ob.parentElement.hidden = true; for (const id of ['arRow', 'arOutletRow']){ const r = document.getElementById(id); if (r) r.hidden = false; } const k = $('#arKind'); if (k) k.focus(); }; }
   /* Hide: an empty panel goes back to the Add line. */
@@ -486,6 +493,7 @@ export function renderObj(o){
   }));
   /* A panel stays open or closed as the person left it. The choice is kept in this browser, by the panel's title. */
   $('#view').querySelectorAll('.obj .panelbox > .hdr').forEach(h => {
+    if (h.closest('#objPorts')) return;
     h.classList.add('sechdr'); h.setAttribute('role', 'button'); h.tabIndex = 0;
     const key = h.dataset.key || (h.childNodes[0] ? h.childNodes[0].textContent : h.textContent).trim();
     const closed = !!collapsedPanels()[key];

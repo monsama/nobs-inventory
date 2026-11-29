@@ -97,9 +97,10 @@ try {
   await p.keyboard.press('Escape');
   await p.waitForSelector('#gsList[hidden]', { state: 'attached' });
 
-  // 8. Ports opens on the switch, not on the server that comes first
-  await core(async () => { const c = await import('/js/01-core.js'); c.st.portsDevice = null; try { localStorage.removeItem('ni-ports-device'); } catch { /* not kept */ } });
+  // 8. Ports opens on every switch as a card; one click opens its ports
+  await core(async () => { const c = await import('/js/01-core.js'); c.st.portsDevice = null; });
   await p.click('#tabsbar [data-tab=net]');
+  await p.click('#view [data-swgo="sw1"]');
   assert.equal(await p.inputValue('#portsDevice'), 'sw1');
 
   // 9. New object on the switch's page: plugged into it, the port picked from the free ones, a taken one said at the field

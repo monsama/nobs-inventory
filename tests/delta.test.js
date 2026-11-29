@@ -62,12 +62,13 @@ test('since: only what changed, deletes named, and the page copy patched to what
     const mine = applyDelta(structuredClone(sv), d), whole = (await srv.call('GET', '/api/state', { cookie: site.cookie })).json;
     assert.deepEqual(mine.objs.map(o => o.id).sort(), whole.objs.map(o => o.id).sort());
     assert.deepEqual(mine.rels, whole.rels); assert.deepEqual(mine.history, whole.history);
-    // and moving out again: named as gone, with its connection and history
+    // and moving out again: everything they see again, without it (a deletion would name a device of another site,
+    // and whether they had it is not known)
     sv = whole;
     const s6 = loadState(srv.db); s6.objs.find(o => o.id === 'z1').loc = 'ZH / 1'; saveState(srv.db, s6);
     d = (await srv.call('GET', `/api/state?since=${sv.cseq}`, { cookie: site.cookie })).json;
-    assert.deepEqual(d.dels.map(x => x.join('|')).sort(), ['history|z1', 'object|z1', 'rel|r1']);
-    assert.ok(!JSON.stringify(d.puts).includes('ZH / 1'), 'nothing of the other site');
+    assert.ok(!d.delta); assert.deepEqual(d.objs.map(o => o.id), ['o1']); assert.deepEqual(d.rels, []);
+    assert.ok(!JSON.stringify(d).includes('ZH / 1'), 'nothing of the other site');
     // their own account changed (other sites): everything again
     const s7 = loadState(srv.db); s7.users.find(u => u.id === 'v2').sites = ['ZH']; saveState(srv.db, s7);
     assert.ok(!(await srv.call('GET', `/api/state?since=${sv.cseq}`, { cookie: site.cookie })).json.delta);

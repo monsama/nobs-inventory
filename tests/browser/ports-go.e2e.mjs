@@ -28,16 +28,18 @@ try {
   await p.waitForSelector('#cards .lrow');
   const open = id => p.evaluate(async id => (await import('/js/02-views.js')).openObj(id), id);
   await open('pc'); await p.waitForSelector('.otabs');
-  assert.equal(await p.locator('[data-portsgo]').count(), 0, 'a PC has no Ports');
-  await open('s1'); await p.waitForSelector('[data-portsgo]');
-  assert.match(await p.textContent('[data-portsgo]'), /Ports 2 of 26/);
+  assert.equal(await p.locator('[data-otabgo="ports"]').count(), 0, 'a PC has no Ports');
+  //    a switch's ports are a tab of its own page, with the ports in use
+  await open('s1'); await p.waitForSelector('[data-otabgo="ports"]');
+  assert.match(await p.textContent('[data-otabgo="ports"]'), /Ports 2 of 26/);
   if (process.env.SHOT) await p.locator('.otabs').screenshot({ path: process.env.SHOT });
-  await p.click('[data-portsgo]');
-  await until(p, () => !!document.querySelector('#portsDevice') && document.querySelector('#portsDevice').value === 's1');
+  await p.click('[data-otabgo="ports"]');
+  await p.waitForSelector('#objPorts .port');
+  assert.equal(await p.$$eval('#objPorts .port', b => b.length), 26);
   // another switch opens on its own ports
-  await open('s2'); await p.waitForSelector('[data-portsgo]');
-  await p.click('[data-portsgo]');
-  await until(p, () => !!document.querySelector('#portsDevice') && document.querySelector('#portsDevice').value === 's2');
+  await open('s2'); await p.waitForSelector('[data-otabgo="ports"]');
+  await p.click('[data-otabgo="ports"]');
+  await until(p, () => document.querySelectorAll('#objPorts .port').length === 8);
   assert.deepEqual(errors, []);
   console.log('ports go: ok');
 } finally { await browser.close(); server.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); }

@@ -16,10 +16,14 @@ export const scopeKey = sc => (!sc ? '' : sc.own ? 'own:' + sc.own : 'sites:' + 
 /* Cuts an inventory down to what the scope sc (from scopeOf) lets a viewer see: changes s in place and returns it; no
    scope leaves it whole. Someone who sees only their own devices also gets no contracts or licences, and of the people
    only themselves and the admins. */
+/* A device's switch port as Lansweeper sees it, left out when that switch is one the viewer does not see (its id would
+   be told). A copy is made; the device itself is not changed. */
+export const cutPlug = (o, seen) => o && o.feed && o.feed.plug && o.feed.plug.to && !seen(o.feed.plug.to) ? { ...o, feed: { ...o.feed, plug: undefined } } : o;
 export function scopeState(s, sc) {
   if (!sc) return s;
   s.objs = (s.objs || []).filter(o => inScope(o, sc));
   const ids = new Set(s.objs.map(o => o.id));
+  s.objs = s.objs.map(o => cutPlug(o, id => ids.has(id)));
   s.rels = (s.rels || []).filter(r => ids.has(r.from) && ids.has(r.to));
   s.history = Object.fromEntries(Object.entries(s.history || {}).filter(([k]) => ids.has(k)));
   /* Floor plans: those of the sites they see (a plan names its site); none for someone who sees only their own devices. */
