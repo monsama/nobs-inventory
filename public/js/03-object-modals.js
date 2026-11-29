@@ -18,7 +18,7 @@ import { goneAllWith } from './gone.js';
 import { twinsOf, portRangeError, portValue, pickHand, twinOf, setByHand, joinBadges, GRAPH_TYPES, hiddenOf, lsLive, SCAN_ONLY, isAttached, MODELS, FIELD_LAYOUT, KIND_HINTS, patchPort, TYPE_FIELDS, VLANS, releaseRetiredPort, feedLinked, vlanLabel, hasPorts, used, registeredOnly, $, FIELD_LABEL, HISTORY, KINDS, LS_ON, STATUS, TYPES, byId, hist, now, objs, pathUp, pfxOf, portLabel, rels, relsOf, rid, st, tico, toast } from './01-core.js';
 import { SERVER, coloursModal, queueServerSave, render, renderStatus, view } from './07-render.js';
 import { showOnPlan } from './20-plans.js';
-import { openSettings, pickLocTexts, RACKABLE, ensureUser, isAdmin, personById, checkAddress, rackCheck, rackFields, rackLocFollow, rackTopUsed, who } from './04-settings.js';
+import { applyRole, openSettings, pickLocTexts, RACKABLE, ensureUser, isAdmin, personById, checkAddress, rackCheck, rackFields, rackLocFollow, rackTopUsed, who } from './04-settings.js';
 import { newObjModal } from './05-new-object.js';
 import { joinCardsAvailable, openObj } from './02-views.js';
 import { sheetModal } from './08-sheets.js';
@@ -179,8 +179,8 @@ export function purgeModal(o){
   modal(html`<div class="mh">Delete ${o.name}?</div>
     <div class="mb"><p class="note">This removes the device, its relations and its history for good. Retire keeps the record instead. Devices that were plugged into it or mounted on top of it stay, without that link.</p>
     ${fromLs ? html`<p class="fieldnote warn">Lansweeper still has this device: its next push adds it again, as a new device with a new code. To keep it out, retire it and exclude it from the sync instead.</p>` : ''}</div>
-    <div class="mf">${fromLs ? html`<button id="pgOk" class="danger-text">Delete permanently</button><span class="grow"></span>` : ''}<button id="pgCancel">Cancel</button>${fromLs ? html`<button id="pgExcl" class="primary">Retire and exclude</button>` : html`<button id="pgOk" class="danger-text">Delete permanently</button>`}</div>`, 'sm');
-  $('#pgCancel').onclick = closeModal;
+    <div class="mf">${fromLs ? html`<button id="pdOk" class="danger-text">Delete permanently</button><span class="grow"></span>` : ''}<button id="pdCancel">Cancel</button>${fromLs ? html`<button id="pgExcl" class="primary">Retire and exclude</button>` : html`<button id="pdOk" class="danger-text">Delete permanently</button>`}</div>`, 'sm');
+  $('#pdCancel').onclick = closeModal;
   const ex = $('#pgExcl');
   if (ex) ex.onclick = () => {
     const was = snapshot([o, ...objs.filter(x => x.ontop === o.id)]), relsWas = [...rels];
@@ -190,7 +190,7 @@ export function purgeModal(o){
     closeModal(); render();
     toastUndo(`${o.name} is retired and excluded: Lansweeper will not add it again`, () => { restoreSnapshot(was, 'Retire and exclude undone by ' + who()); for (const r of relsWas) if (!rels.includes(r)) rels.push(r); ctsBack(); render(); });
   };
-  $('#pgOk').onclick = () => { deleteObject(o.id); closeModal(); toast(`${o.name} deleted`); };
+  $('#pdOk').onclick = () => { deleteObject(o.id); closeModal(); toast(`${o.name} deleted`); };
 }
 /* Removes a device (or a record in Pending devices) for good: its relations, its history, rack and on-top links to it, and its
    tab. Records merged into it stay ignored. No Undo. */
@@ -344,7 +344,7 @@ export function renderObj(o){
   /* The switch and port it is plugged into, one click to that port. */
   const plug = plugOf(o);
   const facts = [['User', o.user || (hostRel && hostRel.other.user) || (owner ? owner + ' (Intune)' : ''), o.user ? '' : hostRel && hostRel.other.user ? 'From ' + hostRel.other.name : owner ? 'Owner as Intune names them: a personal device, only registered in Entra' : ''],
-    ['Location', o.loc || (hostRel && hostRel.other.loc) || ''], ...(plug ? [['Network', `${plug.sw.name} · ${pfxOf(plug.sw) + plug.port}`, `Plugged into ${plug.sw.name}, port ${pfxOf(plug.sw) + plug.port}: open its ports`]] : []), ['IP', o.ip || ''], ['Last seen', seen ? agoText(seen.day) : '', seen ? `${seen.at} by ${seen.src}` : '']];
+    ['Location', o.loc || (hostRel && hostRel.other.loc) || ''], ...(plug ? [['Network', `${plug.sw.name} · ${pfxOf(plug.sw) + plug.port}${plug.via ? ` (behind ${plug.via.name})` : ''}`, `${plug.via ? `Behind ${plug.via.name}, on` : 'Plugged into'} ${plug.sw.name}, port ${pfxOf(plug.sw) + plug.port}: open its ports`]] : []), ['IP', o.ip || ''], ['Last seen', seen ? agoText(seen.day) : '', seen ? `${seen.at} by ${seen.src}` : '']];
   /* The sources it has been in, the ones that no longer list it marked gone (with when, in the tooltip). */
   const srcs = o.status === 'retired' ? [] : sourcesOf(o);
   if (srcs.length) facts.push(['Sources', srcs.length > 1 && srcs.every(x => x.gone) ? 'Gone from all' : srcs.map(x => x.gone ? `${x.src === 'ad' ? 'AD' : x.name} gone` : (x.src === 'ad' ? 'AD' : x.name)).join(' · '),
@@ -391,8 +391,11 @@ export function renderObj(o){
     </div>`;
 
   /* From here on: the controls of the page are wired. */
+  /* The Ports tab is drawn when it is shown (its port picked stays while the page is redrawn), locked for a viewer as the
+     rest of the page is. */
+  const drawPorts = () => { const h = /** @type {HTMLElement|null} */ ($('#objPorts')); if (h && !h.childElementCount){ portsInto(o, h, { embedded: true }); applyRole(); } };
   /* The tabs: a click or the arrow keys pick one. */
-  { const bar = $('#view .otabs'), go = k => { st.objTab = k; const ob = $('#view .obj'); if (ob) ob.dataset.otab = k;
+  { const bar = $('#view .otabs'), go = k => { st.objTab = k; const ob = $('#view .obj'); if (ob) ob.dataset.otab = k; if (k === 'ports') drawPorts();
       bar.querySelectorAll('[data-otabgo]').forEach(b => { const on = b.dataset.otabgo === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }); };
     if (bar){ bar.querySelectorAll('[data-otabgo]').forEach(b => b.addEventListener('click', () => go(b.dataset.otabgo)));
       bar.addEventListener('keydown', e => { if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
@@ -424,10 +427,7 @@ export function renderObj(o){
     }; }
   /* Ports: the port view of this device. */
   { const np = /** @type {HTMLElement|null} */ ($('#view [data-netport]')); if (np && plug) np.onclick = () => openPorts(plug.sw.id, typeof plug.port === 'number' ? plug.port : null); }
-  /* The Ports tab is drawn when it is shown: its port picked stays while the page is redrawn. */
-  const drawPorts = () => { const h = /** @type {HTMLElement|null} */ ($('#objPorts')); if (h && !h.childElementCount) portsInto(o, h); };
   if (portsTab && tab === 'ports') drawPorts();
-  if (portsTab) $('#view .otabs [data-otabgo="ports"]')?.addEventListener('click', drawPorts);
   /* + Add a relation opens the form, and it stays open on every device until the page is reloaded. */
   { const ob = $('#arOpen'); if (ob) ob.onclick = () => { st.relAdd = true; ob.parentElement.hidden = true; for (const id of ['arRow', 'arOutletRow']){ const r = document.getElementById(id); if (r) r.hidden = false; } const k = $('#arKind'); if (k) k.focus(); }; }
   /* Hide: an empty panel goes back to the Add line. */
@@ -493,6 +493,7 @@ export function renderObj(o){
   }));
   /* A panel stays open or closed as the person left it. The choice is kept in this browser, by the panel's title. */
   $('#view').querySelectorAll('.obj .panelbox > .hdr').forEach(h => {
+    if (h.closest('#objPorts')) return;
     h.classList.add('sechdr'); h.setAttribute('role', 'button'); h.tabIndex = 0;
     const key = h.dataset.key || (h.childNodes[0] ? h.childNodes[0].textContent : h.textContent).trim();
     const closed = !!collapsedPanels()[key];

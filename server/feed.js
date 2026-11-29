@@ -305,7 +305,7 @@ function applyLinks(s, pairs, counts, seen) {
         if (to.ports > 0 && +port > to.ports + (+to.sfp || 0)) { counts.plugNoPort = (counts.plugNoPort || 0) + 1; continue; }
       }
       /* A port that another device already uses is not taken: the link is left out and counted, and the push goes on. */
-      if (port != null && (to.type === 'patch' || to.ports > 0) && s.rels.some(x => x.to === to.id && String(x.port) === String(port) && x.from !== obj.id)){
+      if (port != null && port !== '' && s.rels.some(x => x.to === to.id && String(x.port) === String(port) && x.from !== obj.id)){
         counts.portConflict = (counts.portConflict || 0) + 1; continue;
       }
       const existing = s.rels.find(x => x.from === obj.id && x.to === to.id && x.kind === l.kind);

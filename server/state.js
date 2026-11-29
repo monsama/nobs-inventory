@@ -221,6 +221,8 @@ export function checkState(s, { size = true, newRels = null } = {}) {
 /* The checks of checkState: throws an HttpError 400 at the first rule broken (413 when the inventory is too large).
    Kept apart so a TypeError from a malformed record is answered as a 400 there. It also tidies a few values in place:
    the old roles and statuses, a missing role or status, addresses in their stored form, comments in icons. */
+/* The types that have ports (public/js/01-core.js PORTED). */
+const PORTED_T = ['switch', 'router', 'firewall', 'server'];
 function checkStateRules(s, size = true, newRels = null) {
   const bad = msg => { throw new HttpError(400, msg); };
   /* Every list holds records, so a null or a list inside one is refused, not thrown on. */
@@ -493,11 +495,22 @@ function checkStateRules(s, size = true, newRels = null) {
       else if (tl.to - tl.from !== fl.to - fl.from) bad(`The LAGs of ${fr.name} and ${to.name} have different numbers of ports.`);
     } else if (typeof r.port === 'number') {
       const t = byId.get(r.to);
-      if (t && t.type !== 'patch' && t.ports > 0 && (r.port < 1 || r.port > t.ports + (t.sfp || 0))) bad(`Port ${r.port} is not a port of ${t.name}.`);
+      if (t && t.type !== 'patch' && t.ports > 0 && (!Number.isInteger(r.port) || r.port < 1 || r.port > t.ports + (t.sfp || 0))) bad(`Port ${r.port} is not a port of ${t.name}.`);
       const inLag = (t && t.portGroups || []).find(g => g.lag && r.port >= g.from && r.port <= g.to);
       if (inLag) bad(`Port ${r.port} on ${t.name} is part of the LAG ${inLag.name}. Connect the LAG instead.`);
     }
     if (r.from === r.to) bad('A device cannot be related to itself.');
+    /* A link the page adds follows the page's port rule (portRangeError): on a device with ports, a whole number among
+       its ports (none before its ports are set up); on a patch panel, P01 up to its port count. */
+    if (newRels && newRels.has(String(r.id)) && r.port != null && r.port !== '' && r.kind !== 'patched' && r.lag == null && r.fromLag == null) {
+      const t = byId.get(r.to);
+      if (t && t.type === 'patch') { const m = /^P(\d+)$/.exec(String(r.port)); if (!m || +m[1] < 1 || +m[1] > (+t.ports || 24)) bad(`${t.name} has ports P01 to P${String(+t.ports || 24).padStart(2, '0')}.`); }
+      else if (t && (PORTED_T.includes(t.type) || t.ports > 0)) {
+        const n = (+t.ports || 0) + (+t.sfp || 0);
+        if (!n) bad(`${t.name} has no ports yet. Set its port count first.`);
+        else if (!Number.isInteger(r.port) || r.port < 1 || r.port > n) bad(`${t.name} has ports 1 to ${n}.`);
+      }
+    }
     /* A relation the page adds or changes follows the same rule as the page (relations.js): the types fit, and a monitor
        or VM has one host that is not attached itself. Relations already stored are left as they are, so an inventory
        saved before the rule can still be saved. */
@@ -513,15 +526,15 @@ function checkStateRules(s, size = true, newRels = null) {
     if (cords.has(k)) bad(`${byId.get(r.from).name} ${r.fromPort} has two patch cords.`);
     cords.add(k);
   }
-  /* One device per port of a switch or patch panel. */
-  const taken = new Set();
+  /* One device per port of a switch or patch panel; also on one whose ports are not set up yet, when the page adds the
+     second link (two old ones there are left for the admin to sort out, so the inventory can still be saved). */
+  const taken = new Map();
   for (const r of s.rels) {
-    if (r.port == null) continue;
+    if (r.port == null || r.port === '') continue;
     const t = byId.get(r.to);
-    if (t.type !== 'patch' && !(t.ports > 0)) continue;
-    const key = r.to + '|' + String(r.port);
-    if (taken.has(key)) bad(`Port ${r.port} on ${t.name} is used twice.`);
-    taken.add(key);
+    const key = r.to + '|' + String(r.port), first = taken.get(key);
+    if (first != null && (t.type === 'patch' || t.ports > 0 || (newRels && (newRels.has(String(r.id)) || newRels.has(first))))) bad(`Port ${r.port} on ${t.name} is used twice.`);
+    if (first == null) taken.set(key, String(r.id));
   }
   /* A LAG links one other LAG: each LAG on a device is used by at most one link. */
   const lagUsed = new Set();

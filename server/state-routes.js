@@ -1,7 +1,7 @@
 /* The inventory itself: read (whole or what changed since), saved, reset, and the floor-plan images. Split out of app.js. */
 import { audit } from './db.js';
 import { settingDiff } from './audit-diff.js';
-import { inScope, planInScope, scopeKey, scopeOf, scopeState } from './scope.js';
+import { cutPlug, inScope, planInScope, scopeKey, scopeOf, scopeState } from './scope.js';
 import { stateTag, stateSeq, changesSince, ADMIN_SETTINGS, CONNECTION_SETTINGS, SETTING_KEYS, PAGE_SETTINGS, SETTING_NAMES, settingOf, loadState, saveState, applyChanges, describeChanges, factoryReset, clearConnections, clearSyncLists } from './state.js';
 import { autoBackup } from './backup.js';
 import crypto from 'node:crypto';
@@ -56,6 +56,13 @@ export function registerStateRoutes(app, ctx) {
            named as deleted, with its connections and history; one that moved in comes with them. A change to their own
            account (their sites) gets everything again. */
         if (rows && rows.some(r => r.kind === 'user' && r.id === String(req.user.id))) rows = null;
+        /* A device or link they do not see changed (or one left their sites): naming it as deleted would tell them its id,
+           and whether they ever had it is not known here. They get everything they see again instead. */
+        if (rows && sc) {
+          const d0 = db.prepare('SELECT data FROM docs WHERE kind = ? AND id = ?');
+          const obj0 = id => { const d = d0.get('object', String(id)); return d ? JSON.parse(d.data) : null; };
+          if (rows.some(r => (r.kind === 'object' && !(r.data && inScope(r.data, sc))) || (r.kind === 'rel' && !(r.data && inScope(obj0(r.data.from), sc) && inScope(obj0(r.data.to), sc))) || (r.kind === 'history' && !inScope(obj0(r.id), sc)))) rows = null;
+        }
         if (rows) {
           res.set('Cache-Control', 'no-store');
           const puts = [], dels = [], revs = {}, seen = new Set();
@@ -66,6 +73,7 @@ export function registerStateRoutes(app, ctx) {
           const send = (kind, id, data) => {
             const key = kind + '|' + id; if (seen.has(key)) return; seen.add(key);
             const r = rev.get(kind, id); if (r) revs[key] = r.rev;
+            if (kind === 'object' && data && sc) data = cutPlug(data, id2 => inScope(objOf(id2), sc));
             if (data === null) dels.push([kind, id]); else puts.push([kind, id, admin ? data : kind === 'object' ? redactObj(data) : kind === 'user' ? redactUser(data) : kind === 'setting' && id === 'savedViews' ? redactViews(data) : data]);
           };
           for (const r of rows) {

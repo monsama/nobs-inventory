@@ -3081,3 +3081,12 @@ table.ips th:last-child, table.ips td:last-child{padding-right:12px}
 .sw-hit>span{display:inline-flex;align-items:center;gap:6px}.sw-hit .tico{margin:0}
 .sw-card{justify-content:flex-start}
 .chip.chip-go{justify-self:start;width:max-content;max-width:100%;display:inline-flex}
+/* Sweep of the ports paths: card footers on one line across a row; a retired device quieter; the List's port chip reads
+   as a link and is never cut; the bar inside a switch does not wrap; a patch panel's ports with the gutter. */
+.sw-foot{margin-top:auto}
+.sw-card.is-retired{opacity:.7}
+.lrow .c-chips .chip.chip-go{flex:none;max-width:none;color:var(--linktext);background:color-mix(in srgb,var(--accent) 10%,transparent);font-weight:600}
+.sw-info{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sw-acts{display:inline-flex;align-items:center;gap:6px;flex:none;margin-left:auto}
+.ports-patch{padding:var(--gutter)}
+.sw-note{margin:0}
