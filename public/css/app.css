@@ -2520,6 +2520,7 @@ table.grid:is(.ips,.prns,.sw,.contracts) tbody tr:hover td{background:var(--card
 .obj.otabbed .opane>.col:empty{display:none}
 .obj.otabbed[data-otab="details"] [data-pane="details"],.obj.otabbed[data-otab="relations"] [data-pane="relations"],
 .obj.otabbed[data-otab="sources"] [data-pane="sources"],.obj.otabbed[data-otab="history"] [data-pane="history"]{display:grid}
+.obj.otabbed[data-otab="ports"] [data-pane="ports"]{display:block}
 .obj.otabbed [data-pane="sources"]{max-width:980px}
 /* A device's page narrower than 800px (a small window with the filters shown): one column, so the fields have room for
    their values. */
@@ -3054,3 +3055,29 @@ table.ips th:last-child, table.ips td:last-child{padding-right:12px}
 /* The licences as cards on a phone: each value after its label, read from the left; the name first. */
 .lic-use{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 @media (max-width:760px){ table.lic-table.stack>tbody>tr>td{text-align:left} table.lic-table.stack>tbody>tr>td.selcol{float:right;width:auto} table.lic-table.stack>tbody>tr>td.num:last-child{justify-items:end} table.lic-table.stack>tbody>tr>td>*{justify-self:start} table.lic-table.stack>tbody>tr>td.num:last-child>*{justify-self:end} table.lic-table.stack>tbody>tr>td:empty{display:none} }
+/* Network → Ports: every device with ports as a card, by site and room; a small front panel, how full, its uplinks. */
+.sw-page{padding:var(--gutter);display:flex;flex-direction:column;gap:8px}
+.sw-site{margin:8px 0 0;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.sw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:12px}
+.sw-card{display:flex;flex-direction:column;align-items:stretch;gap:8px;height:auto;min-height:0;padding:12px 14px;text-align:left;font-weight:400;color:var(--fg);background:var(--panel);border:1px solid var(--bd);border-radius:var(--r-m);cursor:pointer;white-space:normal}
+.sw-card:hover,.sw-card:focus-visible{border-color:var(--accent);box-shadow:0 2px 10px color-mix(in srgb,var(--accent) 18%,transparent)}
+.sw-ct{display:flex;align-items:center;gap:8px;min-width:0}.sw-ct b{font-size:14px;white-space:nowrap}
+.sw-model{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sw-place{margin-left:auto;white-space:nowrap;font-size:12px}
+.sw-mini{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,9px);gap:2px;width:max-content;max-width:100%;overflow:hidden;padding:5px;background:var(--panel2);border-radius:6px}
+.sw-mini i{width:9px;height:9px;border-radius:2px;background:var(--port)}.sw-mini i.d{background:var(--used)}.sw-mini i.u{background:var(--upl)}.sw-mini i.gap{background:none;width:3px}
+.sw-meter{display:block;height:5px;border-radius:3px;background:var(--bd2);overflow:hidden}.sw-meter i{display:block;height:100%;background:var(--used)}
+.sw-foot{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;font-size:12.5px}.sw-go{margin-left:auto;color:var(--linktext);font-weight:600}
+.sw-hits .relist{display:flex;flex-direction:column;padding:4px}
+.sw-hit{display:flex;align-items:center;gap:14px;justify-content:flex-start;height:auto;min-height:32px;padding:4px 10px;border:0;background:transparent;text-align:left;font-weight:400;color:var(--fg)}
+.sw-hit:hover,.sw-hit:focus-visible{background:var(--hover)}.sw-hit b{min-width:160px}.sw-hit .tico{margin-right:6px;vertical-align:middle}
+/* Inside one: the way back to all of them, and to the one before and after. */
+.sw-crumb{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.sw-step{display:inline-flex}.sw-step button{min-width:30px;padding:0 8px;font-size:16px;line-height:1}
+.sw-step button:first-child{border-radius:var(--r-s) 0 0 var(--r-s)}.sw-step button:last-child{border-radius:0 var(--r-s) var(--r-s) 0;margin-left:-1px}
+/* A switch's port chip in the list opens its ports. */
+.chip.chip-go{cursor:pointer;border:0;height:auto;min-height:0;font:inherit;font-size:inherit}.chip.chip-go:hover{text-decoration:underline}
+.of>button.of-net{font-size:13px}
+@media (pointer:coarse) and (any-hover:none){ .sw-step button{min-width:40px} .chip.chip-go{min-height:36px;padding:0 10px} }
+.sw-hit>span{display:inline-flex;align-items:center;gap:6px}.sw-hit .tico{margin:0}
+.sw-card{justify-content:flex-start}
+.chip.chip-go{justify-self:start;width:max-content;max-width:100%;display:inline-flex}

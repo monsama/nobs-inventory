@@ -1,5 +1,5 @@
 /* A switch's ports: setup, front panel, groups and the port map (split out of 02-views.js, which re-exports it). */
-import { VLANS, portRangeError, seenChip, lagLinkOf, hasPorts, vlanLabel, $, STATUS, TYPES, byId, isUplink, isAttached, reachesPort, objs, pfxOf, rels, st, tico, toast, used, hist, now, snapshot, restoreSnapshot, toastUndo, portTakenBy } from './01-core.js';
+import { fold, VLANS, portRangeError, seenChip, lagLinkOf, hasPorts, vlanLabel, $, STATUS, TYPES, byId, isUplink, isAttached, reachesPort, objs, pfxOf, rels, st, tico, toast, used, hist, now, snapshot, restoreSnapshot, toastUndo, portTakenBy } from './01-core.js';
 import { queueServerSave, render, view } from './07-render.js';
 import { linkObjModal, newObjModal } from './05-new-object.js';
 import { isAdmin, who } from './04-settings.js';
@@ -22,34 +22,109 @@ export function portSetupError(sw, ports, sfp){
   if (g) return `The port group ${g.name} reaches port ${g.to}. Change or remove it first.`;
   return null;
 }
-/* Draws the Ports tab for one device with ports (picked, or the one used last in this browser): port setup, the front
-   panel, the picked port, port groups and LAGs, and the port map. Changes are saved at once. */
+/* The devices whose ports are shown: switches, routers, firewalls, servers with ports, and patch panels. */
+const portDevs = () => objs.filter(o => hasPorts(o) || o.type === 'patch');
+const GEAR_T = ['switch', 'router', 'firewall'];
+const portTotal = o => o.type === 'patch' ? (+o.ports || 24) : (+o.ports || 0) + (+o.sfp || 0);
+/* Where a device sits: its rack and unit, else its room. */
+const placeOf = o => { const r = o.rack && byId(o.rack); return r ? `${r.name}${o.u ? ' · U' + o.u : ''}` : (o.loc ? o.loc.split(' / ').slice(1).join(' / ') || o.loc : ''); };
+/* The switch and port a device is plugged into straight (a connection or a patch cord with a port), or null. */
+export function plugOf(o){
+  if (!o) return null;
+  const r = rels.find(x => x.from === o.id && x.port != null && x.port !== '' && !isAttached(x.kind) && !isUplink(x.kind) && hasPorts(byId(x.to)));
+  return r ? { sw: byId(r.to), port: r.port, r } : null;
+}
+/* Opens a device's own page on its Ports tab, a port picked if one is given. */
+export function openPorts(id, port = null){
+  st.portsDevice = id; st.portNo = port;
+  st.objTab = 'ports'; st.objTabFor = id; openObj(id);
+}
+/* Network → Ports without a device picked: every device with ports as a card, by site and room, each with a small front
+   panel and how full it is; a search finds a switch, a port ("core 9") or the device on a port ("PC-101"). */
+function renderSwitches(all){
+  /* Network gear and patch panels always; another device (a server) once it has ports set up. Gear first in each room. */
+  const RANK = { switch: 0, router: 1, firewall: 1, patch: 2 };
+  const devs = all.filter(o => o.type in RANK || portTotal(o) > 0);
+  const q = st.swQ || '';
+  $('#toolbar').innerHTML = html`<span class="vsearch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input id="swFind" type="search" placeholder="Find a switch, port or device" aria-label="Find a switch, a port or the device on a port" autocomplete="off" value="${q}"></span>
+    <span class="muted hide-n" id="swSum"></span><div class="grow"></div>${isAdmin() ? html`<button id="portsNew">New switch</button>` : ''}`;
+  /* What is on each port, worked out once: the ports in use, the uplinks among them. */
+  const onSw = new Map();
+  for (const r of rels){ if (r.port == null || r.port === '') continue; const m = onSw.get(r.to) || new Map(); if (!m.has(r.port)) m.set(r.port, r); onSw.set(r.to, m); }
+  const isUp = (sw, r) => isUplink(r.kind) || (GEAR_T.includes(sw.type) && GEAR_T.includes((byId(r.from) || {}).type));
+  const draw = () => {
+    const words = fold(st.swQ || '').split(/\s+/).filter(Boolean);
+    const num = words.length > 1 && /^\d{1,4}$/.test(words[words.length - 1]) ? +words[words.length - 1] : null;
+    const has = (hay, ws) => ws.every(w => fold(hay).includes(w));
+    const swHay = o => [o.name, o.model, o.loc, o.ip, placeOf(o)].filter(Boolean).join(' ');
+    /* Hits: a port of a switch ("core 9"), and the devices on a port by name, user or IP. */
+    const hits = [];
+    if (num != null) for (const o of devs) if (has(swHay(o), words.slice(0, -1)) && num >= 1 && num <= portTotal(o)) hits.push({ sw: o, port: num, d: (() => { const r = (onSw.get(o.id) || new Map()).get(num); return r ? byId(r.from) : null; })() });
+    if (words.length) for (const d of objs) { if (devs.includes(d)) continue; const pl = plugOf(d); if (pl && has([d.name, d.user, d.ip, d.mac].filter(Boolean).join(' '), words)) hits.push({ sw: pl.sw, port: pl.port, d }); }
+    const shown = devs.filter(o => !words.length || has(swHay(o), words) || hits.some(h => h.sw === o));
+    const bySite = new Map();
+    for (const o of shown){ const k = o.loc || 'No location'; bySite.set(k, [...(bySite.get(k) || []), o]); }
+    const mini = o => {
+      if (o.type === 'patch') return '';
+      const m = onSw.get(o.id) || new Map(), cells = [];
+      for (let p = 1; p <= portTotal(o); p++){ if (p === (+o.ports || 0) + 1 && o.sfp && o.ports) cells.push(html`<i class="gap"></i><i class="gap"></i>`); const r = m.get(p); cells.push(html`<i class="${r ? (isUp(o, r) ? 'u' : 'd') : ''}"></i>`); }
+      return html`<span class="sw-mini" aria-hidden="true">${cells}</span>`;
+    };
+    const card = o => {
+      const n = portTotal(o), u = used(o), ups = GEAR_T.includes(o.type) ? rels.filter(r => r.from === o.id && GEAR_T.includes((byId(r.to) || {}).type) && !isAttached(r.kind)) : [];
+      return html`<button type="button" class="sw-card" data-swgo="${o.id}"><span class="sw-ct">${rawHtml(tico(o.type, 'tico sm'))}<b class="mono">${o.name}</b><span class="muted sw-model">${o.model || ''}</span><span class="muted sw-place">${placeOf(o)}</span></span>
+        ${n ? html`${mini(o)}<span class="sw-meter" aria-hidden="true"><i style="width:${Math.round(u / Math.max(1, n) * 100)}%"></i></span>` : ''}
+        <span class="sw-foot"><span>${n ? `${u} of ${n} in use` : 'No ports set up yet'}</span>${ups.map(r => html`<span class="chip">uplink to ${byId(r.to).name}${r.port != null ? ' · ' + pfxOf(byId(r.to)) + r.port : ''}</span>`)}${o.status === 'retired' ? html`<span class="chip warn">retired</span>` : ''}<span class="sw-go">Ports →</span></span></button>`;
+    };
+    const total = devs.reduce((a, o) => a + portTotal(o), 0), inUse = devs.reduce((a, o) => a + used(o), 0);
+    $('#swSum').textContent = `${devs.length} ${devs.length === 1 ? 'device' : 'devices'} with ports · ${inUse} of ${total} ports in use`;
+    $('#view').innerHTML = html`<div class="sw-page">${hits.length ? html`<div class="panelbox sw-hits"><div class="hdr">Ports found <span class="cnt">${hits.length}</span></div><div class="relist">${hits.slice(0, 12).map(h => html`<button type="button" class="sw-hit" data-swgo="${h.sw.id}" data-swport="${h.port}"><b class="mono">${h.sw.name} · ${pfxOf(h.sw) + h.port}</b><span>${h.d ? html`${rawHtml(tico(h.d.type, 'tico xs'))}${h.d.name}${h.d.user ? html` <span class="muted">(${h.d.user})</span>` : ''}` : html`<span class="muted">free</span>`}</span></button>`)}</div></div>` : ''}
+      ${[...bySite.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([site, list]) => html`<h3 class="sw-site">${site}</h3><div class="sw-grid">${list.sort((a, b) => (RANK[a.type] ?? 3) - (RANK[b.type] ?? 3) || a.name.localeCompare(b.name)).map(card)}</div>`)}
+      ${!shown.length && !hits.length ? html`<p class="empty">Nothing matches “${st.swQ}”.</p>` : ''}</div>`;
+    $('#view').querySelectorAll('[data-swgo]').forEach(b => b.addEventListener('click', () => { const el = /** @type {HTMLElement} */ (b); st.portsDevice = el.dataset.swgo; st.portNo = el.dataset.swport ? +el.dataset.swport : null; view(); }));
+  };
+  draw();
+  const f = /** @type {HTMLInputElement} */ ($('#swFind'));
+  f.oninput = () => { st.swQ = f.value; draw(); };
+  f.onkeydown = e => { if (e.key === 'Enter'){ const b = /** @type {HTMLElement|null} */ ($('#view [data-swgo]')); if (b) b.click(); } };
+  const nb = $('#portsNew'); if (nb) nb.onclick = () => newObjModal({type: 'switch'});
+}
+/* Draws Network → Ports: the overview of every device with ports, or the ports of the one picked, with the way back to
+   all of them and to the one before and after. */
 export function renderPorts(){
-  /* Patch panels too: picked, the Ports tab shows the panel's ports, outlets and cords. */
-  const devs = objs.filter(o => hasPorts(o) || o.type === 'patch');
+  const devs = portDevs();
   if (!devs.length){
     $('#toolbar').innerHTML = '';
     $('#view').innerHTML = html`<div class="empty">No devices with ports yet. Add a switch, router, firewall or physical server to see its ports.${isAdmin() ? html` <button class="primary" id="portsNew">New switch</button>` : ''}</div>`;
     const b = $('#portsNew'); if (b) b.onclick = () => newObjModal({type: 'switch'});
     return;
   }
-  /* Without a device picked (or come from), the one used last in this browser, else the first switch: the ports people
-     look at most, not whichever device comes first. */
-  let last = null; try { last = localStorage.getItem('ni-ports-device'); } catch { /* not kept */ }
-  const first = ['switch', 'patch', 'router', 'firewall'].map(t => devs.find(o => o.type === t)).find(Boolean);
-  const sw = byId(st.portsDevice) || devs.find(o => o.id === last) || first || devs[0];
-  try { localStorage.setItem('ni-ports-device', sw.id); } catch { /* not kept */ }
-  $('#toolbar').innerHTML = html`<select id="portsDevice" aria-label="Device whose ports are shown">${devs.map(s => html`<option value="${s.id}">${s.name}${s.loc ? ' · ' + s.loc.split(' / ')[0] : ''}${s.status === 'retired' ? ' · retired' : ''}</option>`)}</select>
-    <span class="muted hide-n">${[sw.model, sw.ip].filter(Boolean).join(' · ')}</span><div class="grow"></div><button id="portsOpen">Open device</button>`;
+  const sw = byId(st.portsDevice);
+  if (!sw || !devs.includes(sw)){ st.portsDevice = null; st.portNo = null; renderSwitches(devs); return; }
+  const order = [...devs].sort((a, b) => String(a.loc || '').localeCompare(String(b.loc || '')) || a.name.localeCompare(b.name)), at = order.indexOf(sw);
+  const prev = order[(at - 1 + order.length) % order.length], next = order[(at + 1) % order.length];
+  $('#toolbar').innerHTML = html`<nav class="sw-crumb" aria-label="Where"><button type="button" class="link" id="portsAll">All switches</button><span class="muted" aria-hidden="true">›</span>
+    <select id="portsDevice" aria-label="Device whose ports are shown">${order.map(s => html`<option value="${s.id}">${s.name}${s.loc ? ' · ' + s.loc.split(' / ')[0] : ''}${s.status === 'retired' ? ' · retired' : ''}</option>`)}</select></nav>
+    <span class="muted hide-n">${[sw.model, sw.ip, placeOf(sw)].filter(Boolean).join(' · ')}</span><div class="grow"></div>
+    ${order.length > 1 ? html`<span class="sw-step"><button type="button" id="portsPrev" title="${`Previous: ${prev.name}`}" aria-label="${`Previous: ${prev.name}`}">‹</button><button type="button" id="portsNext" title="${`Next: ${next.name}`}" aria-label="${`Next: ${next.name}`}">›</button></span>` : ''}<button id="portsOpen">Open device</button>`;
   $('#portsDevice').value = sw.id;
+  const goTo = id => { st.portsDevice = id; st.portNo = null; view(); };
+  $('#portsDevice').onchange = e => goTo(e.target.value);
+  $('#portsAll').onclick = () => { st.portsDevice = null; st.portNo = null; view(); };
+  const pv = $('#portsPrev'); if (pv) pv.onclick = () => goTo(prev.id);
+  const nx = $('#portsNext'); if (nx) nx.onclick = () => goTo(next.id);
+  $('#portsOpen').onclick = () => openObj(sw.id);
+  portsInto(sw, /** @type {HTMLElement} */ ($('#view')));
+}
+/* The ports of one device drawn into host (the Ports view, or the Ports tab of the device's own page). */
+export function portsInto(sw, host){
   /* A port picked on another device, or one no longer there after the count was lowered, is not this device's: no port
      is open, so nothing can be plugged in before the port exists. */
+  if (st.portsDevice !== sw.id){ st.portsDevice = sw.id; st.portNo = null; }
   if (st.portNo != null && portRangeError(sw, st.portNo)) st.portNo = null;
-  $('#portsDevice').onchange = e => { st.portsDevice = e.target.value; st.portNo = null; view(); };
-  $('#portsOpen').onclick = () => openObj(sw.id);
   if (sw.type === 'patch'){
-    $('#view').innerHTML = String(patchPanel(sw));
-    $('#view').querySelectorAll('[data-open]').forEach(a => a.addEventListener('click', () => openObj(/** @type {HTMLElement} */ (a).dataset.open)));
+    host.innerHTML = String(patchPanel(sw));
+    host.querySelectorAll('[data-open]').forEach(a => a.addEventListener('click', () => openObj(/** @type {HTMLElement} */ (a).dataset.open)));
     bindPatchPanel(sw); return;
   }
   const onPort = p => rels.filter(r => r.to === sw.id && r.port === p);
@@ -158,17 +233,17 @@ export function renderPorts(){
       </div>
       <div class="addrel"><span class="note" id="psMsg" style="flex:1">A port is the naming followed by its number, for example ${(sw.pfx || '') + '12'}.</span></div>
     </div>`;
-  $('#view').innerHTML = html`<div id="net">
+  host.innerHTML = html`<div id="net">
     ${!sw.ports && !sw.sfp ? html`${setup}<p class="note ports-none">${sw.name} has no ports yet. Enter the number of copper or SFP ports above.</p>` : html`${portsBody()}${setup}`}</div>`;
 
-  $('#view').querySelectorAll('.port').forEach(b => b.onclick = () => { st.portNo = +b.dataset.port; view(); });
+  host.querySelectorAll('.port').forEach(b => b.onclick = () => { st.portNo = +b.dataset.port; render(); });
   const total = (sw.ports || 0) + (sw.sfp || 0);
-  $('#view').querySelectorAll('[data-delgroup]').forEach(b => b.onclick = () => {
+  host.querySelectorAll('[data-delgroup]').forEach(b => b.onclick = () => {
     const g = groups0[+b.dataset.delgroup];
     if (rels.some(r => (r.to === sw.id && r.lag === g.name) || (r.from === sw.id && r.fromLag === g.name))){ toast(`${g.name} is linked. Remove its link first.`); return; }
     sw.portGroups.splice(+b.dataset.delgroup, 1); queueServerSave(); toast('Port group removed'); render();
   });
-  $('#view').querySelectorAll('[data-editgroup]').forEach(b => b.onclick = () => { st.pgEdit = {sw: sw.id, i: +b.dataset.editgroup}; render(); $('#pgName').focus(); });
+  host.querySelectorAll('[data-editgroup]').forEach(b => b.onclick = () => { st.pgEdit = {sw: sw.id, i: +b.dataset.editgroup}; render(); $('#pgName').focus(); });
   const pgCancel = $('#pgCancel'); if (pgCancel) pgCancel.onclick = () => { st.pgEdit = null; render(); };
   const pgAdd = $('#pgAdd'); if (pgAdd) pgAdd.onclick = () => {
     const name = $('#pgName').value.trim(), from = +$('#pgFrom').value, to = +($('#pgTo').value || $('#pgFrom').value), kind = $('#pgKind').value.trim();
