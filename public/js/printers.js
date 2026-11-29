@@ -104,6 +104,7 @@ export function printerRows(objs, rels){
     if (m.stale) r.stale.push({ pc, ...m.stale });
     if (!r.via && m.via) r.via = m.via;
   }
-  if (computers.length) for (const d of objs) if (d.type === 'printer' && d.status !== 'retired' && !rows.has('d:' + d.id)) rows.set('d:' + d.id, { key: 'd:' + d.id, d, p: null, via: null, users: [], kinds: new Set(), stale: [] });
+  /* The printers of the inventory, also before Lansweeper has told which computers use them. */
+  for (const d of objs) if (d.type === 'printer' && d.status !== 'retired' && !rows.has('d:' + d.id)) rows.set('d:' + d.id, { key: 'd:' + d.id, d, p: null, via: null, users: [], kinds: new Set(), stale: [] });
   return [...rows.values()];
 }

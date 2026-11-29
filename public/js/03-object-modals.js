@@ -468,12 +468,14 @@ export function renderObj(o){
   const objView = $('#view').querySelector('.obj');
   /* A field saves when it is left; while one is being typed in, Save shows (Enter or leaving the field do the same). */
   /* The notes box saves itself when it is left (below), so it does not show Save. */
-  const dirty = e => { if (e && e.target && (e.target.id === 'objNotes' || e.target.closest('#phPanel'))) return; $('#saveBtn').hidden = false; $('#objSaved').textContent = 'Not saved yet'; $('#objSaved').classList.add('dirty'); renderStatus(); };
+  /* The Ports tab saves its own fields (port setup, a port's description, port groups): they are no unsaved change here. */
+  const dirty = e => { if (e && e.target && (e.target.id === 'objNotes' || e.target.closest('#phPanel') || e.target.closest('#objPorts'))) return; $('#saveBtn').hidden = false; $('#objSaved').textContent = 'Not saved yet'; $('#objSaved').classList.add('dirty'); renderStatus(); };
   objView.addEventListener('input', dirty);
   /* A field saves when it is left: the whole object is saved, without a redraw, except for a type change, which changes the fields. */
   objView.addEventListener('change', e => {
     /* "New person…": who gets the device, added to the people here and given it in one step. */
     if (e.target.dataset.k === 'user' && e.target.value === '__new'){ e.target.value = o.hotdesk ? '__hotdesk' : (o.uid || ''); newPersonModal(o); return; }
+    if (e.target.closest('#objPorts')) return;
     dirty(e); if (e.target.matches('[data-k],[data-rk]')) saveObj(e.target.dataset.k === 'type' || (o.type === 'patch' && e.target.dataset.k === 'ports'));   /* a panel's port table follows its count */
   });
   /* A source tab shows its part of the Sources panel; the choice stays for the next device page. */

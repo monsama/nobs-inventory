@@ -187,7 +187,13 @@ export function handOutModal(ids){
     const snap = snapshot(list);
     give(list, u, locPicked());
     closeModal(); queueServerSave(); render();
-    toastUndo(`${list.length === 1 ? list[0].name : `${list.length} devices`} handed out to ${u.name}`, () => { restoreSnapshot(snap, 'Handing out undone'); queueServerSave(); render(); });
+    const made = picked.isNew ? u : null;
+    toastUndo(`${list.length === 1 ? list[0].name : `${list.length} devices`} handed out to ${u.name}`, () => {
+      restoreSnapshot(snap, 'Handing out undone');
+      /* A person added for this hand-out goes again, unless something else is theirs by now. */
+      if (made && !objs.some(o => o.uid === made.id)){ const k = USERS.indexOf(made); if (k >= 0) USERS.splice(k, 1); }
+      queueServerSave(); render();
+    });
     if (sheet) sheetModal(u, null, list.length === 1 ? { only: list[0].id } : {});
   };
   /* In a store room: "where it is now" would list it there while someone uses it, so where it goes is asked for. */
