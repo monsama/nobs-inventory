@@ -251,7 +251,7 @@ body.pl-dragging,body.pl-dragging *{cursor:copy!important;user-select:none}
 .pl-pin:active{cursor:grabbing}
 .pl-preview{position:absolute;border:2px solid var(--accent);background:rgba(37,99,235,.18);pointer-events:none;z-index:1}
 .pl-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:320px;color:var(--muted);text-align:center;padding:24px}
-@media (max-width:760px){.pl-stage{order:-1}.pl-area-tag{font-size:10.5px;padding:1px 5px;max-width:45%}.pl-area-tag .pl-x{display:none}.plans{position:static}.pl-body{grid-template-columns:1fr;height:auto}.pl-side{max-height:200px}.pl-stage{min-height:260px;padding:10px}.pl-bar{padding:8px 10px;gap:6px}.pl-bar select{min-width:0;flex:1 1 100%}.pl-bar .grow{display:none}.pl-zoom{margin-left:auto}.pl-sep{display:none}.pl-pin{font-size:11px;max-width:140px}.pl-empty{min-height:240px}}
+@media (max-width:760px){.pl-stage{order:-1}.pl-area-tag{font-size:10.5px;padding:1px 5px;max-width:45%}.pl-area-tag .pl-x{display:none}.plans{position:static}.pl-body{grid-template-columns:1fr;height:auto}.pl-side{max-height:200px}.pl-stage{min-height:260px;padding:10px}.pl-bar{padding:8px 10px;gap:6px}.pl-bar select{min-width:0;flex:1 1 100%}.pl-bar .grow{display:none}.pl-sep{display:none}.pl-pin{font-size:11px;max-width:140px}.pl-empty{min-height:240px}}
 .btnlike{display:inline-flex;align-items:center;height:var(--ctl);padding:0 10px;border:1px solid var(--bd);border-radius:var(--r-s);background:var(--btn);color:var(--fg);cursor:pointer;white-space:nowrap}
 .btnlike:hover{filter:brightness(1.08)}
 .btnlike:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -3041,3 +3041,16 @@ dialog.modal:has([data-cmpdlg]){align-items:flex-start;padding-top:max(16px,6vh)
   .obj.otabbed .of>button.of-person{padding:10px 0!important;margin:-10px 0!important}
   .rack{--ru:40px}
 }
+/* A stacked table's row of one cell across (a printers list still empty): the text, without a label column. */
+@media (max-width:760px){ table.stack>tbody>tr>td[colspan]{display:block} table.stack>tbody>tr>td[colspan]::before{content:none} }
+/* A rack on a phone: what is in it and its free units first, then the drawing, which is long at a tap's height a unit. */
+@media (max-width:760px){ .rackside{order:-1;max-width:none;flex-basis:100%} }
+/* The IP list's last column keeps a gap from the card's edge. */
+table.ips th:last-child, table.ips td:last-child{padding-right:12px}
+/* Filters folded, a view without filters: the rail's room reads as the rail (its border), not as a cut-off toolbar. */
+@media (min-width:821px){ body.side-shut.noside #content{margin-left:calc(var(--railw) - 1px);border-left:1px solid var(--bd)} }
+/* Touch screens: a field's ⋯ menu is a tap wide too. */
+@media (pointer:coarse) and (any-hover:none){ .fm-slot, .fmenu{width:36px} .fmenu>.menu-btn{width:36px;height:36px} }
+/* The licences as cards on a phone: each value after its label, read from the left; the name first. */
+.lic-use{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+@media (max-width:760px){ table.lic-table.stack>tbody>tr>td{text-align:left} table.lic-table.stack>tbody>tr>td.selcol{float:right;width:auto} table.lic-table.stack>tbody>tr>td.num:last-child{justify-items:end} table.lic-table.stack>tbody>tr>td>*{justify-self:start} table.lic-table.stack>tbody>tr>td.num:last-child>*{justify-self:end} table.lic-table.stack>tbody>tr>td:empty{display:none} }
