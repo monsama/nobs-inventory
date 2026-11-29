@@ -212,7 +212,7 @@ export function renderSetTypes(){
     <div class="tp-side">
       <input id="tpFind" type="search" placeholder="Find a type" value="${st.typeFind || ''}" aria-label="Find a type" autocomplete="off" data-view>
       <div class="tp-list" role="tablist" aria-orientation="vertical" aria-label="Device types">${shown.map(k => item(k, TYPES[k].label, rawHtml(tico(k, 'tico sm')), devicesOf(k).length))}${shown.length ? '' : html`<p class="muted tp-none">No type is called that.</p>`}</div>
-      ${isAdmin() ? html`<div class="tp-new"><input id="ntName" placeholder="New type, e.g. Access point" maxlength="60" aria-label="New type name"><button id="ntAdd" title="Add the type">Add</button></div>` : ''}
+      ${isAdmin() ? html`<div class="tp-new"><input id="ntName" placeholder="New type, e.g. Scanner" maxlength="60" aria-label="New type name"><button id="ntAdd" title="Add the type">Add</button></div>` : ''}
       <div class="tp-list tp-more" role="tablist" aria-label="Models">${item(MODELS_KEY, 'Models', rawHtml('<span class="tp-mi" aria-hidden="true">▤</span>'), modelNames().length)}</div>
     </div>
     <div class="tp-detail" id="tpDetail" role="tabpanel"></div></div>`;

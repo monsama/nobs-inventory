@@ -41,7 +41,7 @@ export function renderPrinters(){
       <td data-label="Used by">${r.users.length ? html`<button type="button" class="link" data-prnusers="${i}">${r.users.length} ${r.users.length === 1 ? 'computer' : 'computers'}</button>` : html`<span class="muted">None</span>`}</td>
       <td data-label="Inventory">${r.d ? html`<span class="chip ok">In the inventory</span>` : edit ? html`<button type="button" class="link" data-prnadd="${i}">Add as device</button>` : html`<span class="muted">Not in the inventory</span>`}</td>
       <td data-label="${r.stale.length ? 'Notes' : ''}">${r.stale.length ? html`<span class="ip-note warn" title="${r.stale.map(s => `${s.pc.name}: ${s.port}`).join(', ')}">${r.stale.length === 1 ? `${r.stale[0].pc.name} prints to ${r.stale[0].port}` : `${r.stale.length} computers print to an old address`}; the printer is at ${r.stale[0].now}</span>` : ''}</td></tr>`)
-    : html`<tr><td colspan="6" class="muted" style="padding:14px">${anyData ? rawHtml(noMatchHtml()) : 'No printers yet: Lansweeper sends the printers set up on each Windows computer with its push.'}</td></tr>`;
+    : html`<tr><td colspan="6" class="muted" style="padding:14px">${anyData ? rawHtml(noMatchHtml()) : 'No printers yet: add one as a device, or Lansweeper sends the printers set up on each Windows computer with its push.'}</td></tr>`;
   $('#view').innerHTML = html`<div class="ip-page"><div class="gridwrap" style="height:auto"><table class="grid prns stack" data-tb="own">
     <thead><tr><th>Printer</th><th>Connection</th><th>Address or share</th><th>Used by</th><th>Inventory</th><th>Notes</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
 

@@ -230,7 +230,7 @@ export function renderPlans(){
       <aside class="pl-side"><div class="pl-shead">Devices not on this plan</div>
         <div class="pl-q">
           <div class="pl-filters"><select id="plType" aria-label="Type of device"><option value="">All types</option>${listTypes().filter(([k]) => objs.some(o => o.type === k)).map(([k, v]) => html`<option value="${k}" ${st.plType === k ? 'selected' : ''}>${v.label}</option>`)}</select>
-          <select id="plWhere" aria-label="Where the device is"><option value="">Anywhere</option>${plan && plan.site ? html`<option value="site" ${st.plWhere === 'site' ? 'selected' : ''}>At ${plan.site}</option>` : ''}<option value="none" ${st.plWhere === 'none' ? 'selected' : ''}>No location</option></select></div></div>
+          <select id="plWhere" aria-label="Where the device is">${plan && plan.site ? html`<option value="" ${!st.plWhere ? 'selected' : ''}>At ${plan.site} or no location</option><option value="site" ${st.plWhere === 'site' ? 'selected' : ''}>At ${plan.site}</option>` : ''}<option value="any" ${st.plWhere === 'any' || (!st.plWhere && !(plan && plan.site)) ? 'selected' : ''}>Anywhere</option><option value="none" ${st.plWhere === 'none' ? 'selected' : ''}>No location</option></select></div></div>
         <div class="pl-list" id="plList"></div>
         <p class="note pl-tip">${planPlace ? `Click the plan to place ${planPlace.name}. Press Esc to cancel.` : planMode === 'text' ? 'Click the plan where the text goes. Press Esc to stop.' : planMode === 'area' ? 'Drag one or more rectangles on the plan, then click Done to name the area. Esc discards them (with Undo).' : planEditArea && isAdmin() ? 'Drag the area or use the arrow keys to move it; drag a square on its edge, or Shift + arrow keys, to change its size. ✥ moves one rectangle of several. Alt turns off snapping.' : 'Drag a device into an area, or choose it and click the plan. Drag a placed device to move it.'}</p></aside>
       <div class="pl-stage" id="plStage">${rawHtml(planCanvas(plan))}</div></div>`
@@ -530,7 +530,8 @@ export function renderPlanList(plan){
   const placed = planDevices(plan).map(o => o.id), onPlan = new Set(placed);
   const rides = o => { const h = planHostOf(o); return h && onPlan.has(h.id); };
   /* The list can be narrowed to one type, and to the devices at the plan's site or those without a location. */
-  const where = st.plWhere === 'site' && plan && plan.site ? o => String(o.loc || '').split(' / ')[0] === plan.site : st.plWhere === 'none' ? o => !o.loc : () => true;
+  /* At first: the devices of the plan's site, and those with no location yet (placing one gives it its room). */
+  const where = !st.plWhere && plan && plan.site ? o => !o.loc || String(o.loc).split(' / ')[0] === plan.site : st.plWhere === 'site' && plan && plan.site ? o => String(o.loc || '').split(' / ')[0] === plan.site : st.plWhere === 'none' ? o => !o.loc : () => true;
   const rows = objs.filter(o => !onPlan.has(o.id) && !rides(o) && o.status !== 'retired' && (!st.plType || o.type === st.plType) && where(o)
     && (!q || [o.name, o.code, o.serial, o.model].some(v => v && String(v).toLowerCase().includes(q)))).slice(0, 300);
   $('#plList').innerHTML = rows.length ? html`${rows.map(o => html`<button class="pl-item ${planPlace && planPlace.id === o.id ? 'on' : ''}" data-plitem="${o.id}">${rawHtml(tico(o.type, 'tico sm'))}<span class="pl-n">${o.name}</span><span class="muted">${TYPES[o.type].short}</span></button>`)}` : '<p class="note pl-none">No devices to place.</p>';

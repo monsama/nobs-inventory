@@ -3090,3 +3090,22 @@ table.ips th:last-child, table.ips td:last-child{padding-right:12px}
 .sw-acts{display:inline-flex;align-items:center;gap:6px;flex:none;margin-left:auto}
 .ports-patch{padding:var(--gutter)}
 .sw-note{margin:0}
+/* The port map: the same columns in Network → Ports and on a device's Ports tab; a long patch path or the devices behind
+   one wrap rather than being cut. */
+table.portmap{table-layout:fixed;width:100%}
+table.portmap td:nth-child(2),table.portmap td:last-child{white-space:normal;overflow-wrap:anywhere}
+/* The IP list: a long device name ends in "…" (the whole name in its tooltip), a note stays on one line. */
+table.ips .ip-dev{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0}
+table.ips .ip-dev>a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.ips .ip-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:inline-block;vertical-align:middle}
+/* A phone: the open devices' tabs take the whole bar (its label goes). */
+@media (max-width:760px){ #objbar .tabs-cap{display:none} }
+/* Touch screens: the views bar's arrows, a dialog's close, a rack's device rows, a filter chip and a file button are a
+   tap high or wide too. */
+@media (pointer:coarse) and (any-hover:none){
+  .tabs-more{width:36px}
+  .wc-close{min-width:36px;min-height:36px}
+  .rackside .rk-item{min-height:36px}
+  .fchip{height:36px;border-radius:18px}
+  label.btnlike{height:36px}
+}

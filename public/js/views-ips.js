@@ -118,8 +118,8 @@ export function renderIps(){
     ? html`<tr class="ip-free ${free.what === 'Free' ? '' : 'kept'}"><td class="mono">${free.ip}</td><td colspan="7" class="muted">${free.what}${free.use && free.what === 'Free' ? html` <span class="muted">· in the ${free.use} range</span>` : ''}${edit && free.what === 'Free' ? html` <button type="button" class="link ip-give" data-ipgive="${free.ip}">Give to a device…</button>` : ''}</td></tr>`
     : html`<tr class="${r.notes.some(x => x.warn) ? 'ip-warn' : ''}">
       <td class="mono">${r.ip}</td>
-      <td><span class="ip-dev">${rawHtml(tico(r.o.type, 'tico sm'))}<a class="link mono" data-open="${r.o.id}">${r.o.name}</a>${r.main ? '' : html` <span class="muted">${r.nic}</span>`}${r.o.status !== 'active' && STATUS[r.o.status] ? html` <span class="chip ${STATUS[r.o.status].cls}">${STATUS[r.o.status].label}</span>` : ''}</span></td>
-      <td class="ip-opt">${TYPES[r.o.type] ? TYPES[r.o.type].short : r.o.type}</td>
+      <td><span class="ip-dev">${rawHtml(tico(r.o.type, 'tico sm'))}<a class="link mono" data-open="${r.o.id}" title="${r.o.name}">${r.o.name}</a>${r.main ? '' : html` <span class="muted">${r.nic}</span>`}${r.o.status !== 'active' && STATUS[r.o.status] ? html` <span class="chip ${STATUS[r.o.status].cls}">${STATUS[r.o.status].label}</span>` : ''}</span></td>
+      <td class="ip-opt">${TYPES[r.o.type] ? TYPES[r.o.type].label : r.o.type}</td>
       <td class="ip-as-col">${assignCell(r)}</td>
       <td class="ip-opt">${r.sub ? html`${subnetName(r.sub)}${r.range && r.range.use ? html` <span class="muted">· ${r.range.use}</span>` : ''}` : html`<span class="muted">-</span>`}</td>
       <td class="ip-opt mono">${r.mac}</td>

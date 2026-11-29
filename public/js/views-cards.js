@@ -158,7 +158,7 @@ function rowChips(o, idx){
   const gp = graphProblem(o); if (gp) out.push(gp);
   const h = hostOf(o, idx); if (h && ((!o.user && h.user) || (!o.loc && h.loc))) out.push(String(html`<span class="chip via" title="User and location come from ${h.name}, the device it is attached to">via ${h.name}</span>`));
   /* The ports in use, a link to the device's Ports tab. */
-  if ((['switch', 'patch', 'router', 'firewall'].includes(o.type) || hasPorts(o)) && (+o.ports || +o.sfp)){ const pt = cardLine(o, 'ports', idx)[1]; if (pt) out.push(String(hasPorts(o) ? html`<button type="button" class="chip chip-go" data-goports="${o.id}" title="${`The ports of ${o.name}: ${pt}`}">${used(o)}/${(+o.ports || 0) + (+o.sfp || 0)} ports →</button>` : html`<span class="chip">${pt}</span>`)); }
+  if ((['switch', 'patch', 'router', 'firewall'].includes(o.type) || hasPorts(o)) && (+o.ports || +o.sfp)){ const pt = cardLine(o, 'ports', idx)[1]; if (pt) out.push(String(html`<button type="button" class="chip chip-go" data-goports="${o.id}" title="${`The ports of ${o.name}: ${pt}`}">${used(o)}/${o.type === 'patch' ? (+o.ports || 24) : (+o.ports || 0) + (+o.sfp || 0)} ports →</button>`)); }
   if (o.handAt && Date.parse(o.handAt) > SYNC.time) out.push(handHtml(o));
   return out;
 }

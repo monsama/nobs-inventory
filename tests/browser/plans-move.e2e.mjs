@@ -63,7 +63,7 @@ try {
   assert.deepEqual(await listIds(), [], 'every test device has a location');
   await p.selectOption('#plWhere', 'site');
   assert.deepEqual(await listIds(), all, 'all test devices are at the plan\'s site');
-  await p.selectOption('#plWhere', '');
+  await p.selectOption('#plWhere', 'any');
   await drag('o3', at(80, 80));
   assert.equal(await p.evaluate(async () => (await import('/js/01-core.js')).byId('o3').planPos), undefined, 'outside an area: not placed');
   await drag('o3', at(37, 23));

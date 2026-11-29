@@ -129,7 +129,9 @@ export function registerSessionRoutes(app, ctx) {
         /* At most two sign-ins of one address wait on the directory at once, so a burst cannot outrun the failure count. */
         const ipKey = keys[1], dirKey = 'dir:' + login.toLowerCase();
         /* Too many wrong passwords for this login at the directory: no more are sent, so its account there is not locked. */
-        if (throttle.blocked([keys[0], ipKey, dirKey])) { auditQuiet('dir-throttled:' + (req.ip || ''), 'directory sign-in held back for ' + login + ': too many wrong passwords'); await failFloor(); throw new HttpError(429, 'Too many failed sign-ins. Try again in 15 minutes.'); }
+        if (throttle.blocked([keys[0], ipKey, dirKey])) { { const known = db.prepare("SELECT data FROM docs WHERE kind = 'user'").all().some(r => String(JSON.parse(r.data).login || '').toLowerCase() === login.toLowerCase());
+          /* A login no one has may be a password typed in the wrong field: it is not written down. */
+          auditQuiet('dir-throttled:' + (req.ip || ''), 'directory sign-in held back for ' + (known ? login : 'an unknown login') + ': too many wrong passwords'); } await failFloor(); throw new HttpError(429, 'Too many failed sign-ins. Try again in 15 minutes.'); }
         if (!throttle.enter(ipKey)) { await failFloor(); throw new HttpError(429, 'Too many sign-ins at once. Try again in a moment.'); }
         let d;
         try { d = await ldapLogin(si.c, login, password); }

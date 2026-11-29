@@ -213,9 +213,9 @@ export function plansProblem(plans) {
   }
   return '';
 }
-export function checkState(s, { size = true, newRels = null } = {}) {
+export function checkState(s, { size = true, newRels = null, portRels = null } = {}) {
   for (const o of (s && Array.isArray(s.objs) ? s.objs : [])) if (o && LEGACY_STATUS.includes(o.status)) o.status = 'stock';
-  try { checkStateRules(s, size, newRels); }
+  try { checkStateRules(s, size, newRels, portRels); }
   catch (e) { if (e instanceof TypeError) throw new HttpError(400, 'Part of the inventory is not in the expected form.'); throw e; }
 }
 /* The checks of checkState: throws an HttpError 400 at the first rule broken (413 when the inventory is too large).
@@ -223,7 +223,9 @@ export function checkState(s, { size = true, newRels = null } = {}) {
    the old roles and statuses, a missing role or status, addresses in their stored form, comments in icons. */
 /* The types that have ports (public/js/01-core.js PORTED). */
 const PORTED_T = ['switch', 'router', 'firewall', 'server'];
-function checkStateRules(s, size = true, newRels = null) {
+function checkStateRules(s, size = true, newRels = null, portRels = null) {
+  /* The links the port rule is asked of: new ones, and those whose port changed. */
+  const portCheck = id => !!((newRels && newRels.has(String(id))) || (portRels && portRels.has(String(id))));
   const bad = msg => { throw new HttpError(400, msg); };
   /* Every list holds records, so a null or a list inside one is refused, not thrown on. */
   for (const [name, list] of [['objects', s.objs], ['relations', s.rels], ['users', s.users]]) if (Array.isArray(list) && !list.every(x => x && typeof x === 'object' && !Array.isArray(x))) bad(`The ${name} must be a list of records.`);
@@ -502,7 +504,7 @@ function checkStateRules(s, size = true, newRels = null) {
     if (r.from === r.to) bad('A device cannot be related to itself.');
     /* A link the page adds follows the page's port rule (portRangeError): on a device with ports, a whole number among
        its ports (none before its ports are set up); on a patch panel, P01 up to its port count. */
-    if (newRels && newRels.has(String(r.id)) && r.port != null && r.port !== '' && r.kind !== 'patched' && r.lag == null && r.fromLag == null) {
+    if (portCheck(r.id) && r.port != null && r.port !== '' && r.kind !== 'patched' && r.lag == null && r.fromLag == null) {
       const t = byId.get(r.to);
       if (t && t.type === 'patch') { const m = /^P(\d+)$/.exec(String(r.port)); if (!m || +m[1] < 1 || +m[1] > (+t.ports || 24)) bad(`${t.name} has ports P01 to P${String(+t.ports || 24).padStart(2, '0')}.`); }
       else if (t && (PORTED_T.includes(t.type) || t.ports > 0)) {
@@ -532,8 +534,9 @@ function checkStateRules(s, size = true, newRels = null) {
   for (const r of s.rels) {
     if (r.port == null || r.port === '') continue;
     const t = byId.get(r.to);
-    const key = r.to + '|' + String(r.port), first = taken.get(key);
-    if (first != null && (t.type === 'patch' || t.ports > 0 || (newRels && (newRels.has(String(r.id)) || newRels.has(first))))) bad(`Port ${r.port} on ${t.name} is used twice.`);
+    /* "05" and 5 are one port. */
+    const key = r.to + '|' + (/^\d+$/.test(String(r.port)) ? String(+r.port) : String(r.port)), first = taken.get(key);
+    if (first != null && (t.type === 'patch' || t.ports > 0 || portCheck(r.id) || portCheck(first))) bad(`Port ${r.port} on ${t.name} is used twice.`);
     if (first == null) taken.set(key, String(r.id));
   }
   /* A LAG links one other LAG: each LAG on a device is used by at most one link. */
@@ -806,7 +809,7 @@ export function applyChanges(db, body, guard = () => {}) {
     else if (c.kind === 'history') delete s.history[c.id];
     else if (c.kind === 'setting') delete s[c.id];
   }
-  const codes = {}, keptRels = new Set(), keptSoftware = [];
+  const codes = {}, keptRels = new Set(), portRels = new Set(), keptSoftware = [];
   /* The packages a person removed on the page, by device: each removal leaves a new history line "Software removed: name"
      in the same save. A package gone without one was never seen by that page. */
   const removedHere = new Map();
@@ -845,6 +848,8 @@ export function applyChanges(db, body, guard = () => {}) {
       /* Only its port or VLAN changed: the relation stays what it was, so the rule for new ones is not asked again of it
          (one stored before the rule could otherwise never have its port changed). */
       if (i >= 0 && ['kind', 'from', 'to'].every(k => s.rels[i][k] === v2[k])) keptRels.add(rid);
+      /* Its port changed: the port rule is asked of it as of a new link. */
+      if (i >= 0 && String(s.rels[i].port ?? '') !== String(v2.port ?? '')) portRels.add(rid);
       if (i >= 0) s.rels[i] = v2; else s.rels.push(v2);
     } else if (c.kind === 'user') {
       const v2 = { ...v, id: c.id };
@@ -883,7 +888,7 @@ export function applyChanges(db, body, guard = () => {}) {
   const grow = list => list.reduce((t, c) => t + JSON.stringify(c.kind === 'history' ? s.history[c.id] : c.value).length - ((sizeOf.get(c.kind, c.id) || {}).n || 0), 0);
   if (sizes.inventory + grow(okPuts.filter(c => c.kind !== 'history')) > MAX_BYTES) throw new HttpError(413, 'The inventory is too large.');
   if (sizes.history + grow(okPuts.filter(c => c.kind === 'history')) > HISTORY_MAX_BYTES) throw new HttpError(413, 'The history of the devices is too large.');
-  try { checkState(s, { size: false, newRels: new Set(okPuts.filter(c => c.kind === 'rel' && !keptRels.has(String(c.id))).map(c => String(c.id))) }); }
+  try { checkState(s, { size: false, newRels: new Set(okPuts.filter(c => c.kind === 'rel' && !keptRels.has(String(c.id))).map(c => String(c.id))), portRels }); }
   catch (e) {
     if (!conflicts.length) throw e;
     return { revs: {}, codes: {}, conflicts: [...puts, ...dels].map(c => docKey(c.kind, c.id)) };
