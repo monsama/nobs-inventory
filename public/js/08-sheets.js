@@ -54,6 +54,7 @@ export function sheetHtml(sh, logoSvg = ''){
   const pw = sh.password
     ? html`<div class="pw"><p>Initial password of your Windows account</p><div class="val">${sh.password}</div>
       <p>Windows asks you to choose your own password when you first sign in. Keep this sheet private and do not write your new password on it.</p></div>`
+    : sh.passwordOnce ? html`<p class="gone">The initial password was printed on the first copy of this sheet only and is not kept. IT can set a new one.</p>`
     : sh.noPassword ? html`<p>Sign in with your Windows account${sh.login && html` <b>${sh.login}</b>`} as before.</p>`
     : html`<p class="gone">The initial password is no longer on this copy of the sheet. It has been changed, or ${String(sh.passwordDays || 14)} days have passed. IT can set a new one.</p>`;
   return html`<div class="sheet">
@@ -84,6 +85,7 @@ async function printSheet(sh){
 const stateText = (s, days) => s.password === 'kept'
   ? html`<span class="chip warn" title="The password is on the kept sheet until it is marked as changed">On the sheet until ${day(new Date(new Date(s.created).getTime() + days * 86400000).toISOString())}</span>`
   : s.password === 'none' ? html`<span class="chip">No password</span>`
+  : s.password === 'once' ? html`<span class="chip" title="Typed by hand and printed once: never stored">Printed once, not kept</span>`
   : s.password === 'changed' ? html`<span class="chip ok">Changed</span>` : html`<span class="chip kept" title="Removed after ${days} days">Removed</span>`;
 
 /* The window in Settings → Users: a new sheet for the person, and the sheets kept for them. */
@@ -110,7 +112,12 @@ export async function sheetModal(u, fresh = null, { only = null } = {}){
         <p class="note">The sheet lists the devices handed out and a new initial password for the person's Windows account. Set that password in Active Directory with "User must change password at next logon". The app does not change anything in AD.</p>
         <div class="form sheet-form" style="padding:10px 12px">
           <label for="sheetLogin">Windows sign-in name</label><input id="sheetLogin" class="mono" autocomplete="off" value="${u.login || ''}">
-          <label for="sheetPwOn">Password</label><div class="sheet-pwopt"><label class="pchk"><input type="checkbox" id="sheetPwOn"${only ? '' : ' checked'}> <span>A new initial password for the Windows account</span></label><p class="note">Leave it off when the person already has their account.</p></div>
+          <label for="sheetPwOn">Password</label><div class="sheet-pwopt"><label class="pchk"><input type="checkbox" id="sheetPwOn"${only ? '' : ' checked'}> <span>A new initial password for the Windows account</span></label><p class="note">Leave it off when the person already has their account.</p>
+            <div class="sheet-pwhow" id="sheetPwHow"${only ? ' hidden' : ''}>
+              <label class="pchk"><input type="radio" name="sheetPwHow" value="make" checked> <span>Make one: kept on the sheet until marked as changed, at most ${days} days</span></label>
+              <label class="pchk"><input type="radio" name="sheetPwHow" value="own" id="sheetPwOwnOn"> <span>Type one: printed once, never stored</span></label>
+              <input id="sheetPwOwn" class="mono" type="text" autocomplete="off" spellcheck="false" maxlength="128" data-lpignore="true" data-1p-ignore placeholder="The password you set in AD" aria-label="Initial password, typed by hand" hidden>
+            </div></div>
           <label>Devices</label><div class="sheet-devs">${devs}</div>
           <label for="sheetNote">Note</label><textarea id="sheetNote" rows="2" maxlength="500" placeholder="First day, desk, anything else to write on the sheet"></textarea>
         </div>
@@ -122,14 +129,22 @@ export async function sheetModal(u, fresh = null, { only = null } = {}){
     <div class="mf"><button id="sheetClose">Close</button></div>`, 'wide');
   $('#sheetClose').onclick = closeModal;
   if (fresh && $('#sheetCopy')) $('#sheetCopy').onclick = () => navigator.clipboard.writeText(fresh.sheet.password).then(() => toast('Password copied'), () => toast('Copy it by hand: the browser does not allow it.'));
+  /* A password typed by hand: the field shows with its choice; it goes onto the printed sheet and nowhere else. */
+  const how = () => { const on = $('#sheetPwOn').checked, own = on && $('#sheetPwOwnOn').checked; $('#sheetPwHow').hidden = !on; $('#sheetPwOwn').hidden = !own; return own; };
+  $('#sheetPwOn').onchange = how;
+  $$('[name="sheetPwHow"]').forEach(r => r.onchange = () => { if (how()) $('#sheetPwOwn').focus(); });
   $('#sheetMake').onclick = async () => {
-    const login = $('#sheetLogin').value.trim();
+    const login = $('#sheetLogin').value.trim(), own = how(), typed = own ? $('#sheetPwOwn').value : '';
     if (!login && $('#sheetPwOn').checked){ $('#sheetErr').textContent = 'Give the Windows sign-in name.'; $('#sheetLogin').focus(); return; }
+    if (own && !typed.trim()){ $('#sheetErr').textContent = 'Type the password to print.'; $('#sheetPwOwn').focus(); return; }
     const deviceIds = [...$$('[data-sdev]:checked')].map(c => c.dataset.sdev);
     try {
-      const r = await call('POST', 'api/sheets', { userId: u.id, deviceIds, login, note: $('#sheetNote').value, password: $('#sheetPwOn').checked });
+      const r = await call('POST', 'api/sheets', { userId: u.id, deviceIds, login, note: $('#sheetNote').value, password: own ? 'once' : $('#sheetPwOn').checked });
+      $('#sheetPwOwn').value = '';
       await sheetModal(u, r, { only });
-      printSheet(r.sheet);
+      /* Printed with the typed password; the kept sheet has none, and the page keeps none either. */
+      printSheet(own ? { ...r.sheet, password: typed } : r.sheet);
+      if (own) toast('Printed. The password was not stored.');
     } catch (e) { $('#sheetErr').textContent = e.message; }
   };
   const open = async id => (await call('GET', 'api/sheets/' + encodeURIComponent(id))).sheet;
