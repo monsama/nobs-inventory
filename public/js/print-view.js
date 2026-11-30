@@ -41,7 +41,7 @@ export function printView(kind){
   if (kind === 'table'){
     const t = tablePrintData(); n = t.rows.length;
     /* On paper: a column empty in every row is left out, and the code and name of a device are never broken over lines. */
-    const keep = t.head.map((_, i) => t.rows.some(r => String(r[i] ?? '').trim() !== '')), nw = t.head.map(h => /^(Code|Name)$/.test(String(h)));
+    const keep = t.head.map((_, i) => !t.rows.length || t.rows.some(r => String(r[i] ?? '').trim() !== '')), nw = t.head.map(h => /^(Code|Name)$/.test(String(h)));
     const cls = i => nw[i] ? 'pv-nw' : '';
     body = html`<table class="pv-table"><thead><tr>${t.head.map((h, i) => keep[i] ? html`<th class="${cls(i)}">${h}</th>` : '')}</tr></thead><tbody>${t.rows.map(r => html`<tr>${r.map((v, i) => keep[i] ? html`<td class="${cls(i)}">${v}</td>` : '')}</tr>`)}</tbody></table>`;
   } else {

@@ -113,7 +113,7 @@ function zip(files, compress = false) {
 /* Returns the workbook as a Buffer, at once. A report with a total gets a SUM formula two rows below the last, with the
    total already computed as its value. */
 export function reportXlsx(r) {
-  const groupLabel = { Inventory: 'Group' }[r.title] || 'Group';
+  const groupLabel = r.groupLabel || 'Group';
   const cols = [...(r.groups.some(g => g.name) ? [{ label: groupLabel, w: 1.4, group: true }] : []), ...r.columns];
   const hasGroup = cols[0].group;
   const cell = (ref, v, col, style = 0) => {
