@@ -24,7 +24,7 @@ export function softwarePanel(o){
   return String(html`<div class="panelbox"><div class="hdr">Software <span class="cnt">${list.length ? `${list.length} installed${from ? ' · ' + from : ''}` : 'none'}</span></div>
     ${list.length ? html`<div style="overflow-x:auto"><table class="grid mini" style="min-width:0"><thead><tr><th>Name</th><th>Version</th>${edit ? html`<th class="rm-cell"></th>` : ''}</tr></thead><tbody>
     ${list.map((p, i) => html`<tr><td><button type="button" class="link sw-go" data-swgo="${p.name}" title="Show every device ${p.name} is installed on">${p.name}</button></td><td class="mono">${p.version || ''}</td>${edit ? html`<td class="rm-cell"><button class="icon ghost" data-swdel="${i}" aria-label="Remove ${p.name}">×</button></td>` : ''}</tr>`)}
-    </tbody></table></div>` : html`<p class="note lempty">No software recorded yet: Lansweeper sends it (or Intune, when Settings → Entra & Intune reads installed apps), or add it below.</p>`}
+    </tbody></table></div>` : html`<p class="note lempty">No software recorded yet: Intune's installed apps come at the next sync, and Lansweeper's replace them when it sends some; or add it below.</p>`}
     <div class="addrel"><input id="swName" placeholder="Name, e.g. Web browser" style="flex:1;min-width:140px" aria-label="Software name"><input id="swVer" placeholder="Version" style="width:110px" aria-label="Version"><button id="swAdd">Add</button></div></div>`);
 }
 /* Wires the Software panel of a device page: × removes a package, Add adds one by name and version. Each gets a
