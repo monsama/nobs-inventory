@@ -25,7 +25,9 @@ test('the reports: inventory by group, replacement by purchase date, costs of a 
   const inv = buildReport(state(), { kind: 'inventory', group: 'dept' }, TODAY);
   assert.equal(inv.count, 2, 'retired and waiting devices are not in the inventory');
   assert.deepEqual(inv.groups.map(g => [g.name, g.rows.map(r => r[1])]), [['IT', ['NB-1']], ['No department', ['PC-2']]]);
-  assert.deepEqual(inv.groups[0].rows[0].slice(5, 10), ['Anna Muster', 'IT', 'Bern / EG', 'In use', '01.03.2023']);
+  /* By department: the groups name it, so the Department column is left out. */
+  assert.deepEqual(inv.columns.map(c => c.label).includes('Department'), false);
+  assert.deepEqual(inv.groups[0].rows[0].slice(5, 9), ['Anna Muster', 'Bern / EG', 'In use', '01.03.2023']);
   const life = buildReport(state(), { kind: 'lifecycle', years: 5 }, TODAY);
   assert.deepEqual(life.groups.map(g => [g.name, g.rows.map(r => r[1])]), [['Overdue', ['NB-1']], ['Later', ['PC-2']]]);
   assert.equal(life.groups[0].rows[0][7], 6.6, 'its age in years');

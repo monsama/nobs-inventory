@@ -3,7 +3,8 @@ import { audit } from './db.js';
 import { scopeOf, scopeState } from './scope.js';
 import { loadState, settingOf } from './state.js';
 import { sheetPdf } from './sheet-pdf.js';
-import { reportPdf, reportXlsx } from './report-files.js';
+import { reportPdf, reportXlsx, workbookXlsx } from './report-files.js';
+import { exportSheets } from './export-all.js';
 import { buildReport, reportOptions } from '../public/js/reports.js';
 import { PASSWORD_DAYS, createSheet, deleteSheet, getSheet, listSheets, markChanged, purgePasswords } from './sheets.js';
 import { HttpError } from './errors.js';
@@ -78,6 +79,18 @@ export function registerSheetRoutes(app, ctx) {
       } finally { making.delete(who); }
       audit(db, req.user.id, `report made: ${title} (${pdf ? 'PDF' : 'Excel'}, ${rows.length} rows)`);
     } catch (e) { next(e); }
+  });
+  /* Everything as one Excel workbook (server/export-all.js), for admins: the inventory to read elsewhere, or to take along
+     when it is no longer used here. One at a time in all; the log says who made one. */
+  let exporting = false;
+  app.get('/api/export/all.xlsx', requireUser, requireAdmin, (req, res, next) => {
+    if (exporting) return next(new HttpError(429, 'An export is being made already. Try again in a moment.'));
+    exporting = true;
+    try {
+      const s = loadState(db), file = workbookXlsx(exportSheets(s));
+      res.set('Cache-Control', 'no-store').type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').attachment(`nobs-inventory-everything-${new Date().toISOString().slice(0, 10)}.xlsx`).send(file);
+      audit(db, req.user.id, `everything exported as Excel (${s.objs.length} devices)`);
+    } catch (e) { next(e); } finally { exporting = false; }
   });
   app.get('/api/reports/:kind', requireUser, report);
   app.post('/api/reports/:kind', requireUser, report);

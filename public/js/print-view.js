@@ -3,6 +3,7 @@
 import { $, MORE_DOTS, filtered, menuHtml, relIndex, st, toast } from './01-core.js';
 import { cardHtml, listHead, sortCards } from './views-cards.js';
 import { tablePrintData } from './views-table.js';
+import { dateText } from './dates.js';
 import { html, rawHtml } from './html.js';
 
 /* The download arrow of the export items in the ⋯ menus. */
@@ -39,7 +40,10 @@ export function printView(kind){
   let body, n;
   if (kind === 'table'){
     const t = tablePrintData(); n = t.rows.length;
-    body = html`<table class="pv-table"><thead><tr>${t.head.map(h => html`<th>${h}</th>`)}</tr></thead><tbody>${t.rows.map(r => html`<tr>${r.map(v => html`<td>${v}</td>`)}</tr>`)}</tbody></table>`;
+    /* On paper: a column empty in every row is left out, and the code and name of a device are never broken over lines. */
+    const keep = t.head.map((_, i) => t.rows.some(r => String(r[i] ?? '').trim() !== '')), nw = t.head.map(h => /^(Code|Name)$/.test(String(h)));
+    const cls = i => nw[i] ? 'pv-nw' : '';
+    body = html`<table class="pv-table"><thead><tr>${t.head.map((h, i) => keep[i] ? html`<th class="${cls(i)}">${h}</th>` : '')}</tr></thead><tbody>${t.rows.map(r => html`<tr>${r.map((v, i) => keep[i] ? html`<td class="${cls(i)}">${v}</td>` : '')}</tr>`)}</tbody></table>`;
   } else {
     const list = sortCards(filtered()), idx = relIndex(); n = list.length;
     /* The rows as on screen, the name as text (no buttons on paper). */
@@ -50,6 +54,7 @@ export function printView(kind){
   w.document.write(String(html`<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><title>${what}${filters ? ' · ' + filters : ''}</title><link rel="stylesheet" href="${css}">
     <style>
       body{background:#fff;color:#111;padding:14px;height:auto;overflow:visible;display:block}
+      .pv-table .pv-nw{white-space:nowrap}
       .pv-head{margin:0 0 10px}.pv-head h2{margin:0 0 2px;font-size:18px}.pv-head p{margin:0;color:#555;font-size:12px}
       *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
       /* The list made for paper: small type, no ticks or buttons, the heading on every page. */
@@ -87,7 +92,7 @@ export function printView(kind){
       @media print{body{padding:0}@page{margin:8mm${kind === 'table' ? ';size:landscape' : ''}}
 }
     </style></head>
-    <body><div class="pv-head"><h2>${what}</h2><p>${n} ${n === 1 ? 'device' : 'devices'}${filters ? ' · ' + filters : ''} · printed ${new Date().toLocaleString()}</p></div>${body}</body></html>`));
+    <body><div class="pv-head"><h2>${what}</h2><p>${n} ${n === 1 ? 'device' : 'devices'}${filters ? ' · ' + filters : ''} · printed ${dateText(new Date().toISOString().slice(0, 10))}, ${new Date().toTimeString().slice(0, 5)}</p></div>${body}</body></html>`));
   w.document.close();
   setTimeout(() => { try { w.focus(); w.print(); } catch { /* the window was closed */ } }, 400);
 }
