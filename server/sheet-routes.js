@@ -81,16 +81,13 @@ export function registerSheetRoutes(app, ctx) {
     } catch (e) { next(e); }
   });
   /* Everything as one Excel workbook (server/export-all.js), for admins: the inventory to read elsewhere, or to take along
-     when it is no longer used here. One at a time in all; the log says who made one. */
-  let exporting = false;
+     when it is no longer used here. The log says who made one. */
   app.get('/api/export/all.xlsx', requireUser, requireAdmin, (req, res, next) => {
-    if (exporting) return next(new HttpError(429, 'An export is being made already. Try again in a moment.'));
-    exporting = true;
     try {
       const s = loadState(db), file = workbookXlsx(exportSheets(s));
       res.set('Cache-Control', 'no-store').type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').attachment(`nobs-inventory-everything-${new Date().toISOString().slice(0, 10)}.xlsx`).send(file);
       audit(db, req.user.id, `everything exported as Excel (${s.objs.length} devices)`);
-    } catch (e) { next(e); } finally { exporting = false; }
+    } catch (e) { next(e); }
   });
   app.get('/api/reports/:kind', requireUser, report);
   app.post('/api/reports/:kind', requireUser, report);

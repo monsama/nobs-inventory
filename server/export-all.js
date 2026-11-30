@@ -64,7 +64,13 @@ export function exportSheets(s) {
       (PERIODS[c.per || 'year'] || '').replace(/^per /, ''), day(c.start), day(c.end), num(c.notice), num(c.renew), (c.devices || []).map(name).filter(Boolean).join(', '), str(c.note)]));
 
   /* Licences: the devices not retired with a package whose name holds the licence's name, as the page counts them. */
-  const usedBy = l => objs.filter(o => o.status !== 'retired' && (o.software || []).some(p => p && str(p.name).toLowerCase().includes(str(l.name).toLowerCase()))).length;
+  /* As the app counts a licence (licenceUse in costs.js): devices not retired with a package whose name holds the
+     licence's name, trimmed; none for a licence without a name. Each device's package names are joined once, so a big
+     inventory with many licences is still quick. */
+  const pkgs = objs.filter(o => o.status !== 'retired').map(o => (Array.isArray(o.software) ? o.software : []).map(p => str(p?.name).toLowerCase()));
+  const joined = pkgs.map(list => '\n' + list.join('\n') + '\n');
+  const usedBy = l => { const q = str(l.name).trim().toLowerCase(); if (!q) return 0;
+    return q.includes('\n') ? pkgs.filter(list => list.some(n => n.includes(q))).length : joined.filter(j => j.includes(q)).length; };
   add('Licences', [['Software'], ['Seats', 'number'], ['Used by devices', 'number'], ['Cost', 'money'], ['Per'], ['Ends', 'date'], ['Note']],
     [...(s.licences || [])].sort((a, b) => str(a.name).localeCompare(str(b.name))).map(l => [str(l.name), num(l.seats), usedBy(l), num(l.cost), (PERIODS[l.per || 'year'] || '').replace(/^per /, ''), day(l.end), str(l.note)]));
 
@@ -89,6 +95,7 @@ export function exportSheets(s) {
   /* The history, newest first for each device. */
   const hist = [];
   for (const o of objs) for (const h of (s.history || {})[o.id] || []) if (h) hist.push([str(o.name), str(o.code), str(h.t), str(h.msg)]);
-  add('History', [['Device'], ['Code'], ['When'], ['Entry']], hist);
+  /* Not "History": Excel keeps that sheet name for itself. */
+  add('Device history', [['Device'], ['Code'], ['When'], ['Entry']], hist);
   return sheets;
 }

@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
 import { loadState, saveState } from '../server/state.js';
 import { exportSheets } from '../server/export-all.js';
+import { workbookXlsx } from '../server/report-files.js';
+import { licenceUse } from '../public/js/costs.js';
 import { startServer, signIn } from './helpers.js';
 
 /* The files of a zip (stored or deflated), by name. */
@@ -40,7 +42,7 @@ test('the sheets hold every part, as it is', async () => {
   try {
     seed(srv.db);
     const sh = Object.fromEntries(exportSheets(loadState(srv.db)).map(x => [x.name, x]));
-    assert.deepEqual(Object.keys(sh), ['Devices', 'People', 'Locations', 'Contracts', 'Licences', 'Software', 'Connections', 'Contacts', 'VLANs', 'Subnets', 'Domains', 'History']);
+    assert.deepEqual(Object.keys(sh), ['Devices', 'People', 'Locations', 'Contracts', 'Licences', 'Software', 'Connections', 'Contacts', 'VLANs', 'Subnets', 'Domains', 'Device history']);
     const col = (s, label) => s.columns.findIndex(c => c.label === label);
     const pc = sh.Devices.rows.find(r => r[1] === 'PC-1');
     assert.equal(pc[col(sh.Devices, 'Type')], 'PC'); assert.equal(pc[col(sh.Devices, 'Department')], 'Finance');
@@ -51,7 +53,7 @@ test('the sheets hold every part, as it is', async () => {
     assert.deepEqual(sh.Connections.rows[0], ['PC-1', 'INV-pc', 'plugged into', 'SW-1', 'INV-sw', 'Gi1/0/5', '', '20 · Office', '']);
     assert.deepEqual(sh.Locations.rows.find(r => r[1] === 'Lager'), ['Zürich', 'Lager', 'Yes', 0]);
     assert.equal(sh.Licences.rows[0][2], 1, 'used by one device');
-    assert.deepEqual(sh.History.rows[0], ['PC-1', 'INV-pc', '2026-11-30 08:00', 'Handed out to Anna Muster']);
+    assert.deepEqual(sh['Device history'].rows[0], ['PC-1', 'INV-pc', '2026-11-30 08:00', 'Handed out to Anna Muster']);
     assert.ok(sh.People.rows.some(r => r[0] === 'Anna Muster' && r[4] === 'Viewer' && r[7] === 1));
   } finally { await srv.close(); }
 });
@@ -78,4 +80,15 @@ test('the workbook: admins only, one sheet each, dates and numbers as such, no f
     const v = await fetch(srv.base + '/api/export/all.xlsx');
     assert.equal(v.status, 401, 'signed out');
   } finally { await srv.close(); }
+});
+
+test('licences count as in the app; a big inventory is quick; characters XML refuses are left out', () => {
+  const objs = Array.from({ length: 20000 }, (_, i) => ({ id: 'd' + i, name: 'PC-' + i, status: i % 50 ? 'active' : 'retired', software: Array.from({ length: 50 }, (_, k) => ({ name: (k === 3 ? 'Microsoft Office 365 ' : 'Tool ') + k })) }));
+  const licences = [{ id: 'e', name: '', seats: 1 }, { id: 's', name: ' Office ', seats: 1 }, ...Array.from({ length: 200 }, (_, i) => ({ id: 'l' + i, name: 'Licence ' + i, seats: 1 }))];
+  const t = Date.now(), sh = Object.fromEntries(exportSheets({ objs, rels: [], users: [], licences, contracts: [], locs: [], history: {} }).map(x => [x.name, x]));
+  assert.ok(Date.now() - t < 3000, `took ${Date.now() - t} ms`);
+  for (const row of sh.Licences.rows) { const l = licences.find(x => x.name === row[0]); assert.equal(row[2], licenceUse(l, objs).used, `licence "${l.name}"`); }
+  assert.equal(sh.Licences.rows.find(r => r[0] === ' Office ')[2], 19600);
+  const xml = unzip(workbookXlsx([{ name: 'A', columns: [{ label: 'X' }], rows: [['a\uFFFEb\uFFFF\uD800c\u0001d']] }]))['xl/worksheets/sheet1.xml'].toString();
+  assert.match(xml, />abcd</);
 });

@@ -89,8 +89,8 @@ export function reportPdf(r, company = {}) {
 }
 
 /* ---------- .xlsx ---------- */
-/* Control characters are not allowed in XML: they are left out. */
-const xml = v => [...String(v ?? '')].filter(ch => { const c = ch.charCodeAt(0); return c >= 32 || c === 9 || c === 10 || c === 13; }).join('').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/* Characters XML does not allow (control characters, U+FFFE and U+FFFF, a lone half of a surrogate pair) are left out. */
+const xml = v => [...String(v ?? '')].filter(ch => { const c = ch.codePointAt(0); return (c >= 32 || c === 9 || c === 10 || c === 13) && c !== 0xFFFE && c !== 0xFFFF && !(c >= 0xD800 && c <= 0xDFFF); }).join('').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const colName = i => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
 /* A zip of the files, stored as they are or compressed (deflate): what an .xlsx is. */
 function zip(files, compress = false) {
