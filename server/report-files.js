@@ -89,19 +89,19 @@ export function reportPdf(r, company = {}) {
 }
 
 /* ---------- .xlsx ---------- */
-/* Control characters are not allowed in XML: they are left out. */
-const xml = v => [...String(v ?? '')].filter(ch => { const c = ch.charCodeAt(0); return c >= 32 || c === 9 || c === 10 || c === 13; }).join('').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/* Characters XML does not allow (control characters, U+FFFE and U+FFFF, a lone half of a surrogate pair) are left out. */
+const xml = v => [...String(v ?? '')].filter(ch => { const c = ch.codePointAt(0); return (c >= 32 || c === 9 || c === 10 || c === 13) && c !== 0xFFFE && c !== 0xFFFF && !(c >= 0xD800 && c <= 0xDFFF); }).join('').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const colName = i => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
-/* A zip of the files as they are (stored, not compressed): what an .xlsx is. */
-function zip(files) {
+/* A zip of the files, stored as they are or compressed (deflate): what an .xlsx is. */
+function zip(files, compress = false) {
   const parts = [], dir = [];
   let at = 0;
   for (const [name, text] of files) {
-    const data = Buffer.from(text, 'utf8'), fn = Buffer.from(name, 'utf8'), crc = zlib.crc32(data) >>> 0;
-    const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(0x0800, 6); local.writeUInt16LE(0, 8);
-    local.writeUInt32LE(0, 10); local.writeUInt32LE(crc, 14); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(fn.length, 26); local.writeUInt16LE(0, 28);
-    const central = Buffer.alloc(46); central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6); central.writeUInt16LE(0x0800, 8); central.writeUInt16LE(0, 10);
-    central.writeUInt32LE(0, 12); central.writeUInt32LE(crc, 16); central.writeUInt32LE(data.length, 20); central.writeUInt32LE(data.length, 24); central.writeUInt16LE(fn.length, 28);
+    const raw = Buffer.from(text, 'utf8'), fn = Buffer.from(name, 'utf8'), crc = zlib.crc32(raw) >>> 0, data = compress ? zlib.deflateRawSync(raw) : raw, method = compress ? 8 : 0;
+    const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(0x0800, 6); local.writeUInt16LE(method, 8);
+    local.writeUInt32LE(0, 10); local.writeUInt32LE(crc, 14); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(raw.length, 22); local.writeUInt16LE(fn.length, 26); local.writeUInt16LE(0, 28);
+    const central = Buffer.alloc(46); central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6); central.writeUInt16LE(0x0800, 8); central.writeUInt16LE(method, 10);
+    central.writeUInt32LE(0, 12); central.writeUInt32LE(crc, 16); central.writeUInt32LE(data.length, 20); central.writeUInt32LE(raw.length, 24); central.writeUInt16LE(fn.length, 28);
     central.writeUInt32LE(at, 42);
     parts.push(local, fn, data); dir.push(central, fn);
     at += 30 + fn.length + data.length;
@@ -113,7 +113,7 @@ function zip(files) {
 /* Returns the workbook as a Buffer, at once. A report with a total gets a SUM formula two rows below the last, with the
    total already computed as its value. */
 export function reportXlsx(r) {
-  const groupLabel = { Inventory: 'Group' }[r.title] || 'Group';
+  const groupLabel = r.groupLabel || 'Group';
   const cols = [...(r.groups.some(g => g.name) ? [{ label: groupLabel, w: 1.4, group: true }] : []), ...r.columns];
   const hasGroup = cols[0].group;
   const cell = (ref, v, col, style = 0) => {
@@ -162,4 +162,61 @@ export function reportXlsx(r) {
 <cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
   ]);
+}
+
+/* A workbook of several sheets ({ name, columns: [{ label, kind }], rows }), compressed: each sheet with its heads fixed
+   and filters on. A date column holds real dates (YYYY-MM-DD shown as such), a money column numbers with two decimals, a
+   number column numbers; any other value stays text, so a value starting with = is never a formula. A cell holds up to
+   32 000 characters, a sheet up to 1 000 000 rows (Excel's own limits are a little above). */
+export function workbookXlsx(sheets) {
+  const DAY0 = Date.UTC(1899, 11, 30);
+  const serial = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v)); return m ? (Date.UTC(+m[1], +m[2] - 1, +m[3]) - DAY0) / 864e5 : null; };
+  const used = new Set();
+  const nameOf = (n, i) => {
+    let t = String(n || '').replace(/[\\/?*[\]:]/g, ' ').replace(/^[\s']+|[\s']+$/g, '').slice(0, 31).trim() || `Sheet ${i + 1}`;
+    while (used.has(t.toLowerCase())) t = (t.slice(0, 28) + ' ' + (i + 1)).trim();
+    used.add(t.toLowerCase()); return t;
+  };
+  const cell = (ref, v, kind, head = false) => {
+    if (head) return `<c r="${ref}" t="inlineStr" s="1"><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
+    if (kind === 'date') { const d = serial(v); if (d != null) return `<c r="${ref}" s="4"><v>${d}</v></c>`; }
+    if (typeof v === 'number' && Number.isFinite(v)) return `<c r="${ref}" s="${kind === 'money' ? 2 : 0}"><v>${v}</v></c>`;
+    if (v === '' || v == null) return '';
+    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xml(String(v).slice(0, 32000))}</t></is></c>`;
+  };
+  const files = [], names = sheets.map((sh, i) => nameOf(sh.name, i));
+  sheets.forEach((sh, si) => {
+    const cols = sh.columns, rows = sh.rows.slice(0, 1000000);
+    const out = [`<row r="1">${cols.map((c, i) => cell(`${colName(i)}1`, c.label, '', true)).join('')}</row>`];
+    rows.forEach((row, ri) => { const n = ri + 2; out.push(`<row r="${n}">${cols.map((c, i) => cell(`${colName(i)}${n}`, row[i], c.kind)).join('')}</row>`); });
+    const widths = cols.map((c, i) => Math.min(60, Math.max(10, c.label.length + 2, ...rows.slice(0, 2000).map(r => String(r[i] ?? '').length + 2))));
+    const lastRef = `${colName(cols.length - 1)}${Math.max(1, rows.length + 1)}`;
+    files.push([`xl/worksheets/sheet${si + 1}.xml`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"${si === 0 ? ' tabSelected="1"' : ''}><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>
+<sheetData>${out.join('')}</sheetData><autoFilter ref="A1:${lastRef}"/></worksheet>`]);
+    sh.lastRef = lastRef;
+  });
+  const q = n => `'${n.replace(/'/g, "''")}'`;
+  return zip([
+    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n, i) => `<sheet name="${xml(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>
+<definedNames>${sheets.map((sh, i) => `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${xml(q(names[i]))}!$A$1:$${sh.lastRef.replace(/(\d+)$/, '$$$1')}</definedName>`).join('')}</definedNames></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ...files,
+    ['xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="yyyy-mm-dd"/></numFmts>
+<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+  ], true);
 }

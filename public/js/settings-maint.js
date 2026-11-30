@@ -397,7 +397,7 @@ export function renderSetMaint(){
      reset, beside restoring), and E-mail (the mail server and the weekly e-mail). The API tokens are under Users. */
   const part = ['backups', 'mail'].includes(st.setTab) ? st.setTab : 'system';
   if (part === 'backups'){
-    $('#setMaint').innerHTML = edit ? html`${rawHtml(backupPanel(edit))}${MOVE_GUIDE}${edit ? html`<div class="panelbox" style="border-color:var(--danger-bg)"><div class="hdr">Clear inventory</div>
+    $('#setMaint').innerHTML = edit ? html`${rawHtml(backupPanel(edit))}${EXPORT_ALL}${MOVE_GUIDE}${edit ? html`<div class="panelbox" style="border-color:var(--danger-bg)"><div class="hdr">Clear inventory</div>
     <div class="note" style="padding:12px">Deletes every device with its relations and history, for everyone, and takes them out of the contracts. Floor plans, contracts and settings stay; people, rooms, sites, models, racks and the objects excluded from sync stay unless you tick them. A backup is taken first.</div>
     <div class="addrel" style="padding:10px 12px"><button id="setReset" class="danger-text">Clear inventory…</button></div></div>` : ''}<div class="panelbox" style="border-color:var(--danger-bg)"><div class="hdr">Factory reset</div>
     <div class="note" style="padding:12px">Returns the app to the state of a new installation. Everything is removed: devices, relations and history, users and their sign-in, locations, sites, racks, object types and settings, the LDAP and Microsoft Graph connections with Graph's certificates and keys, the Lansweeper push token, and the entry sheets. Only your own account stays, with its password, so you can sign in again.</div>
@@ -415,6 +415,11 @@ export function renderSetMaint(){
 }
 /* Moving to a new server, or rebuilding one: the whole server with its secrets (backup.sh and restore.sh), or only the
    inventory (a backup from this page), after which the passwords and keys are set again. Folded until opened. */
+/* Everything as one Excel workbook (server/export-all.js): to read elsewhere, or to take along when the inventory is no
+   longer used here. The backup is the complete copy a program reads; this is the one people read. */
+const EXPORT_ALL = html`<div class="panelbox"><div class="hdr">Export everything</div>
+  <p class="note" style="padding:10px 12px">One Excel workbook with a sheet each for the devices (every field, your own fields too), people, locations, contracts, licences, software, connections, contacts, VLANs, subnets, domains and the history: to read the inventory elsewhere, or to take it along if you stop using this app. No passwords or keys are in it. For a complete copy to restore, download a backup above.</p>
+  <div class="addrel" style="padding:0 12px 12px"><a class="btnlike primary" id="exportAll" href="api/export/all.xlsx" download>Export everything (Excel)</a></div></div>`;
 const MOVE_GUIDE = html`<details class="panelbox fold mv-guide"><summary class="hdr">Move to a new server <span class="cnt">or rebuild this one</span></summary>
   <div class="mv-body">
     <h4>The whole server, with its passwords and keys <span class="chip ok">Recommended</span></h4>
