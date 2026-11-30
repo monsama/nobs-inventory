@@ -24,17 +24,17 @@ import { waitReason } from './15-review.js';
 export const TABLE_COLS = [
   {k:'code', w:100, label:'Code', cell: o => String(html`<td class="code">${o.code}</td>`)},
   /* The name opens the device, from the keyboard too (Tab to it, Enter): one stop per row, not the whole row as well. */
-  {k:'name', w:220, label:'Name', fixed: true, cell: o => String(html`<td class="n"><a class="link rowopen" data-open="${o.id}"><b>${o.name}</b></a>${rawHtml(markHtml(o))}</td>`)},
-  {k:'type', w:160, label:'Type', cell: o => String(html`<td><span class="tdot">${rawHtml(tico(o.type, 'tico xs'))}${typeText(o)}</span></td>`)},   /* the type's icon, as in the List */
+  {k:'name', w:200, label:'Name', fixed: true, cell: o => String(html`<td class="n"><a class="link rowopen" data-open="${o.id}"><b>${o.name}</b></a>${rawHtml(markHtml(o))}</td>`)},
+  {k:'type', w:150, label:'Type', cell: o => String(html`<td><span class="tdot">${rawHtml(tico(o.type, 'tico xs'))}${typeText(o)}</span></td>`)},   /* the type's icon, as in the List */
   /* A server's Kind (virtual, physical, not known); empty for the other types. */
   {k:'kind', w:140, label:'Kind', cell: o => String(html`<td>${o.type === 'server' ? SRV_KIND_TEXT[kindOf(o)] : ''}</td>`)},
   /* The host a virtual machine runs on. */
   {k:'host', w:160, label:'Runs on', cell: (o, idx) => { const r = (idx ? idx.get(o.id) || [] : rels).find(x => x.from === o.id && x.kind === 'hosted'); const h = r && byId(r.to); return String(html`<td class="n">${h ? h.name : ''}${h && h.status === 'retired' ? html` <span class="mk wty soon">retired</span>` : ''}</td>`); }},
   /* How many virtual machines run on a host (not retired ones). */
   {k:'vms', w:80, label:'VMs', cell: o => { const n = o.type === 'server' && kindOf(o) !== 'vm' ? vmsOn(o).length : 0; return String(html`<td class="num">${n || ''}</td>`); }},
-  {k:'model', w:210, label:'Model', cell: o => String(html`<td>${o.model}</td>`)},
+  {k:'model', w:190, label:'Model', cell: o => String(html`<td>${o.model}</td>`)},
   /* Where it is, who has it and its status next to the model: in view without scrolling sideways. */
-  {k:'loc', w:190, label:'Location', cell: o => String(html`<td>${o.loc}</td>`)},
+  {k:'loc', w:180, label:'Location', cell: o => String(html`<td>${o.loc}</td>`)},
   {k:'user', w:160, label:'User', cell: o => String(o.user || !(registeredOnly(o) && o.graph && !o.graph.gone && (o.graph.ownerName || o.graph.owner)) ? html`<td>${o.user || ''}</td>` : html`<td class="muted" title="Owner as Intune names them: a personal device, only registered in Entra">${o.graph.ownerName || o.graph.owner}</td>`)},
   {k:'status', w:110, label:'Status', cell: o => String(html`<td>${STATUS[o.status].label}</td>`)},
   {k:'ip', w:130, label:'IP', cell: o => String(html`<td class="n">${o.ip || ''}</td>`)},

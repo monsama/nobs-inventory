@@ -16,7 +16,7 @@ const TABLE_KEY = 'view:table:0';
 const views = () => Array.isArray(st.savedViews) ? st.savedViews : [];
 /* The view the device list shows now. */
 export const currentView = () => serializeView(st, { cols: tableCols().filter(c => c.fixed || !hiddenCols().includes(c.k)).map(c => c.k), tv: TBL[TABLE_KEY] || null });
-const isShown = v => !st.scope && ['cards', 'table', 'map', 'contracts', 'contacts'].includes(st.tab) && sameView(currentView(), v);
+const isShown = v => !st.scope && ['cards', 'table', 'map', 'contracts', 'contacts', 'sw'].includes(st.tab) && sameView(currentView(), v);
 
 /* The sidebar's Views: shown while there are any; the one the list shows now is marked, one sent by mail has an envelope
    (and says when it was last sent). */
@@ -60,10 +60,10 @@ function nameModal(title, name, note, ok){
 /* Save view…: the list as it is shown now, under a name; a view of that name is replaced. */
 export function saveViewModal(){
   const shown = views().find(isShown);
-  const listTab = ['contracts', 'contacts'].includes(st.tab);
+  const listTab = ['contracts', 'contacts', 'sw'].includes(st.tab);
   /* Another view of that name (not the one shown): said under the field first; Save again replaces it. */
   let sure = '';
-  nameModal('Save view', shown ? shown.name : '', listTab ? `Keeps the search and the filter of ${st.tab === 'contracts' ? 'Contracts' : 'Contacts'}. Every user finds the view under Views on this toolbar; a view of the same name is replaced.` : 'Keeps the filters, the search, the columns shown, the column filters and the sort. Every user sees the view in the sidebar; a view of the same name is replaced.', name => {
+  nameModal('Save view', shown ? shown.name : '', listTab ? `Keeps the search${st.tab === 'sw' ? '' : ' and the filter'} of ${st.tab === 'contracts' ? 'Contracts' : st.tab === 'contacts' ? 'Contacts' : 'Software'}. Every user finds the view under Views on this toolbar; a view of the same name is replaced.` : 'Keeps the filters, the search, the columns shown, the column filters and the sort. Every user sees the view in the sidebar; a view of the same name is replaced.', name => {
     const twin = views().find(v => v.name.toLowerCase() === name.toLowerCase());
     if (twin && twin !== shown && sure !== name.toLowerCase()){
       sure = name.toLowerCase();

@@ -1,4 +1,5 @@
 /* Software: a device's software panel, and the Software view of all packages (split out of 03-object-modals.js, which re-exports it). */
+import { bindListViews, listViewsMenuHtml } from './views-saved.js';
 import './srcpick.js';
 import { bindLicences, licenceMark, licencesFor, licencesPanel } from './09-costs.js';
 import { $, TYPES, byId, hist, now, st, tico, toast, noMatchHtml } from './01-core.js';
@@ -82,7 +83,7 @@ export function renderSoftware(){
   st.swOpen = (st.swOpen || []).filter(n => all.some(r => r.name === n));
   st.swSort ??= 'name';
   const devCount = new Set(all.flatMap(r => r.devices.map(d => d.id))).size;
-  $('#toolbar').innerHTML = html`<span class="muted" id="swCount"></span>${all.length ? viewSearchHtml('Package, version, device or user', 'Search the software') : ''}<div class="grow"></div>
+  $('#toolbar').innerHTML = html`<span class="muted" id="swCount"></span>${all.length ? viewSearchHtml('Package, version, device or user', 'Search the software') : ''}${all.length ? rawHtml(listViewsMenuHtml('sw')) : ''}<div class="grow"></div>
     <button id="swCollapse" ${st.swOpen.length ? '' : 'hidden'}>Collapse all</button><span class="muted hide-n">Add software on a PC or server</span>`;
   if (!all.length){ $('#view').innerHTML = html`<div class="sw-page">${rawHtml(licencesPanel())}<div class="empty">No software recorded yet. Add it on a PC or server.</div></div>`; bindLicences(); return; }
   /* data-tb: the generic column tools (filter row, drag, resize) stay off; this table has its own search and sort. */
@@ -117,7 +118,7 @@ export function renderSoftware(){
     }
   };
   body();
-  bindViewSearch(body);
+  bindViewSearch(body); bindListViews();
   /* Opening and closing changes only that package's rows, so the list keeps its scroll position. */
   const toggle = tr => {
     const name = tr.dataset.sw, open = !tr.classList.contains('open');
