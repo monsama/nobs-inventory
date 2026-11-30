@@ -104,8 +104,13 @@ export function openObjs(ids){
   if (ids.length > list.length) toast(`The first ${list.length} of ${ids.length} are open: the tab bar holds no more at once.`);
   openObj(list[0]);
 }
-/* A redraw that leaves the list where it was scrolled to. */
-export const keepScroll = draw => { const v = $('#view'), y = v ? v.scrollTop : 0; draw(); const w = $('#view'); if (w) w.scrollTop = y; };
+/* A redraw that leaves the list where it was scrolled to: the view, and the Table's own scrolling box (down and across). */
+export const keepScroll = draw => {
+  const v = $('#view'), g = $('#view .gridwrap'), y = v ? v.scrollTop : 0, gy = g ? g.scrollTop : 0, gx = g ? g.scrollLeft : 0;
+  draw();
+  const w = $('#view'); if (w) w.scrollTop = y;
+  const g2 = $('#view .gridwrap'); if (g2){ g2.scrollTop = gy; g2.scrollLeft = gx; }
+};
 /* Picking cards (also of Pending devices): Ctrl (⌘) + click or the tick in a card's corner picks one or takes it back;
    Shift + click picks every card from the last one picked to this one. While cards are picked, a plain click on a card
    picks it (or takes it back) too; with none picked, it opens the card. */

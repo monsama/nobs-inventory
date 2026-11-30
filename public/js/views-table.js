@@ -10,7 +10,7 @@ import { TBL, cmpCells, saveTBL } from './06-topbar.js';
 import { reportsModal } from './21-reports.js';
 import { isAdmin, rackOf } from './04-settings.js';
 import { hiddenHits, bindHiddenHits, renderFilterBar } from './02-views.js';
-import { bindScopeActs, pickedInPool, scopeActs, tableBulkBar, bindTableBulk } from './views-bulk.js';
+import { bindScopeActs, keepScroll, pickedInPool, scopeActs, tableBulkBar, bindTableBulk } from './views-bulk.js';
 import { alsoIn, SHOW_FIRST } from './views-cards.js';
 import { exportCsv, importCsvModal } from './views-csv.js';
 import { patchImportModal } from './24-patch.js';
@@ -25,7 +25,7 @@ export const TABLE_COLS = [
   {k:'code', w:100, label:'Code', cell: o => String(html`<td class="code">${o.code}</td>`)},
   /* The name opens the device, from the keyboard too (Tab to it, Enter): one stop per row, not the whole row as well. */
   {k:'name', w:200, label:'Name', fixed: true, cell: o => String(html`<td class="n"><a class="link rowopen" data-open="${o.id}"><b>${o.name}</b></a>${rawHtml(markHtml(o))}</td>`)},
-  {k:'type', w:150, label:'Type', cell: o => String(html`<td><span class="tdot">${rawHtml(tico(o.type, 'tico xs'))}${typeText(o)}</span></td>`)},   /* the type's icon, as in the List */
+  {k:'type', w:150, label:'Type', cell: o => String(html`<td><span class="tdot">${isAdmin() && !o.review ? html`<span class="drag-type" draggable="true" data-dragid="${o.id}" title="${`Drag onto a type on the left to change it`}">${rawHtml(tico(o.type, 'tico xs'))}</span>` : rawHtml(tico(o.type, 'tico xs'))}${typeText(o)}</span></td>`)},   /* the type's icon, as in the List */
   /* A server's Kind (virtual, physical, not known); empty for the other types. */
   {k:'kind', w:140, label:'Kind', cell: o => String(html`<td>${o.type === 'server' ? SRV_KIND_TEXT[kindOf(o)] : ''}</td>`)},
   /* The host a virtual machine runs on. */
@@ -291,7 +291,9 @@ export function renderTable(){
     const id = c.dataset.sel, from = lastSel ? order.indexOf(lastSel) : -1, to = order.indexOf(id);
     const ids = e.shiftKey && from >= 0 && to >= 0 ? order.slice(Math.min(from, to), Math.max(from, to) + 1) : [id];
     for (const x of ids) c.checked ? st.bulk.add(x) : st.bulk.delete(x);
-    lastSel = id; renderTable();
+    /* Drawn again where it was, the focus back on the box ticked (the keys go on from there). */
+    lastSel = id; keepScroll(renderTable);
+    const again = /** @type {HTMLElement|null} */ ($(`#view [data-sel="${CSS.escape(id)}"]`)); if (again) again.focus({ preventScroll: true });
   }; });
   const all = $('#selAll'); selBox(all);
   /* Only the rows shown: a row hidden by a column filter is not selected. */
@@ -299,7 +301,7 @@ export function renderTable(){
   const rowIds = () => list.map(o => o.id);
   all.checked = rowIds().length > 0 && rowIds().every(id => st.bulk.has(id));
   /* Ticking it selects every row shown; ticking it again, when they are all selected, clears them. */
-  all.onchange = () => { const ids = rowIds(), on = ids.every(id => st.bulk.has(id)); ids.forEach(id => on ? st.bulk.delete(id) : st.bulk.add(id)); renderTable(); };
+  all.onchange = () => { const ids = rowIds(), on = ids.every(id => st.bulk.has(id)); ids.forEach(id => on ? st.bulk.delete(id) : st.bulk.add(id)); keepScroll(renderTable); };
   QFIX = !n && fix && list.length ? { n: list.length, select: () => { list.forEach(o => st.bulk.add(o.id)); renderTable(); const c = $('#' + fix[1]); if (c) c.focus(); } } : null;
   renderFilterBar();
 }

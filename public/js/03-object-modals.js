@@ -192,6 +192,31 @@ export function purgeModal(o){
   };
   $('#pdOk').onclick = () => { deleteObject(o.id); closeModal(); toast(`${o.name} deleted`); };
 }
+/* Why o cannot become a device of type t, or '': its cabling (outlets and cords start on a patch panel, cords end on a
+   switch, router or firewall port, and port numbers on one kind mean nothing on the other), its attachments, VMs and
+   connections (a server with VMs stays a server, a monitor on a PC does not become a PC on a PC). */
+export function typeChangeProblem(o, t){
+  const nt = {...o, type: t}, label = (TYPES[t] || {}).label || t;
+  const panelNow = o.type === 'patch', panelNext = t === 'patch';
+  const why = panelNow && !panelNext && (Object.keys(o.outlets || {}).length || rels.some(r => r.from === o.id && r.kind === 'patched')) ? 'its wall outlets and patch cords'
+    : rels.some(r => r.to === o.id && r.kind === 'patched') && !cordTarget(nt) ? 'the patch cords that end on it'
+    : panelNow !== panelNext && rels.some(r => r.to === o.id && r.port != null && r.kind !== 'patched') ? 'the devices plugged into its ports'
+    : '';
+  if (why) return `${o.name} cannot become a ${label} with ${why}. Remove them first.`;
+  const misfit = rels.find(r => r.kind !== 'patched' && (r.from === o.id ? kindProblem(r.kind, nt, byId(r.to) || {}) : r.to === o.id && byId(r.from) ? kindProblem(r.kind, byId(r.from), nt) : ''));
+  if (misfit){ const other = byId(misfit.from === o.id ? misfit.to : misfit.from); return `${o.name} cannot become a ${label}: it ${misfit.from === o.id ? KINDS[misfit.kind].fwd : KINDS[misfit.kind].rev} ${other ? other.name : 'another device'}. Remove that relation first.`; }
+  return '';
+}
+/* Makes o a device of type t as its page does: a line in its history, the type kept as set by hand (the type rules and
+   syncs leave it alone), and a device becoming a switch gets a new switch's port counts where it has none. */
+export function setType(o, t){
+  if (!TYPES[t] || o.type === t) return;
+  hist(o, now(), `Type changed from ${TYPES[o.type] ? TYPES[o.type].label : o.type} to ${TYPES[t].label} by ${who()}`);
+  pickHand(o, 'type');
+  if (t === 'switch'){ o.ports ??= 24; o.sfp ??= 4; }
+  setByHand(o, 'type', t);
+  o.type = t;
+}
 /* Removes a device (or a record in Pending devices) for good: its relations, its history, rack and on-top links to it, and its
    tab. Records merged into it stay ignored. No Undo. */
 export function deleteObject(id, { quiet = false } = {}){
@@ -685,17 +710,8 @@ export function renderObj(o){
     /* A new type must fit the cabling: outlets and cords start on a patch panel, cords end on a switch, router or firewall
        port, and ports numbered on one kind of device mean nothing on the other (P05 on a panel, 5 on a switch). */
     if (typeEl && typeEl.value !== o.type){
-      const nt = {...o, type: typeEl.value};
-      const panelNow = o.type === 'patch', panelNext = nt.type === 'patch';
-      const why = panelNow && !panelNext && (Object.keys(o.outlets || {}).length || rels.some(r => r.from === o.id && r.kind === 'patched')) ? 'its wall outlets and patch cords'
-        : rels.some(r => r.to === o.id && r.kind === 'patched') && !cordTarget(nt) ? 'the patch cords that end on it'
-        : panelNow !== panelNext && rels.some(r => r.to === o.id && r.port != null && r.kind !== 'patched') ? 'the devices plugged into its ports'
-        : '';
-      if (why){ toast(`${o.name} cannot become a ${(TYPES[nt.type] || {}).label || nt.type} with ${why}. Remove them first.`); typeEl.value = o.type; return false; }
-      /* Its attachments, VMs and connections must still make sense: a server with VMs stays a server, a monitor on a PC
-         does not become a PC on a PC. */
-      const misfit = rels.find(r => r.kind !== 'patched' && (r.from === o.id ? kindProblem(r.kind, nt, byId(r.to) || {}) : r.to === o.id && byId(r.from) ? kindProblem(r.kind, byId(r.from), nt) : ''));
-      if (misfit){ const other = byId(misfit.from === o.id ? misfit.to : misfit.from); toast(`${o.name} cannot become a ${(TYPES[nt.type] || {}).label || nt.type}: it ${misfit.from === o.id ? KINDS[misfit.kind].fwd : KINDS[misfit.kind].rev} ${other ? other.name : 'another device'}. Remove that relation first.`); typeEl.value = o.type; return false; }
+      const why = typeChangeProblem(o, typeEl.value);
+      if (why){ toast(why); typeEl.value = o.type; return false; }
     }
     /* Retired picked in the Status field: the Retire dialog decides, as from More → Retire (the user, ports, plan and
        contracts it frees, and Undo). The field shows the status as it is until then. */

@@ -14,6 +14,7 @@ import { handOutToModal, takeBackModal } from './27-handout.js';
 import { waitReason } from './15-review.js';
 import { QUALITY_FIX, qfix, tableShownList } from './views-table.js';
 import { renderSavedViews } from './views-saved.js';
+import './drag-type.js';
 import { html, rawHtml } from './html.js';
 /* ---------- sidebar ---------- */
 /* What the problem filters mean, on hover. */
