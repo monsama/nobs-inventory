@@ -3118,3 +3118,8 @@ table.ips .ip-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max
 /* A phone: a device's page keeps More beside its name when there is room; links in the IP list and port map are a tap high. */
 @media (max-width:760px){ #toolbar:has(>.obj-id)>.grow{flex:1 1 0;height:auto} }
 @media (pointer:coarse) and (any-hover:none){ table.ips td a.link, table.portmap td a.link{display:inline-flex;align-items:center;min-height:36px} }
+/* Dragging devices onto another type: the row's type icon is the handle; the types on the left show where it can go. */
+.drag-type{cursor:grab}.drag-type:active{cursor:grabbing}
+body.dragging-devices #typeList [data-type]:not([data-type=""]){outline:1px dashed var(--bd);outline-offset:-2px}
+#typeList .item.drop-on{outline:2px solid var(--accent)!important;background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.drag-tag{position:fixed;top:-100px;left:-100px;padding:4px 10px;border-radius:var(--r-s);background:var(--accent);color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
