@@ -44,9 +44,12 @@ try {
   // as a table, from the Table: its columns, its rows
   await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.tab = 'table'; (await import('/js/07-render.js')).render(); });
   await p.waitForSelector('table.grid');
-  const heads = await p.$$eval('#view table.grid thead th[data-ck]', ths => ths.map(t => t.textContent.trim()));
+  /* The Table's columns, less those empty in every row shown (left out on paper). */
+  const heads = await p.$$eval('#view table.grid thead th[data-ck]', ths => ths.filter(t => { const i = t.cellIndex;
+    return [...t.closest('table').tBodies[0].rows].some(r => (r.cells[i]?.textContent || '').trim() !== ''); }).map(t => t.textContent.trim()));
+  assert.ok(heads.includes('Code') && heads.includes('Name'));
   const table = await open('table', '#csvMenu');
-  assert.deepEqual(await table.$$eval('.pv-table thead th', ths => ths.map(t => t.textContent.trim())), heads);
+  assert.deepEqual(await table.$$eval('.pv-table thead th', ths => ths.map(t => t.textContent.trim())), heads, 'the columns shown, the empty ones left out');
   assert.equal(await table.locator('.pv-table tbody tr').count(), pcs.length);
   if (process.env.NI_SHOTS) await table.screenshot({ path: path.join(process.env.NI_SHOTS, 'print-table.png'), fullPage: true });
   await table.close();
