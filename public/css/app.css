@@ -3056,7 +3056,7 @@ table.ips th:last-child, table.ips td:last-child{padding-right:12px}
 .lic-use{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 @media (max-width:760px){ table.lic-table.stack>tbody>tr>td{text-align:left} table.lic-table.stack>tbody>tr>td.selcol{float:right;width:auto} table.lic-table.stack>tbody>tr>td.num:last-child{justify-items:end} table.lic-table.stack>tbody>tr>td>*{justify-self:start} table.lic-table.stack>tbody>tr>td.num:last-child>*{justify-self:end} table.lic-table.stack>tbody>tr>td:empty{display:none} }
 /* Network → Ports: every device with ports as a card, by site and room; a small front panel, how full, its uplinks. */
-.sw-page{padding:var(--gutter);display:flex;flex-direction:column;gap:8px}
+.swx-page{padding:var(--gutter);display:flex;flex-direction:column;gap:8px}
 .sw-site{margin:8px 0 0;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .sw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:12px}
 .sw-card{display:flex;flex-direction:column;align-items:stretch;gap:8px;height:auto;min-height:0;padding:12px 14px;text-align:left;font-weight:400;color:var(--fg);background:var(--panel);border:1px solid var(--bd);border-radius:var(--r-m);cursor:pointer;white-space:normal}
@@ -3109,3 +3109,12 @@ table.ips .ip-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max
   .fchip{height:36px;border-radius:18px}
   label.btnlike{height:36px}
 }
+/* VLANs: the add row on the list's columns. */
+.lrow.vl.vl-add{border-bottom:0;border-top:1px solid var(--bd2)}
+.lrow.vl.vl-add>button{grid-column:span 2}
+@media (max-width:760px){ .lrow.vl.vl-add{grid-template-columns:72px minmax(0,1fr)} .lrow.vl.vl-add>#vlDesc{grid-column:1 / -1;display:block} .lrow.vl.vl-add>button{grid-column:1 / -1} }
+/* Overview → Data quality: a check's hint is read whole. */
+#ovQuality .ov-row>span:nth-child(2) small{white-space:normal}
+/* A phone: a device's page keeps More beside its name when there is room; links in the IP list and port map are a tap high. */
+@media (max-width:760px){ #toolbar:has(>.obj-id)>.grow{flex:1 1 0;height:auto} }
+@media (pointer:coarse) and (any-hover:none){ table.ips td a.link, table.portmap td a.link{display:inline-flex;align-items:center;min-height:36px} }

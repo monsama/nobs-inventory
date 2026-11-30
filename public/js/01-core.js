@@ -241,9 +241,9 @@ export const agoHtml = d => { const a = agoText(d), full = dayText(String(d || '
    attached (a monitor or accessory on a computer, server or phone), hosted (a virtual machine on its host, shown as "runs on")
    and patched (a patch cord from a panel port, fromPort, to a switch port; public/js/cabling.js). */
 export const KINDS = {
-  connected:{fwd:'plugged into', rev:'has plugged in'},
+  connected:{fwd:'plugged into', rev:'plugged in here'},
   uplink:{fwd:'uplink to', rev:'uplink from'},
-  attached:{fwd:'attached to', rev:'has attached'},
+  attached:{fwd:'attached to', rev:'attached here'},
   hosted:{fwd:'runs on', rev:'hosts'},
   patched:{fwd:'patched to', rev:'patched from'}
 };
@@ -688,6 +688,8 @@ export const QUALITY = {
   reported: ['Problem reported by its user', 'Its user reported a problem: look at it, then mark it as done on the device', o => !!o.reported && !o.reported.done],
   conflict: ['Sources disagree', 'Lansweeper, Intune or AD give a field different values: compare and pick one', o => !!o.vals && Object.keys(o.vals).some(k => sourcesDisagree(o, k))],
 };
+/* A rack holds devices; it is none itself: Data quality asks nothing of it. */
+for (const q of Object.values(QUALITY)){ const t = q[2]; q[2] = o => !!o && o.type !== 'rack' && t(o); }
 /* "Seen today · Intune", "Seen 3 days ago · AD", "Seen 12.08.2026 · Lansweeper": amber after 30 days. */
 export const seenChip = o => {
   const s = lastSeenOf(o); if (!s) return '';

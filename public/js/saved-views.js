@@ -8,7 +8,7 @@ export const VIEW_FILTERS = { type: 's', srvKind: 's', loc: 's', status: 's', wa
 export const VIEW_TABS = ['cards', 'table', 'map'];
 /* Contracts and Contacts keep views too: their search and their own filter (Only due, internal or external). They are
    listed in a Views menu on their own toolbar, not in the sidebar, and are not sent by mail (that is a device list). */
-export const LIST_VIEW_TABS = ['contracts', 'contacts'];
+export const LIST_VIEW_TABS = ['contracts', 'contacts', 'sw'];
 export const isListView = v => !!v && LIST_VIEW_TABS.includes(v.tab);
 const LIST_FILTERS = ['ctDue', 'cnKind'];
 export const VIEWS_MAX = 50;
@@ -32,7 +32,7 @@ export function remapTable(tv, keys) {
    column filters and sort are kept by column key, so they survive columns shown or hidden later. */
 export function serializeView(st, { cols = [], tv = null } = {}) {
   /* Each kind of view keeps its own filters: the device lists the sidebar's, Contracts Only due, Contacts internal or external. */
-  const own = LIST_VIEW_TABS.includes(st.tab) ? (st.tab === 'contracts' ? ['ctDue'] : ['cnKind']) : Object.keys(VIEW_FILTERS).filter(k => !LIST_FILTERS.includes(k));
+  const own = LIST_VIEW_TABS.includes(st.tab) ? (st.tab === 'contracts' ? ['ctDue'] : st.tab === 'contacts' ? ['cnKind'] : []) : Object.keys(VIEW_FILTERS).filter(k => !LIST_FILTERS.includes(k));
   const filters = {};
   for (const [k, t] of Object.entries(VIEW_FILTERS)) { const v = st[k]; if (own.includes(k) && (t === 'b' ? v === true : typeof v === 'string' && v)) filters[k] = v; }
   /* The Kind only goes with Server. */

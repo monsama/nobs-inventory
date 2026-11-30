@@ -1,4 +1,6 @@
 /* Settings → Locations and Network: sites and rooms, subnets with their ranges, VLANs and domains. */
+import { closeModal } from './19-modal.js';
+import { resetFilters } from './02-views.js';
 import { subnetSpan, ipInt, subnetProblem, overlapProblem } from './net.js';
 import { queueServerSave, render } from './07-render.js';
 import { USERS, isAdmin, who } from './04-settings.js';
@@ -6,7 +8,7 @@ import { html, rawHtml } from './html.js';
 import { SOURCES_OF, fieldOrder, fieldMode } from './sync-map.js';
 import { setOrderNow } from './settings-sources.js';
 import { roomFor } from './room-name.js';
-import { listTypes, REVIEW, VLANS, TYPES, tico, $, st, SUBNETS, objs, hist, now, toast, toastUndo, rels, DOMAINS, LOCS, SITES, PLANS } from './01-core.js';
+import { vlanLabel, listTypes, REVIEW, VLANS, TYPES, tico, $, st, SUBNETS, objs, hist, now, toast, toastUndo, rels, DOMAINS, LOCS, SITES, PLANS } from './01-core.js';
 import { bindPlaces, placeSelect, placesHtml } from './settings-places.js';
 /* Locations are 'Site / Room'. Renaming one moves the objects and racks that use it. */
 export const cleanLoc = v => { const t = v.trim().split(/\s*\/\s*/).map(x => x.trim()); return t.length === 2 && t[0] && t[1] ? t.join(' / ') : ''; };
@@ -155,9 +157,9 @@ export function renderSetVlans(){
   const usedBy = vid => rels.filter(r => r.vlan === vid).length;
   const subnetsOn = vid => SUBNETS.filter(n => n.vid === vid).length;
   $('#setVlans').innerHTML = html`<div class="lrows"><div class="lrow head vl"><span>VLAN</span><span>Name</span><span>Description</span><span class="n">Used by</span><span></span></div>
-    ${VLANS.length ? VLANS.map((v, i) => { const n = usedBy(v.vid); return html`<div class="lrow vl"><span class="mono">${v.vid}</span><input data-vn="${i}" maxlength="60" value="${v.name}" aria-label="Name of VLAN ${v.vid}"><input data-vdesc="${i}" maxlength="120" value="${v.desc || ''}" placeholder="Description" aria-label="Description of VLAN ${v.vid}"><span class="n">${n}</span>
+    ${VLANS.length ? VLANS.map((v, i) => { const n = usedBy(v.vid); return html`<div class="lrow vl"><span class="mono">${v.vid}</span><input data-vn="${i}" maxlength="60" value="${v.name}" aria-label="Name of VLAN ${v.vid}"><input data-vdesc="${i}" maxlength="120" value="${v.desc || ''}" placeholder="Description" aria-label="Description of VLAN ${v.vid}"><span class="n">${n ? html`<button type="button" class="link" data-vused="${v.vid}" title="${`The devices on VLAN ${v.vid}`}">${n}</button>` : '0'}</span>
       <button data-vd="${i}" ${n || subnetsOn(v.vid) ? html`disabled title="${subnetsOn(v.vid) ? 'A subnet is on this VLAN' : 'In use by ' + n + ' connections'}"` : ''}>Delete</button></div>`; }) : html`<p class="note lempty">No VLANs yet. Add the ones your network uses.</p>`}</div>
-    <div class="lpanel-add"><input id="vlId" type="number" min="1" max="4094" placeholder="ID, e.g. 10" aria-label="VLAN ID" style="width:120px"><input id="vlName" placeholder="Name, e.g. Users" aria-label="VLAN name"><input id="vlDesc" maxlength="120" placeholder="Description (optional)" aria-label="VLAN description"><button id="vlAdd">Add VLAN</button></div>
+    <div class="lrow vl vl-add"><input id="vlId" type="number" min="1" max="4094" placeholder="ID" aria-label="VLAN ID, 1 to 4094"><input id="vlName" placeholder="Name, e.g. Users" aria-label="VLAN name"><input id="vlDesc" maxlength="120" placeholder="Description (optional)" aria-label="VLAN description"><button id="vlAdd">Add VLAN</button></div>
     ${SUBNETS.some(n => n.vid != null) && html`<p class="note lnote">${SUBNETS.filter(n => n.vid != null).map(n => `VLAN ${n.vid} carries ${n.name}, ${n.cidr}`).join(' · ')}</p>`}
     <p class="note lnote" id="vlMsg">IDs run from 1 to 4094. Each VLAN ID is listed once.</p>`;
   const root = $('#setVlans');
@@ -165,6 +167,11 @@ export function renderSetVlans(){
     const name = i.value.trim(), v = VLANS[+i.dataset.vn];
     if (!name){ i.value = v.name; $('#vlMsg').innerHTML = warn('A VLAN needs a name.'); return; }
     v.name = name; queueServerSave(); render(); renderSetVlans();
+  });
+  /* Used by: the devices on that VLAN, in the Table. */
+  root.querySelectorAll('[data-vused]').forEach(b => b.onclick = () => {
+    const vid = +(/** @type {HTMLElement} */ (b).dataset.vused), ids = [...new Set(rels.filter(r => r.vlan === vid).map(r => r.from))];
+    closeModal(); resetFilters(); st.ids = { label: `On VLAN ${vlanLabel(vid)}`, ids }; st.scope = null; st.tab = 'table'; render();
   });
   root.querySelectorAll('[data-vd]').forEach(b => b.onclick = () => { VLANS.splice(+b.dataset.vd, 1); queueServerSave(); toast('VLAN deleted'); renderSetVlans(); render(); });
   root.querySelectorAll('[data-vdesc]').forEach(i => i.onchange = () => { VLANS[+i.dataset.vdesc].desc = i.value.trim(); queueServerSave(); renderSetVlans(); });

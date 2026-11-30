@@ -108,7 +108,7 @@ export function renderContacts(){
   const sel = st.cnSel = new Set([...(st.cnSel || [])].filter(id => shown.some(c => c.id === id)));
   const selBar = isAdmin() && sel.size ? html`<div class="selbar" role="region" aria-label="Selected contacts"><b>${sel.size} selected</b><button type="button" data-cnbulk="move">Move to company…</button><button type="button" data-cnbulk="del" class="danger-text">Delete ${sel.size}…</button><button type="button" data-cnbulk="all">Select all ${shown.length}</button><button type="button" data-cnbulk="clear">Clear</button></div>` : '';
   $('#view').innerHTML = html`${selBar}<div class="cn${sel.size ? ' picking' : ''}">${own.length ? group(COMPANY.name ? `Internal · ${COMPANY.name}` : 'Internal', '', own) : ''}
-    ${companies.map(k => group(k || 'External, no company', 'IT partner', byCompany.get(k)))}
+    ${companies.map(k => group(k || 'External, no company', 'External', byCompany.get(k)))}
     ${shown.length ? '' : html`<div class="empty">${rawHtml(noMatchHtml())}</div>`}</div>`;
   const v = $('#view');
   v.querySelectorAll('[data-cnedit]').forEach(b => b.onclick = () => contactModal(contactOf(b.dataset.cnedit)));
