@@ -25,7 +25,7 @@ export function graphSummary(c){
     c.peopleError || '', c.defenderError || '',
     c.autopilot || c.autopilotNew ? `Autopilot: ${c.autopilot || 0} devices with a record${c.autopilotNew ? `, ${c.autopilotNew} registered but not set up yet, new in the inventory` : ''}.` : '',
     c.autopilotError || '', typeof c.secureBoot === 'number' ? `Secure Boot read for ${c.secureBoot} Windows ${c.secureBoot === 1 ? 'device' : 'devices'}.` : '', c.secureBootError || '',
-    c.appsRead ? `Installed apps read for ${c.appsRead} ${c.appsRead === 1 ? 'device' : 'devices'}${c.apps ? `, ${c.apps} with changes` : ''}.` : '', c.appsError || ''].filter(Boolean).join(' ');
+    c.appsRead ? `Installed apps read for ${c.appsRead} ${c.appsRead === 1 ? 'device' : 'devices'}.` : '', c.apps ? `Software changed on ${c.apps} ${c.apps === 1 ? 'device' : 'devices'}.` : '', c.appsError || ''].filter(Boolean).join(' ');
 }
 /* Graph records that fit more than one device here, by serial number or name: put on none of them, listed to be fixed. */
 function ambiguousHtml(){
