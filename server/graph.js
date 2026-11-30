@@ -280,6 +280,80 @@ export function addSecureBoot(records, found) {
   for (const r of records) { const x = r.intuneId && found.get(r.intuneId); if (x && x.keep) r.secureBootKeep = true; else if (x) { r.secureBoot = x.secureBoot; if (x.at) r.secureBootAt = x.at; } }
 }
 
+/* ---------- installed apps from Intune ----------
+   The apps Intune detects on a device (detectedApps), as the software of devices Lansweeper sends no software for (a
+   Mac, a phone, a laptop that never reaches the scanner): one source per device, so a package is never there twice.
+   Read with the permission the sync has (DeviceManagementManagedDevices.Read.All), device by device in batches of 20,
+   at most once a day for each device. Intune lists no apps of a personal device. */
+export const APPS_EVERY_MS = 20 * 3600e3;
+/* Windows' own packages and the parts programs need, which Intune lists by their package names: left out. */
+const SYSTEM_APP = /^(?:[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+|Microsoft Visual C\+\+ .*Redistributable.*|Microsoft \.NET .*(?:Runtime|Host).*|Microsoft Edge WebView2 Runtime|Microsoft Windows Desktop Runtime.*|Windows Software Development Kit.*|(?:Security )?Update for .*|Hotfix for .*)$/i;
+export const isSystemApp = name => SYSTEM_APP.test(String(name || '').trim());
+/* A device's apps as its software: named, without Windows' own, once each (name and version), at most 1000. */
+export function cleanApps(list) {
+  const seen = new Set(), out = [];
+  for (const a of list || []) {
+    const name = clean(a && a.displayName).slice(0, 200), version = clean(a && a.version).slice(0, 100);
+    if (!name || isSystemApp(name)) continue;
+    const k = name.toLowerCase() + '|' + version.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k); out.push({ name, version });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name)).slice(0, 1000);
+}
+/* Lansweeper sends this device's software: it is the source, Intune is not asked. */
+export const hasLsSoftware = o => (o.software || []).some(p => p && p.src === 'Lansweeper');
+/* The devices whose apps are read now: matched to an Intune device, not retired, no software from Lansweeper, not read
+   in the last 20 hours. */
+export function appsWanted(s, now = new Date()) {
+  return s.objs.filter(o => o.status !== 'retired' && o.graph && !o.graph.gone && o.graph.intuneId && !hasLsSoftware(o)
+    && !(o.appsAt && now.getTime() - Date.parse(o.appsAt) < APPS_EVERY_MS));
+}
+/* Returns a Map of Intune device id to { apps } (each app as Graph names it), or { keep: true } when Graph could not
+   answer for that device now. Throws when Graph refuses the batch, or every device (the permission is missing). */
+export async function fetchApps(token, ids, fetchImpl = fetch) {
+  const out = new Map();
+  let refused = 0;
+  for (let i = 0; i < ids.length; i += BATCH) {
+    const part = ids.slice(i, i + BATCH);
+    const body = { requests: part.map((id, n) => ({ id: String(n), method: 'GET', url: `/deviceManagement/managedDevices/${encodeURIComponent(id)}/detectedApps?$select=displayName,version` })) };
+    const r = await fetchImpl(`${GRAPH}/$batch`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS) });
+    if (!r.ok) throw new HttpError(502, `Microsoft Graph answered ${r.status} for the installed apps.`);
+    const j = await r.json();
+    for (const x of j.responses || []) {
+      const id = part[Number(x.id)];
+      if (!id) continue;
+      if (x.status === 401 || x.status === 403) { refused++; continue; }
+      if (x.status !== 200 || !x.body) { out.set(id, { keep: true }); continue; }
+      let apps = Array.isArray(x.body.value) ? x.body.value : [];
+      /* More than one page: the rest is read from Graph's next link (on Graph's own address only). */
+      const next = x.body['@odata.nextLink'];
+      if (next) { try { apps = apps.concat(await graphAll(token, next, fetchImpl)); } catch { out.set(id, { keep: true }); continue; } }
+      out.set(id, { apps });
+    }
+  }
+  if (refused && !out.size) throw new HttpError(502, 'Microsoft Graph refused the installed apps (the app needs DeviceManagementManagedDevices.Read.All).');
+  return out;
+}
+/* Puts the apps found on the devices: the Intune software of each is replaced, software added by hand stays; a device
+   Lansweeper sends software for loses Intune's (one source each). Returns how many devices changed. */
+export function applyApps(s, found, now = new Date()) {
+  let n = 0;
+  const at = now.toISOString();
+  for (const o of s.objs) {
+    if (hasLsSoftware(o)) {
+      if ((o.software || []).some(p => p && p.src === 'Intune')) { o.software = o.software.filter(p => p && p.src !== 'Intune'); n++; }
+      continue;
+    }
+    const x = o.graph && o.graph.intuneId && found.get(o.graph.intuneId);
+    if (!x || x.keep) continue;
+    o.appsAt = at;
+    const next = [...(o.software || []).filter(p => p && p.src !== 'Intune'), ...cleanApps(x.apps).map(a => ({ ...a, src: 'Intune' }))];
+    if (JSON.stringify(next) !== JSON.stringify(o.software || [])) { o.software = next; n++; }
+  }
+  return n;
+}
+
 /* ---------- people from Entra ----------
    Entra's members (guests left out) beside the inventory's people. Settings → Entra & Intune decides how far it goes:
    off; match (the default): a person whose login is an Entra user's on-premises login (sAMAccountName) or user
@@ -666,6 +740,15 @@ export async function syncGraph(db, cfg, now = new Date(), fetchImpl = fetch, { 
   if (autopilotError) counts.autopilotError = autopilotError;
   if (cfg.secureBoot === 'on' && !secureBootError) counts.secureBoot = records.filter(r => r.secureBoot).length;
   if (secureBootError) counts.secureBootError = secureBootError;
+  /* Installed apps, for the devices Lansweeper sends no software for (Settings → Entra & Intune). */
+  if (cfg.apps === 'on') {
+    try {
+      const want = appsWanted(s, now);
+      const token = want.length ? await graphToken(cfg, now, fetchImpl) : null;
+      const found = want.length ? await fetchApps(token, want.map(o => o.graph.intuneId), fetchImpl) : new Map();
+      counts.apps = applyApps(s, found, now); counts.appsRead = [...found.values()].filter(x => !x.keep).length;
+    } catch (e) { counts.appsError = 'Installed apps were not read: ' + e.message; }
+  }
   { const used = stockToInUse(s, stamp(now)); if (used) counts.inUse = used; }
   { const settled = settleWaiting(s, stamp(now), now); if (settled) counts.settled = settled; }
   noteChanges(s, 'graph', lens, now);

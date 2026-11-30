@@ -126,6 +126,7 @@ export const SOURCE_EXTRAS = {
     ['Primary user', 'On a device that has nobody assigned yet'],
     ['Serial number', 'When the device has none'],
     ['IDs', 'Entra device ID, object ID and Intune ID, searchable'],
+    ['Installed apps', 'With "Read installed apps" on: the software of a device Lansweeper sends none for; Windows\' own packages left out'],
   ],
   defender: [['Security state', 'Health, onboarding, risk score, exposure level, antivirus state and last seen, matched by Entra device ID or name']],
   autopilot: [['Autopilot', 'Group tag, order number, enrollment state and last contact; a device registered but not set up yet is added by its serial number']],

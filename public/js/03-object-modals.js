@@ -274,7 +274,8 @@ function extras(o){
     ['links', 'Link', deviceLinksPanel(o), !(o.urls || []).length],
     ['maint', 'Maintenance', o.review ? '' : maintPanel(o), !(o.maint || []).length],
     ['photos', 'Photo', photosPanel(o), photoCount(o.id) === 0],
-    ['software', 'Software', SW_TYPES.includes(o.type) ? softwarePanel(o) : '', !(o.software || []).length && !swWaiting(o)],
+    /* PCs, notebooks and servers; and a device Intune manages (a phone, a tablet) once it has apps (read when its page opens). */
+    ['software', 'Software', SW_TYPES.includes(o.type) || (o.graph && o.graph.intuneId && (swWaiting(o) || (o.software || []).length)) ? softwarePanel(o) : '', !(o.software || []).length && !swWaiting(o)],
     /* Lansweeper's printers of a computer, and the computers using a printer: only when there are some. */
     ['printers', 'Printers', printersPanel(o) + printerUsersPanel(o), false],
     ['resp', 'Responsible', deviceRespPanel(o), !o.respIn && !o.respEx],

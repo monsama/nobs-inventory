@@ -83,7 +83,7 @@ try {
   const steps = () => p.evaluate(() => [...document.querySelectorAll('.graph-steps:not(.gs-opt)>li')].map(l => l.className || '-'));
   assert.deepEqual(await steps(), ['gs-now', '-', '-', '-']);
   assert.equal((await p.textContent('.gs-progress')).trim(), 'Setup: 0 of 4 steps done');
-  assert.equal(await p.locator('.graph-steps.gs-opt>li').count(), 4);
+  assert.equal(await p.locator('.graph-steps.gs-opt>li').count(), 5, 'Autopilot, Secure Boot, installed apps, sign-in and the like');
   await p.fill('#gTenant', '11111111-2222-3333-4444-555555555555'); await p.fill('#gClient', '66666666-7777-8888-9999-000000000000');
   await p.click('#gSave');
   await p.waitForFunction(() => document.querySelector('.graph-steps>li')?.classList.contains('gs-ok'));

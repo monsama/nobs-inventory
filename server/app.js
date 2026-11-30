@@ -207,7 +207,7 @@ export function createApp({ db, ldap = null, ldapConfig = null, lansweeper = nul
     return pair ? { tenant: g.tenant, clientId: g.clientId, ...pair } : null;
   };
   /* How far the people from Entra go (Settings): the same whichever way the connection is set. */
-  const cfgGraph = () => { const c = (graphConfig && graphConfig()) || graphFromApp(); return c ? { ...c, people: graphSettings().people || 'match', defender: graphSettings().defender || 'off', autopilot: graphSettings().autopilot || 'off', secureBoot: graphSettings().secureBoot || 'off' } : null; };
+  const cfgGraph = () => { const c = (graphConfig && graphConfig()) || graphFromApp(); return c ? { ...c, people: graphSettings().people || 'match', defender: graphSettings().defender || 'off', autopilot: graphSettings().autopilot || 'off', secureBoot: graphSettings().secureBoot || 'off', apps: graphSettings().apps || 'off' } : null; };
   const graphSource = () => (graphConfig && graphConfig() ? 'server' : graphFromApp() ? 'app' : null);
   /* The mail server: the server's (NI_SMTP_*) or the one set here, its password kept sealed (app_secrets), never sent. */
   const smtpSaved = () => { const v = settingOf(db, 'smtp'); return v && v.host ? { ...v, pass: getAppSecret(db, SECRET_KEY, 'smtpPassword') } : null; };
