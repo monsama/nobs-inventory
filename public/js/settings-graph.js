@@ -24,7 +24,8 @@ export function graphSummary(c){
     c.people ? `People: ${c.people.inEntra} in Entra${c.people.added ? `, ${c.people.added} added` : ''}${c.people.bound ? `, ${c.people.bound} devices given their user` : ''}${c.people.gone ? `, ${c.people.gone} no longer in Entra` : ''}.` : '',
     c.peopleError || '', c.defenderError || '',
     c.autopilot || c.autopilotNew ? `Autopilot: ${c.autopilot || 0} devices with a record${c.autopilotNew ? `, ${c.autopilotNew} registered but not set up yet, new in the inventory` : ''}.` : '',
-    c.autopilotError || '', typeof c.secureBoot === 'number' ? `Secure Boot read for ${c.secureBoot} Windows ${c.secureBoot === 1 ? 'device' : 'devices'}.` : '', c.secureBootError || ''].filter(Boolean).join(' ');
+    c.autopilotError || '', typeof c.secureBoot === 'number' ? `Secure Boot read for ${c.secureBoot} Windows ${c.secureBoot === 1 ? 'device' : 'devices'}.` : '', c.secureBootError || '',
+    c.appsRead ? `Installed apps read for ${c.appsRead} ${c.appsRead === 1 ? 'device' : 'devices'}.` : '', c.apps ? `Software changed on ${c.apps} ${c.apps === 1 ? 'device' : 'devices'}.` : '', c.appsError || ''].filter(Boolean).join(' ');
 }
 /* Graph records that fit more than one device here, by serial number or name: put on none of them, listed to be fixed. */
 function ambiguousHtml(){
@@ -137,6 +138,11 @@ export async function renderSetGraph(){
         <div class="form" style="padding:8px 0 0"><label for="gSecureBoot">Secure Boot</label><select id="gSecureBoot" ${edit ? '' : 'disabled'}>
           <option value="off" ${(g.secureBoot || 'off') === 'off' ? 'selected' : ''}>Don't read Secure Boot</option>
           <option value="on" ${g.secureBoot === 'on' ? 'selected' : ''}>Read Secure Boot</option></select></div></li>
+      <li><div class="gs-head"><b>Installed apps</b></div>
+        <p class="note">The sync can read the apps Intune finds on a device, as its software, for the devices Lansweeper sends no software for (a Mac, a phone, a laptop that never reaches the scanner): each device has its software from one source, so nothing is listed twice. Windows' own packages and runtimes are left out. Each device is asked at most once a day, in batches of 20. Intune lists no apps of a personal device. No other permission is needed.</p>
+        <div class="form" style="padding:8px 0 0"><label for="gApps">Installed apps</label><select id="gApps" ${edit ? '' : 'disabled'}>
+          <option value="off" ${(g.apps || 'off') === 'off' ? 'selected' : ''}>Don't read installed apps</option>
+          <option value="on" ${g.apps === 'on' ? 'selected' : ''}>Read installed apps for devices without Lansweeper software</option></select></div></li>
       <li><div class="gs-head"><b>Sign-in with Microsoft</b></div>
         <p class="note">People sign in with their Microsoft account (with your Entra rules: multi-factor, conditional access) instead of a password here. They must be users of the inventory with a role, found by their Entra account, user principal name or e-mail; nobody new gets in this way. Passwords keep working. In the app registration, add this as a <b>Web</b> redirect URI (Authentication → Add a platform → Web):</p>
         <div class="gs-uri"><span class="mono" id="gSsoUri">${location.origin + location.pathname.replace(/[^/]*$/, '') + 'api/sso/callback'}</span><button type="button" class="mini" id="gSsoCopy">Copy</button></div>
@@ -174,6 +180,10 @@ export async function renderSetGraph(){
     toast(x.ok ? ($('#gSso').value === 'on' ? 'Saved: the sign-in offers Microsoft. Try it in a private window before you rely on it.' : 'Saved: sign-in with passwords only') : (x.j.error || 'Not saved.'));
   };
   $('#gSsoCopy').onclick = () => { navigator.clipboard?.writeText($('#gSsoUri').textContent).then(() => toast('Redirect URI copied'), () => toast('Select the address and copy it')); };
+  $('#gApps').onchange = async () => {
+    const x = await post('api/graph/settings', {apps: $('#gApps').value});
+    toast(x.ok ? ($('#gApps').value === 'on' ? 'Saved: installed apps are read at the next sync' : 'Saved: installed apps are not read any more (those read stay until Lansweeper sends software)') : (x.j.error || 'Not saved.'));
+  };
   $('#gSecureBoot').onchange = async () => {
     const x = await post('api/graph/settings', {secureBoot: $('#gSecureBoot').value});
     toast(x.ok ? ($('#gSecureBoot').value === 'on' ? 'Saved: Secure Boot is read at the next sync' : 'Saved: Secure Boot is not read any more') : (x.j.error || 'Not saved.'));

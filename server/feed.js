@@ -185,7 +185,7 @@ function applyPrinters(s, pairs) {
   return n;
 }
 
-/* The software a push sends replaces what came from Lansweeper before; software typed in by hand is kept. */
+/* The software a push sends replaces what came from Lansweeper before (and Intune's); software typed in by hand is kept. */
 function applySoftware(s, pairs) {
   let n = 0;
   if (s.feedOn === false) return n;
@@ -193,7 +193,8 @@ function applySoftware(s, pairs) {
     if (linksOnly) continue;
     const owned = lsWrites(s, obj, 'software');
     if (!Array.isArray(r.software) || !owned) continue;
-    const manual = (obj.software || []).filter(x => x.src !== 'Lansweeper');
+    /* Software from Intune goes once Lansweeper sends some: one source per device, so nothing is there twice. */
+    const manual = (obj.software || []).filter(x => x.src !== 'Lansweeper' && !(x.src === 'Intune' && r.software.length));
     const next = [...manual, ...r.software.map(x => ({ name: x.name, version: x.version, src: 'Lansweeper' }))];
     /* Counted only when the software really changed, so an unchanged push saves nothing. */
     if (JSON.stringify(next) !== JSON.stringify(obj.software || [])) { obj.software = next; n++; }

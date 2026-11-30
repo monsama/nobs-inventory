@@ -57,7 +57,7 @@ export function feedPanel(o){
     : 'Where a value comes from shows beside each field; click the mark to compare the sources or fix one. Name and serial number are never overwritten.';
   /* Software and Links sit in the same list as the rest, so their boxes line up with the values above. */
   const takenBox = (k, text) => html`<label class="pchk lsbox-check"><input type="checkbox" data-lslist="${k}" ${feedOwns(o, k) ? 'checked' : ''}> ${text}</label>`;
-  return html`<div class="panelbox">${head}${dl(o.excluded || o.detached ? '' : html`<dt>Software</dt><dd class="plain">${takenBox('software', 'From Lansweeper')}</dd><dt>Links</dt><dd class="plain">${takenBox('links', 'From Lansweeper (monitors, host, switch port)')}</dd>`)}
+  return html`<div class="panelbox">${head}${dl(o.excluded || o.detached ? '' : html`<dt>Software</dt><dd class="plain">${takenBox('software', 'From Lansweeper')}${!(o.software || []).some(p => p.src === 'Lansweeper') && (o.software || []).some(p => p.src === 'Intune') ? html`<span class="muted"> · Lansweeper sends none: the list is from Intune now</span>` : ''}</dd><dt>Links</dt><dd class="plain">${takenBox('links', 'From Lansweeper (monitors, host, switch port)')}</dd>`)}
     <div class="addrel"><span class="note" style="flex:1">${note}</span>${s.k === 'excluded' ? '' : html`<button id="detachFeed">Detach</button>`}</div></div>`;
 }
 /* What Microsoft Entra and Intune report about the device, read-only: how it is joined and managed, its compliance and

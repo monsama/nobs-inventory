@@ -442,6 +442,7 @@ function checkStateRules(s, size = true, newRels = null, portRels = null) {
     if (o.vals !== undefined && (!o.vals || typeof o.vals !== 'object' || Array.isArray(o.vals) || Object.values(o.vals).some(f => !f || typeof f !== 'object' || Array.isArray(f)
       || Object.entries(f).some(([src, v]) => !['ls', 'graph', 'ad', 'hand'].includes(src) || !Array.isArray(v) || v.length !== 2 || v.some(x => typeof x !== 'string' || x.length > 1000))))) bad(`${o.name}: what the sources say of its fields is not readable.`);
     if (o.pick !== undefined && (!o.pick || typeof o.pick !== 'object' || Array.isArray(o.pick) || Object.values(o.pick).some(v => !['ls', 'graph', 'ad', 'hand'].includes(v)))) bad(`${o.name}: a field follows a source that is not known.`);
+    if (o.appsAt !== undefined && (typeof o.appsAt !== 'string' || o.appsAt.length > 30)) bad(`${o.name || o.id}: when its apps were read is a date and time.`);
     if (o.autopilot !== undefined && (!o.autopilot || typeof o.autopilot !== 'object' || Array.isArray(o.autopilot) || Object.values(o.autopilot).some(v => typeof v !== 'string' || v.length > 60))) bad(`${o.name}: what Autopilot says is an object of short texts.`);
     if (o.accessories !== undefined) {
       if (!Array.isArray(o.accessories) || o.accessories.length > 100) bad(`${o.name}: attachments must be a list of up to 100 items.`);

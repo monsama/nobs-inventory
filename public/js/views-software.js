@@ -18,10 +18,13 @@ export const swWaiting = o => !Object.prototype.hasOwnProperty.call(o, 'software
 export function softwarePanel(o){
   if (swWaiting(o)){ ensureDeviceSoftware(o.id); return String(html`<div class="panelbox"><div class="hdr">Software</div><p class="note lempty">Loading the software…</p></div>`); }
   const list = o.software || [], edit = isAdmin();
-  return String(html`<div class="panelbox"><div class="hdr">Software <span class="cnt">${list.length ? list.length + ' installed' : 'none'}</span></div>
+  /* Where it comes from: one source per device (Lansweeper, else Intune), and any added by hand. */
+  const srcs = ['Lansweeper', 'Intune'].filter(x => list.some(p => p.src === x)), byHand = list.filter(p => !p.src).length;
+  const from = [srcs.length ? 'from ' + srcs.join(' and ') : '', byHand ? (srcs.length ? `${byHand} added by hand` : 'added by hand') : ''].filter(Boolean).join(', ');
+  return String(html`<div class="panelbox"><div class="hdr">Software <span class="cnt">${list.length ? `${list.length} installed${from ? ' · ' + from : ''}` : 'none'}</span></div>
     ${list.length ? html`<div style="overflow-x:auto"><table class="grid mini" style="min-width:0"><thead><tr><th>Name</th><th>Version</th>${edit ? html`<th class="rm-cell"></th>` : ''}</tr></thead><tbody>
     ${list.map((p, i) => html`<tr><td><button type="button" class="link sw-go" data-swgo="${p.name}" title="Show every device ${p.name} is installed on">${p.name}</button></td><td class="mono">${p.version || ''}</td>${edit ? html`<td class="rm-cell"><button class="icon ghost" data-swdel="${i}" aria-label="Remove ${p.name}">×</button></td>` : ''}</tr>`)}
-    </tbody></table></div>` : html`<p class="note lempty">No software recorded yet: Lansweeper sends it, or add it below.</p>`}
+    </tbody></table></div>` : html`<p class="note lempty">No software recorded yet: Lansweeper sends it (or Intune, when Settings → Entra & Intune reads installed apps), or add it below.</p>`}
     <div class="addrel"><input id="swName" placeholder="Name, e.g. Web browser" style="flex:1;min-width:140px" aria-label="Software name"><input id="swVer" placeholder="Version" style="width:110px" aria-label="Version"><button id="swAdd">Add</button></div></div>`);
 }
 /* Wires the Software panel of a device page: × removes a package, Add adds one by name and version. Each gets a
@@ -34,6 +37,8 @@ export function bindSoftware(o){
   });
   $('#view').querySelectorAll('[data-swdel]').forEach(b => b.onclick = () => {
     const p = o.software.splice(+b.dataset.swdel, 1)[0]; hist(o, now(), 'Software removed: ' + p.name); forgetPackages(); render();
+    /* A package a sync sends is there again at its next sync while it is installed: said, so it is no surprise. */
+    if (p.src === 'Lansweeper' || p.src === 'Intune') toast(`${p.name} removed. ${p.src} lists it again at its next sync while it is installed.`);
   });
   const add = $('#swAdd'); if (!add) return;
   add.onclick = () => {
@@ -84,8 +89,8 @@ export function renderSoftware(){
   st.swSort ??= 'name';
   const devCount = new Set(all.flatMap(r => r.devices.map(d => d.id))).size;
   $('#toolbar').innerHTML = html`<span class="muted" id="swCount"></span>${all.length ? viewSearchHtml('Package, version, device or user', 'Search the software') : ''}${all.length ? rawHtml(listViewsMenuHtml('sw')) : ''}<div class="grow"></div>
-    <button id="swCollapse" ${st.swOpen.length ? '' : 'hidden'}>Collapse all</button><span class="muted hide-n">Add software on a PC or server</span>`;
-  if (!all.length){ $('#view').innerHTML = html`<div class="sw-page">${rawHtml(licencesPanel())}<div class="empty">No software recorded yet. Add it on a PC or server.</div></div>`; bindLicences(); return; }
+    <button id="swCollapse" ${st.swOpen.length ? '' : 'hidden'}>Collapse all</button><span class="muted hide-n">Add software on a device's page</span>`;
+  if (!all.length){ $('#view').innerHTML = html`<div class="sw-page">${rawHtml(licencesPanel())}<div class="empty">No software recorded yet. Add it on a device's page, or let Lansweeper or Intune send it.</div></div>`; bindLicences(); return; }
   /* data-tb: the generic column tools (filter row, drag, resize) stay off; this table has its own search and sort. */
   $('#view').innerHTML = html`<div class="sw-page">${rawHtml(licencesPanel())}<div class="gridwrap" style="height:auto"><table class="grid sw" data-tb="own"><thead><tr>
     <th class="sw-tgcol" aria-label="Open"></th><th data-swsort="name" class="sw-name" ${st.swSort === 'name' ? html`data-sort="asc"` : ''}>Package</th><th class="sw-ver">Versions</th><th data-swsort="devices" class="n sw-cnt" ${st.swSort === 'devices' ? html`data-sort="desc"` : ''}>Devices</th></tr></thead><tbody id="swBody"></tbody></table></div></div>`;
