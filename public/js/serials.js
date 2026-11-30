@@ -6,3 +6,7 @@ export const isPlaceholderSerial = v => {
   const t = String(v ?? '').trim().replace(/[\s.:;,_-]+$/, '');
   return !t || PLACEHOLDER.test(t);
 };
+/* The name Intune gives a device it does not know the name of yet: the user, the platform, the day and time it was
+   enrolled ("leuthardts_Windows_11/26/2026_11:22 AM"). It names no device: Intune puts the computer's own name in its place
+   once the device reports. */
+export const isIntuneTempName = v => /^.+_[A-Za-z]+_\d{1,4}[./-]\d{1,2}[./-]\d{1,4}_\d{1,2}[:.]\d{2}(:\d{2})?\s?([AP]M)?$/i.test(String(v || '').trim());

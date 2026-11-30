@@ -5,7 +5,7 @@
    another device, or a docking station's second record), one known only by its IP address, and one no source has seen
    for 90 days or more. The same rules as the reasons on the cards in Pending devices (public/js/15-review.js waitReason). */
 import { graphSeen } from '../public/js/intune.js';
-import { isPlaceholderSerial } from '../public/js/serials.js';
+import { isIntuneTempName, isPlaceholderSerial } from '../public/js/serials.js';
 import { intakeOf } from './state.js';
 import { stampTime } from '../public/js/dates.js';
 
@@ -37,6 +37,8 @@ export function settleWaiting(s, stampText, now = new Date()){
   for (const o of open){
     if (!o.review || o.excluded || o.detached || intakeOf(s, o.review.src) !== 'direct') continue;
     if (!o.name || (IPV4.test(o.name) && !o.serial)) continue;
+    /* Intune's placeholder name and no serial number: it waits until Intune names it (server/graph.js). */
+    if (!o.serial && isIntuneTempName(o.name)) continue;
     if (o.serial && !isPlaceholderSerial(o.serial) && bySerial.get(lc(o.serial)) > 1) continue;
     if (byName.get(lc(o.name)) > 1) continue;
     /* A docking station's record: a DNS name whose first part is another device's name. */

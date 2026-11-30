@@ -53,7 +53,7 @@ export function newPassword() {
 
 export function initSheets(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS sheets (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, created TEXT NOT NULL, by TEXT NOT NULL,
-    password TEXT NOT NULL, data TEXT NOT NULL)`);   /* password: 'kept', 'changed', 'expired' or 'none' (made without one) */
+    password TEXT NOT NULL, data TEXT NOT NULL)`);   /* password: 'kept', 'changed', 'expired', 'none' (made without one) or 'once' (typed in the page, printed and never sent here) */
 }
 
 const row = r => ({ id: r.id, userId: r.user_id, created: r.created, by: r.by, password: r.password });
@@ -85,15 +85,18 @@ export function createSheet(db, key, state, { userId, deviceIds = [], login = ''
   }));
   if (devices.length !== ids.size) throw new HttpError(400, 'A device on the sheet is not in the inventory.');
   const account = String(login || person.login || '').trim().slice(0, 120);
+  /* password: true (one is made and kept a while), false (none), or 'once': IT typed one in the page, which prints it and
+     forgets it. That password never comes here; a password sent anyway is refused, so it is not kept by mistake. */
+  if (![true, false, 'once', undefined].includes(password)) throw new HttpError(400, 'A password typed by hand is printed by the page and never sent to the server.');
   if (!account && password !== false) throw new HttpError(400, 'Give the Windows sign-in name of the person.');
   const pr = person.profile || {};
   const sheet = { person: { name: person.name, dept: person.dept || '', ...Object.fromEntries(['title', 'office', 'manager', 'mail'].filter(k => pr[k]).map(k => [k, String(pr[k]).slice(0, 200)])) }, login: account, devices, note: String(note || '').slice(0, 500),
     issued: now.toISOString(), by, passwordDays: PASSWORD_DAYS };
   /* A sheet for devices only (a person who already has an account) has no password, and none is kept. */
-  if (password !== false) sheet.password = newPassword(); else sheet.noPassword = true;
+  if (/** @type {unknown} */ (password) === 'once') sheet.passwordOnce = true; else if (password !== false) sheet.password = newPassword(); else sheet.noPassword = true;
   const id = 'sh' + crypto.randomBytes(8).toString('hex');
   db.prepare("INSERT INTO sheets (id, user_id, created, by, password, data) VALUES (?, ?, ?, ?, ?, ?)")
-    .run(id, userId, sheet.issued, by, sheet.password ? 'kept' : 'none', sealSheet(key, sheet));
+    .run(id, userId, sheet.issued, by, sheet.password ? 'kept' : sheet.passwordOnce ? 'once' : 'none', sealSheet(key, sheet));
   return { id, sheet };
 }
 export const listSheets = (db, userId) => db.prepare('SELECT id, user_id, created, by, password FROM sheets WHERE user_id = ? ORDER BY created DESC').all(userId).map(row);
