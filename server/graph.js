@@ -13,7 +13,7 @@ import { stockToInUse } from './stock-auto.js';
 import { checkAddress } from './validate.js';
 import { fillField, officeLocations, profileFields, noteValue, pickOf } from './fill.js';
 import { graphOsName, managedBy } from '../public/js/intune.js';
-import { isPlaceholderSerial } from '../public/js/serials.js';
+import { isIntuneTempName, isPlaceholderSerial } from '../public/js/serials.js';
 import { loginCore, mergeSamePeople } from '../public/js/people-match.js';
 /* A Graph request that hangs gives up after a minute, so it does not hold up the other syncs and the sheet clean-up. */
 const GRAPH_TIMEOUT_MS = 60000;
@@ -485,6 +485,35 @@ const othersOf = (list, primary) => list.filter(r => r !== primary).sort((a, b) 
 const low = v => clean(v).toLowerCase();
 const groupBy = (list, key) => { const m = new Map(); for (const x of list) { const k = key(x); if (k) m.set(k, [...(m.get(k) || []), x]); } return m; };
 
+const realAadId = v => !!v && !/^[0-]+$/.test(String(v));
+/* A device added from Intune while Intune had no name or serial number for it: its name is Intune's placeholder, it has
+   no serial number, and no other source (Lansweeper) has taken it over. */
+export const isStray = o => !!(o && o.graph && o.graph.added && !o.feed && !o.serial && isIntuneTempName(o.name));
+/* The places on a device a person fills in, taken over from a stray when the device has them empty. */
+const STRAY_KEEP = ['loc', 'purpose', 'purchased', 'warranty', 'price', 'supplier', 'invoice', 'notes', 'respIn', 'respEx', 'u', 'rack'];
+/* Folds a stray into the device it turned out to be: what was typed on it fills the device's empty fields, its user
+   goes to a device with nobody, its relations, contracts and history go to the device, and the stray goes. Its
+   photos follow in the sync (strayMoves). */
+export const strayMoves = new WeakMap();
+function mergeStray(s, p, t, at) {
+  for (const k of STRAY_KEEP) if ((t[k] === undefined || t[k] === '' || t[k] === null) && p[k] !== undefined && p[k] !== '' && p[k] !== null) t[k] = p[k];
+  if (p.custom && typeof p.custom === 'object') t.custom = { ...p.custom, ...(t.custom || {}) };
+  if ((p.uid || p.user) && !t.uid && !t.user && !t.hotdesk) { if (p.uid) t.uid = p.uid; if (p.user) t.user = p.user; }
+  const seen = new Set((s.rels || []).filter(r => r.from !== p.id && r.to !== p.id).map(r => `${r.from}|${r.to}|${r.kind}`));
+  s.rels = (s.rels || []).flatMap(r => {
+    if (r.from !== p.id && r.to !== p.id) return [r];
+    const n = { ...r, from: r.from === p.id ? t.id : r.from, to: r.to === p.id ? t.id : r.to }, k = `${n.from}|${n.to}|${n.kind}`;
+    if (n.from === n.to || seen.has(k)) return [];
+    seen.add(k); return [n];
+  });
+  for (const c of s.contracts || []) if (Array.isArray(c.devices) && c.devices.includes(p.id)) c.devices = [...new Set(c.devices.map(id => id === p.id ? t.id : id))];
+  const h = s.history || (s.history = {});
+  h[t.id] = [{ t: at, msg: `${p.code || p.name} merged in: Intune's record of this device from before Intune knew its name and serial number (${p.name})` },
+    ...[...(h[t.id] || []), ...(h[p.id] || [])].sort((a, b) => String(b.t).localeCompare(String(a.t)))];
+  delete h[p.id];
+  strayMoves.set(s, [...(strayMoves.get(s) || []), { from: p.id, to: t.id }]);
+}
+
 /* Puts the records on the devices. All records of one device are taken together: the one that is the device now gives
    the join, enrolment and compliance, and the others are listed on it as duplicates. A record that fits two devices of
    the inventory (the same serial number or name twice) is put on neither and listed, so nothing is guessed. A device
@@ -500,16 +529,21 @@ export function applyGraph(s, records, now = new Date()) {
   /* A record merged into a device (kept, ignored, with the same serial number or name) is not a second device. */
   const live = s.objs.filter(o => o.status !== 'retired' && !(o.excluded && o.review && o.review.merged));
   const retired = s.objs.filter(o => o.status === 'retired');
-  const bySerial = groupBy(live, o => low(o.serial)), byName = groupBy(live, o => low(o.name));
+  /* A stray: a device added from Intune's record of a machine Intune had no name or serial number for yet (enrolled
+     again, say). It is found again by the ids of that record, which stay when Intune names it, not by name or serial. */
+  const strays = live.filter(isStray), strayBy = new Map();
+  for (const o of strays) for (const id of [o.graph.id, o.graph.intuneId, realAadId(o.graph.aadId) ? o.graph.aadId : '']) if (id && !strayBy.has(low(id))) strayBy.set(low(id), o);
+  const usual = live.filter(o => !strays.includes(o));
+  const bySerial = groupBy(usual, o => low(o.serial)), byName = groupBy(usual, o => low(o.name));
   /* Entra's device id finds the device whatever its name says today, also one with no serial number (hybrid joined). */
   /* Not the empty id Intune gives a device that is not in Entra (all zeros), and only one device per id. */
-  const realAad = v => !!v && !/^[0-]+$/.test(String(v));
-  const aadCount = groupBy(live.filter(o => o.graph && realAad(o.graph.aadId)), o => low(o.graph.aadId));
+  const realAad = realAadId;
+  const aadCount = groupBy(usual.filter(o => o.graph && realAad(o.graph.aadId)), o => low(o.graph.aadId));
   const byAad = new Map([...aadCount].filter(([, l]) => l.length === 1).map(([k, l]) => [k, l[0]]));
   /* A retired device is known by its serial number, or by its name when the record has no other serial number: a new
      machine that took the name of a retired one is offered, not dropped. */
   const retiredHas = r => retired.some(o => (r.serial && o.serial && low(o.serial) === low(r.serial)) || (r.name && low(o.name) === low(r.name) && !(r.serial && o.serial && low(o.serial) !== low(r.serial))));
-  const onDevice = new Map(), unmatched = [], ambiguous = new Map(), held = new Set();
+  const onDevice = new Map(), unmatched = [], ambiguous = new Map(), held = new Set(), mergedAway = new Set();
   for (const r of records) {
     /* By serial number first; by name only when the serial number does not find the device. */
     /* By name only a device with no serial number or the same one: another serial number is another machine, as in the Lansweeper sync. */
@@ -518,6 +552,18 @@ export function applyGraph(s, records, now = new Date()) {
     const aad = aad0 && !(r.serial && aad0.serial && low(aad0.serial) !== low(r.serial)) ? aad0 : null;
     const found = (aad && [aad]) || (r.serial && bySerial.get(low(r.serial)))
       || (r.name && (byName.get(low(r.name)) || []).filter(o => !(o.serial && r.serial && low(o.serial) !== low(r.serial)))) || [];
+    const stray = [r.graphId, r.intuneId, realAad(r.aadId) ? r.aadId : ''].map(id => id && strayBy.get(low(id))).find(Boolean);
+    if (stray && !mergedAway.has(stray)) {
+      /* Intune now names the machine: one the inventory has takes the stray in; otherwise the stray is that machine. */
+      if (found.length === 1 && !(r.serial === '' && isIntuneTempName(r.name))) { mergeStray(s, stray, found[0], at); mergedAway.add(stray); counts.strays = (counts.strays || 0) + 1; }
+      else if (found.length <= 1) {
+        if (r.name && !isIntuneTempName(r.name) && low(r.name) !== low(stray.name) && !s.objs.some(x => x !== stray && x.status !== 'retired' && low(x.name) === low(r.name))) {
+          (s.history[stray.id] ??= []).unshift({ t: at, msg: `Name changed from ${stray.name} to ${r.name}: Intune knows its name now (Microsoft Graph)` });
+          stray.name = r.name;
+        }
+        onDevice.set(stray, [...(onDevice.get(stray) || []), r]); continue;
+      }
+    }
     if (found.length > 1) {
       const k = found.map(o => o.id).join('|');
       const a = ambiguous.get(k) || { name: r.name, serial: r.serial, by: r.serial && bySerial.has(low(r.serial)) ? 'serial' : 'name', devices: found.map(o => o.id), records: 0 };
@@ -571,8 +617,9 @@ export function applyGraph(s, records, now = new Date()) {
   }
   /* Graph had the device and has it no more (deleted in Entra, or renamed): what it said is kept, marked as gone, so the
      device no longer counts as joined. A device that fits a record twice keeps what it had. */
+  if (mergedAway.size) s.objs = s.objs.filter(o => !mergedAway.has(o));
   for (const o of live) {
-    if (!o.graph || onDevice.has(o) || held.has(o.id)) continue;
+    if (mergedAway.has(o) || !o.graph || onDevice.has(o) || held.has(o.id)) continue;
     if (!o.graph.gone) { o.graph = { ...o.graph, gone: at }; counts.gone++; }
     /* What Intune said of its fields goes with it: it is not offered to pick any more. */
     for (const k of Object.keys(FILL)) noteValue(o, k, 'graph', '');
@@ -587,7 +634,7 @@ export function applyGraph(s, records, now = new Date()) {
     /* A device only disabled records stand for is switched off in Entra: not offered to be added. */
     if (r.disabled) { counts.disabled = (counts.disabled || 0) + g.length; continue; }
     counts.unmatched++; counts.devices++; counts.duplicates += g.filter(x => !x.disabled).length - 1; counts.disabled = (counts.disabled || 0) + g.filter(x => x.disabled).length;
-    list.push({ id: r.graphId, name: r.name, serial: r.serial, model: r.model, os: r.os, platform: r.platform || '', owner: r.ownerName || r.owner,
+    list.push({ id: r.graphId, ...(r.intuneId ? { intuneId: r.intuneId } : {}), ...(realAadId(r.aadId) ? { aadId: r.aadId } : {}), name: r.name, serial: r.serial, model: r.model, os: r.os, platform: r.platform || '', owner: r.ownerName || r.owner,
       join: r.join, managed: r.managed, compliance: r.compliance, lastSync: r.lastSync, ...(g.length > 1 ? { others: g.length - 1 } : {}) });
   }
   counts.ambiguous = ambiguous.size;
@@ -617,7 +664,9 @@ export const GRAPH_INTAKE_STALE_DAYS = 90;
 export function intakeFromGraph(s, now = new Date()) {
   const list = s.graphUnmatched || [], direct = intakeOf(s, 'graph') === 'direct';
   const stale = d => !Date.parse(d.lastSync) || (+now - Date.parse(d.lastSync)) / 864e5 > GRAPH_INTAKE_STALE_DAYS;
-  const n = addFromGraph(s, list.filter(d => direct && !stale(d)).map(d => d.id), 'the Microsoft Graph sync', now).length;
+  /* One Intune has no name or serial number for yet waits too: the next syncs name it, then it is matched or added. */
+  const unnamed = d => !d.serial && isIntuneTempName(d.name);
+  const n = addFromGraph(s, list.filter(d => direct && !stale(d) && !unnamed(d)).map(d => d.id), 'the Microsoft Graph sync', now).length;
   const m = addFromGraph(s, 'all', 'the Microsoft Graph sync', now, { review: true }).length;
   s.graphUnmatched = [];
   return { direct: n, review: m };
@@ -642,7 +691,7 @@ export function addFromGraph(s, ids, who, now = new Date(), { review = false } =
     codes.add('INV-' + String(s.codeN).padStart(4, '0')); taken.add('o' + s.seq);
     const o = { id: 'o' + s.seq, code: 'INV-' + String(s.codeN).padStart(4, '0'), type: graphType(s, d), name: d.name, serial: d.serial || '', status: 'active',
       loc: '', feed: null, ...(d.model ? { model: d.model } : {}), ...(d.os ? { os: d.os } : {}), ...(d.owner ? { user: d.owner } : {}),
-      graph: { id: d.id, join: d.join, managed: d.managed, compliance: d.compliance, lastSync: d.lastSync, seen: at, added: true },
+      graph: { id: d.id, ...(d.intuneId ? { intuneId: d.intuneId } : {}), ...(d.aadId ? { aadId: d.aadId } : {}), join: d.join, managed: d.managed, compliance: d.compliance, lastSync: d.lastSync, seen: at, added: true },
       src: { name: 'graph', ...(d.serial ? { serial: 'graph' } : {}), ...(d.model ? { model: 'graph' } : {}), ...(d.os ? { os: 'graph' } : {}) },
       ...(review ? { review: { src: 'graph', at } } : { added: now.toISOString() }) };
     s.objs.push(o);
@@ -777,5 +826,6 @@ export async function syncGraph(db, cfg, now = new Date(), fetchImpl = fetch, { 
   if (dryRun) return counts;
   autoBackup(db, 'before a Microsoft Graph sync', { daily: true });
   saveState(db, s);
+  for (const m of strayMoves.get(s) || []) { try { db.prepare('UPDATE device_images SET obj_id = ? WHERE obj_id = ?').run(m.to, m.from); } catch { /* no photos table */ } }
   return counts;
 }
