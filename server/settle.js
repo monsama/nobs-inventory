@@ -37,8 +37,8 @@ export function settleWaiting(s, stampText, now = new Date()){
   for (const o of open){
     if (!o.review || o.excluded || o.detached || intakeOf(s, o.review.src) !== 'direct') continue;
     if (!o.name || (IPV4.test(o.name) && !o.serial)) continue;
-    /* Intune's placeholder name and no serial number: it waits until Intune names it (server/graph.js). */
-    if (!o.serial && isIntuneTempName(o.name)) continue;
+    /* Intune's placeholder name: it waits until Intune names it (server/graph.js). */
+    if (isIntuneTempName(o.name)) continue;
     if (o.serial && !isPlaceholderSerial(o.serial) && bySerial.get(lc(o.serial)) > 1) continue;
     if (byName.get(lc(o.name)) > 1) continue;
     /* A docking station's record: a DNS name whose first part is another device's name. */

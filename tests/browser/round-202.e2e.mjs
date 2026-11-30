@@ -47,7 +47,7 @@ try {
   assert.match(await p.textContent('#sheetErr'), /Type the password/);
   // 3. typed: printed with it; it never went to the server
   await p.fill('#sheetPwOwn', TYPED);
-  await p.click('#sheetMake');
+  await p.press('#sheetPwOwn', 'Enter');   /* Enter makes the sheet, as the button does */
   await until(p, () => !!window.__printed);
   const printed = await p.evaluate(() => window.__printed);
   assert.ok(printed.includes(TYPED), 'the typed password is on the printed sheet');

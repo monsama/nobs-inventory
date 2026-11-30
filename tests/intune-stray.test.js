@@ -61,8 +61,45 @@ test('a stray added before is merged into the device it is: relations, contract 
   assert.ok(s.history.o1.some(h => /Added from Microsoft Graph/.test(h.msg)), 'its history went along');
 });
 
-test('a device Lansweeper took over, or with a serial number, is never treated as a stray', () => {
+test('a stray with another serial number is another machine', () => {
   const s = state([laptop(), { id: 'o2', code: 'INV-2238', type: 'pc', name: TEMP, serial: 'X1', status: 'active', graph: { id: 'm9', added: true } }]);
   applyGraph(s, [rec({ name: 'ARGONB37', serial: 'MP2TRL49' })], NOW);
   assert.equal(s.objs.length, 2);
+});
+
+test('a device Lansweeper took over is never treated as a stray', () => {
+  const s = state([laptop(), { id: 'o2', code: 'INV-2238', type: 'pc', name: TEMP, serial: '', status: 'active', feed: { id: 'ls1' }, graph: { id: 'm9', added: true } }]);
+  applyGraph(s, [rec({ name: 'ARGONB37', serial: 'MP2TRL49' })], NOW);
+  assert.equal(s.objs.length, 2);
+});
+
+test('a placeholder that brings a serial number first still waits, and is named later', () => {
+  const s = state([laptop()]);
+  applyGraph(s, [rec()], NOW); intakeFromGraph(s, NOW);
+  applyGraph(s, [rec({ serial: 'NEW-1' })], NOW);
+  assert.equal(settleWaiting(s, '2026-11-30 11:00', NOW), 0, 'not added under the placeholder');
+  applyGraph(s, [rec({ name: 'PC-9', serial: 'NEW-1' })], NOW);
+  const p = s.objs.find(o => o.id !== 'o1');
+  assert.deepEqual([p.name, p.serial], ['PC-9', 'NEW-1']);
+  assert.equal(settleWaiting(s, '2026-11-30 11:00', NOW), 1, 'added once named');
+});
+
+test('a placeholder record that fits two devices stays on its stray, not marked gone', () => {
+  const stray = { id: 'o2', code: 'INV-2238', type: 'other', name: TEMP, serial: '', status: 'active', graph: { id: 'm9', added: true } };
+  const s = state([{ id: 'a', name: 'PC-1', status: 'active' }, { id: 'b', name: 'PC-1', status: 'active' }, stray]);
+  applyGraph(s, [rec({ name: 'PC-1' })], NOW);
+  const o2 = s.objs.find(o => o.id === 'o2');
+  assert.ok(!o2.graph.gone); assert.equal(o2.name, TEMP, 'not renamed to a name two devices have');
+});
+
+test('two records of one stray in a sync: both go with the device it is merged into, in either order', () => {
+  for (const order of [0, 1]) {
+    const stray = { id: 'o2', code: 'INV-2238', type: 'other', name: TEMP, serial: '', status: 'active', graph: { id: 'm9', added: true, aadId: 'a9' } };
+    const s = state([laptop(), stray]);
+    const recs = [rec({ graphId: 'old', intuneId: 'old', lastCheckIn: '2026-11-20T09:00:00Z', lastSync: '2026-11-20T09:00:00Z' }), rec({ name: 'ARGONB37', serial: 'MP2TRL49' })];
+    applyGraph(s, order ? recs.reverse() : recs, NOW);
+    assert.deepEqual(s.objs.map(o => o.id), ['o1'], 'order ' + order);
+    assert.deepEqual(Object.keys(s.history), ['o1'], 'no history left for the stray, order ' + order);
+    assert.equal((s.graphUnmatched || []).length, 0, 'nothing offered again, order ' + order);
+  }
 });

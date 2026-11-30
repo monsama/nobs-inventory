@@ -79,8 +79,8 @@ export function waitReason(o){
 /* The same rules as the server's (server/settle.js), which adds the clear ones at the next sync. */
 function reasonOf(o){
   if (o.excluded || o.detached) return { text: 'Left out of the syncs: add or ignore it by hand', clear: false, kind: '' };
-  /* Intune's placeholder name and no serial number: the next syncs name it, then it is matched or added (server/graph.js). */
-  if (!o.serial && isIntuneTempName(o.name)) return { text: 'Intune has no name or serial number for it yet: it is matched or added once Intune has', clear: false, kind: '' };
+  /* Intune's placeholder name: the next syncs name it, then it is matched or added (server/graph.js). */
+  if (isIntuneTempName(o.name)) return { text: 'Not named by Intune yet: waits for its next sync', clear: false, kind: '' };
   const t = mergeTarget(o);
   /* A docking station's DNS-named record: its name is not the device's, only the first part of it. */
   if (t && t === twinOf(o) && lc(t.name) !== lc(o.name) && !(o.serial && lc(o.serial) === lc(t.serial))) return { text: `Possible duplicate: probably a second record of ${t.name}`, clear: false, kind: 'dup' };

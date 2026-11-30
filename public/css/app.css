@@ -1892,8 +1892,8 @@ body.noside #side,body.noside #sideBtn{display:none!important}
 
 /* GUI check: entry sheet on a phone, stocktake scan row and width, review card buttons, person bar and cards on a phone. */
 .sheet-pwopt{display:flex;flex-direction:column;gap:2px}.sheet-pwopt .note{margin:0}
-.sheet-pwhow{display:flex;flex-direction:column;gap:4px;margin-top:6px}.sheet-pwhow[hidden],.sheet-pwhow input[hidden]{display:none}
-.sheet-pwhow #sheetPwOwn{max-width:320px;margin-left:22px}
+.sheet-pwhow{display:flex;flex-direction:column;gap:4px;margin:4px 0 2px 22px}.sheet-pwhow[hidden],.sheet-pwhow input[hidden]{display:none}
+.sheet-pwhow #sheetPwOwn{max-width:320px;margin-left:22px;margin-top:2px}
 @media (max-width:760px){.form.sheet-form{grid-template-columns:minmax(0,1fr)}}
 .stk-scanrow{align-items:center;flex-wrap:wrap}.stk-scanrow button{height:40px}
 @media (max-width:760px){.stk-scanrow input{flex:1 1 100%}}

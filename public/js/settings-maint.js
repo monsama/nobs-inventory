@@ -418,8 +418,8 @@ export function renderSetMaint(){
 /* Everything as one Excel workbook (server/export-all.js): to read elsewhere, or to take along when the inventory is no
    longer used here. The backup is the complete copy a program reads; this is the one people read. */
 const EXPORT_ALL = html`<div class="panelbox"><div class="hdr">Export everything</div>
-  <p class="note" style="padding:10px 12px">One Excel workbook with a sheet each for the devices (every field, your own fields too), people, locations, contracts, licences, software, connections, contacts, VLANs, subnets, domains and the history: to read the inventory elsewhere, or to take it along if you stop using this app. No passwords or keys are in it. For a complete copy to restore, download a backup above.</p>
-  <div class="addrel" style="padding:0 12px 12px"><a class="btnlike primary" id="exportAll" href="api/export/all.xlsx" download>Export everything (Excel)</a></div></div>`;
+  <p class="note" style="padding:10px 12px">To read the inventory elsewhere, or to take it along if you stop using this app: no passwords or keys are in it. For a complete copy to restore, download a backup above. One Excel workbook with a sheet each for the devices (every field, your own fields too), people, locations, contracts, licences, software, connections, contacts, VLANs, subnets, domains and the device history.</p>
+  <div class="addrel" style="padding:10px 12px"><a class="btnlike" id="exportAll" href="api/export/all.xlsx" download>Export everything (Excel)</a></div></div>`;
 const MOVE_GUIDE = html`<details class="panelbox fold mv-guide"><summary class="hdr">Move to a new server <span class="cnt">or rebuild this one</span></summary>
   <div class="mv-body">
     <h4>The whole server, with its passwords and keys <span class="chip ok">Recommended</span></h4>
