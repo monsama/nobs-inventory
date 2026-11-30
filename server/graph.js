@@ -4,7 +4,7 @@ import { historyLens, noteChanges } from './sync-changes.js';
 import { GRAPH_FILL } from '../public/js/sync-map.js';
 import crypto from 'node:crypto';
 import { HttpError } from './errors.js';
-import { freeUserId, loadState, saveState, intakeOf } from './state.js';
+import { MAX_BYTES, freeUserId, loadState, saveState, intakeOf } from './state.js';
 import { autoBackup } from './backup.js';
 import { readSecret } from './secrets.js';
 import { stamp, typeFor, modelFor } from './feed.js';
@@ -287,9 +287,12 @@ export function addSecureBoot(records, found) {
    at most once a day for each device. Intune lists no apps of a personal device. */
 export const APPS_EVERY_MS = 20 * 3600e3;
 /* Windows' own packages and the parts programs need, which Intune lists by their package names: left out. */
-const SYSTEM_APP = /^(?:[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+|Microsoft Visual C\+\+ .*Redistributable.*|Microsoft \.NET .*(?:Runtime|Host).*|Microsoft Edge WebView2 Runtime|Microsoft Windows Desktop Runtime.*|Windows Software Development Kit.*|(?:Security )?Update for .*|Hotfix for .*)$/i;
+/* By name: Windows' parts (Windows.*, MicrosoftWindows.*), the Microsoft packages Windows comes with (Microsoft.Windows…,
+   Xbox, Bing, the media extensions, the frameworks other apps need), runtimes and updates. Other apps with a dotted name
+   (Docker.Desktop, KeePass2.x, Microsoft.PowerToys) stay. */
+const SYSTEM_APP = /^(?:(?:MicrosoftWindows|Windows|MicrosoftCorporationII)\..+|Microsoft\.(?:Windows[A-Za-z]*|Xbox[A-Za-z.]*|Gaming[A-Za-z.]*|Bing[A-Za-z]*|VCLibs.*|NET\.Native.*|UI\.Xaml.*|Services\.Store.*|WindowsAppRuntime.*|DesktopAppInstaller|StorePurchaseApp|GetHelp|Getstarted|MicrosoftOfficeHub|People|Zune[A-Za-z]*|YourPhone|Paint|ScreenSketch|SecHealthUI|MicrosoftEdge(?:\..*)?|Photos|Todos|549981C3F5F10|LanguageExperiencePack.*|[A-Za-z0-9]*(?:Image|Video|Media)Extensions?|MicrosoftStickyNotes|MicrosoftSolitaireCollection|Messaging|OneConnect|Print3D|MixedReality\.Portal|Microsoft3DViewer|Wallet|ApplicationCompatibilityEnhancements|OutlookForWindows|Copilot|StartExperiencesApp|WidgetsPlatformRuntime)|Microsoft Visual C\+\+ .*Redistributable.*|Microsoft \.NET .*(?:Runtime|Host).*|Microsoft Edge WebView2 Runtime|Microsoft Windows Desktop Runtime.*|Windows Software Development Kit.*|(?:Security )?Update for .*|Hotfix for .*)$/i;
 export const isSystemApp = name => SYSTEM_APP.test(String(name || '').trim());
-/* A device's apps as its software: named, without Windows' own, once each (name and version), at most 1000. */
+/* A device's apps as its software: named, without Windows' own, once each (name and version), at most 500. */
 export function cleanApps(list) {
   const seen = new Set(), out = [];
   for (const a of list || []) {
@@ -299,15 +302,19 @@ export function cleanApps(list) {
     if (seen.has(k)) continue;
     seen.add(k); out.push({ name, version });
   }
-  return out.sort((a, b) => a.name.localeCompare(b.name)).slice(0, 1000);
+  return out.sort((a, b) => a.name.localeCompare(b.name)).slice(0, 500);
 }
 /* Lansweeper sends this device's software: it is the source, Intune is not asked. */
 export const hasLsSoftware = o => (o.software || []).some(p => p && p.src === 'Lansweeper');
 /* The devices whose apps are read now: matched to an Intune device, not retired, no software from Lansweeper, not read
    in the last 20 hours. */
 export function appsWanted(s, now = new Date()) {
-  return s.objs.filter(o => o.status !== 'retired' && o.graph && !o.graph.gone && o.graph.intuneId && !hasLsSoftware(o)
-    && !(o.appsAt && now.getTime() - Date.parse(o.appsAt) < APPS_EVERY_MS));
+  /* Not one in Pending devices, kept out of the syncs (excluded, detached) or whose software is kept by hand; and an Intune
+     device two records here name (a retired one and its successor) is asked for the live one only. */
+  const live = s.objs.filter(o => o.status !== 'retired' && !o.review && !o.excluded && !o.detached && o.graph && !o.graph.gone && o.graph.intuneId
+    && !hasLsSoftware(o) && !(pickOf(o, 'software') && pickOf(o, 'software') !== 'graph'));
+  const n = new Map(); for (const o of live) n.set(o.graph.intuneId, (n.get(o.graph.intuneId) || 0) + 1);
+  return live.filter(o => n.get(o.graph.intuneId) === 1 && !(o.appsAt && now.getTime() - Date.parse(o.appsAt) < APPS_EVERY_MS));
 }
 /* Returns a Map of Intune device id to { apps } (each app as Graph names it), or { keep: true } when Graph could not
    answer for that device now. Throws when Graph refuses the batch, or every device (the permission is missing). */
@@ -337,7 +344,7 @@ export async function fetchApps(token, ids, fetchImpl = fetch) {
 }
 /* Puts the apps found on the devices: the Intune software of each is replaced, software added by hand stays; a device
    Lansweeper sends software for loses Intune's (one source each). Returns how many devices changed. */
-export function applyApps(s, found, now = new Date()) {
+export function applyApps(s, found, now = new Date(), wanted = null) {
   let n = 0;
   const at = now.toISOString();
   for (const o of s.objs) {
@@ -345,6 +352,9 @@ export function applyApps(s, found, now = new Date()) {
       if ((o.software || []).some(p => p && p.src === 'Intune')) { o.software = o.software.filter(p => p && p.src !== 'Intune'); n++; }
       continue;
     }
+    /* Only the devices that were asked for (by id), and those still fit (not retired, excluded or kept by hand since). */
+    if (wanted && !wanted.has(o.id)) continue;
+    if (o.status === 'retired' || o.review || o.excluded || o.detached || (pickOf(o, 'software') && pickOf(o, 'software') !== 'graph')) continue;
     const x = o.graph && o.graph.intuneId && found.get(o.graph.intuneId);
     if (!x || x.keep) continue;
     o.appsAt = at;
@@ -717,6 +727,15 @@ export function graphFieldReport(records, fallback = false, now = new Date()) {
    part Graph refused is named in them (peopleError and the like) instead of failing the sync. */
 /* dryRun: everything is read and worked out on a copy, nothing is saved and no backup is taken (Preview sync). */
 export async function syncGraph(db, cfg, now = new Date(), fetchImpl = fetch, { dryRun = false } = {}) {
+  /* Installed apps are read first, from the devices as they are now: the inventory is loaded after every read is done, so
+     nothing saved in between (a change on the page, a push) is written over. */
+  let apps = null, appsError = '';
+  if (cfg.apps === 'on') {
+    try {
+      const want = appsWanted(loadState(db), now);
+      apps = { wanted: new Set(want.map(o => o.id)), found: want.length ? await fetchApps(await graphToken(cfg, now, fetchImpl), want.map(o => o.graph.intuneId), fetchImpl) : new Map() };
+    } catch (e) { appsError = 'Installed apps were not read: ' + e.message; }
+  }
   const { records, users, peopleError, machines, defenderError, autopilot, autopilotError, fallback, secureBootError } = await fetchGraphAll(cfg, now, fetchImpl);
   const s = loadState(db);
   s.graphFields = graphFieldReport(records, fallback, now);
@@ -740,15 +759,18 @@ export async function syncGraph(db, cfg, now = new Date(), fetchImpl = fetch, { 
   if (autopilotError) counts.autopilotError = autopilotError;
   if (cfg.secureBoot === 'on' && !secureBootError) counts.secureBoot = records.filter(r => r.secureBoot).length;
   if (secureBootError) counts.secureBootError = secureBootError;
-  /* Installed apps, for the devices Lansweeper sends no software for (Settings → Entra & Intune). */
-  if (cfg.apps === 'on') {
-    try {
-      const want = appsWanted(s, now);
-      const token = want.length ? await graphToken(cfg, now, fetchImpl) : null;
-      const found = want.length ? await fetchApps(token, want.map(o => o.graph.intuneId), fetchImpl) : new Map();
-      counts.apps = applyApps(s, found, now); counts.appsRead = [...found.values()].filter(x => !x.keep).length;
-    } catch (e) { counts.appsError = 'Installed apps were not read: ' + e.message; }
+  /* Installed apps, for the devices Lansweeper sends no software for (Settings → Entra & Intune). An inventory they would
+     make too large to keep gets none of them, and the sync says so; the rest of the sync is saved all the same. */
+  if (apps) {
+    const before = new Map(s.objs.map(o => [o, { software: o.software, appsAt: o.appsAt }]));
+    counts.apps = applyApps(s, apps.found, now, apps.wanted); counts.appsRead = [...apps.found.values()].filter(x => !x.keep).length;
+    if (JSON.stringify({ ...s, history: undefined }).length > MAX_BYTES * 0.9) {
+      for (const [o, b] of before) { o.software = b.software; if (b.appsAt === undefined) delete o.appsAt; else o.appsAt = b.appsAt; }
+      delete counts.apps; delete counts.appsRead;
+      counts.appsError = 'Installed apps were not read: the inventory would be too large with them. Leave apps off, or keep fewer devices without Lansweeper.';
+    }
   }
+  if (appsError) counts.appsError = appsError;
   { const used = stockToInUse(s, stamp(now)); if (used) counts.inUse = used; }
   { const settled = settleWaiting(s, stamp(now), now); if (settled) counts.settled = settled; }
   noteChanges(s, 'graph', lens, now);

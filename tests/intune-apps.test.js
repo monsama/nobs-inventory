@@ -109,3 +109,41 @@ test('the sync reads the apps only when Settings says so, and only for the devic
     assert.deepEqual(asked, ['im1']);
   } finally { await srv.close(); }
 });
+
+test("other apps with a dotted name stay; Windows' and Microsoft's preinstalled packages go", () => {
+  for (const n of ['Node.js', 'draw.io', 'Paint.NET', 'KeePass2.x', 'Docker.Desktop', 'Foxit.PDFReader', 'SpotifyAB.SpotifyMusic', 'Microsoft.PowerToys', 'com.whatsapp', 'Notepad++']) assert.equal(isSystemApp(n), false, n);
+  for (const n of ['Microsoft.WindowsTerminal', 'Microsoft.XboxGamingOverlay', 'Microsoft.BingWeather', 'Microsoft.HEIFImageExtension', 'Microsoft.UI.Xaml.2.8', 'Windows.PrintDialog', 'MicrosoftCorporationII.QuickAssist']) assert.equal(isSystemApp(n), true, n);
+});
+
+test('no apps for a device kept by hand, retired, pending, excluded or one of two with the same Intune id', () => {
+  const live = (id, more) => ({ id, status: 'active', graph: { intuneId: id }, ...more });
+  const s = { objs: [live('a'), live('hand', { pick: { software: 'hand' } }), live('ret', { status: 'retired' }), live('rev', { review: { src: 'graph' } }), live('exc', { excluded: true }),
+    { id: 'old', status: 'active', graph: { intuneId: 'twin' } }, { id: 'new', status: 'active', graph: { intuneId: 'twin' } }] };
+  assert.deepEqual(appsWanted(s, NOW).map(o => o.id), ['a']);
+  const found = new Map(s.objs.map(o => [o.graph.intuneId, { apps: [{ displayName: 'Zoom', version: '6' }] }]));
+  applyApps(s, found, NOW, new Set(appsWanted(s, NOW).map(o => o.id)));
+  assert.deepEqual(s.objs.filter(o => o.software).map(o => o.id), ['a'], 'only the device asked for');
+});
+
+test('a change saved while the apps are read is not written over by the sync', async () => {
+  const srv = await startServer();
+  try {
+    const s0 = loadState(srv.db);
+    saveState(srv.db, { ...s0, locs: ['A / 1'], objs: [{ id: 'mac', code: 'INV-1', type: 'notebook', name: 'MAC-1', serial: 'MAC1', status: 'active', loc: 'A / 1', graph: { intuneId: 'im1' } }] });
+    const fake = async (url, opts) => {
+      url = String(url);
+      if (url.includes('/oauth2/')) return reply(200, { access_token: 'T' });
+      if (url.endsWith('/$batch')) {
+        /* Someone saves a note on the device while Graph is asked. */
+        const s = loadState(srv.db); s.objs.find(o => o.id === 'mac').notes = 'Saved meanwhile'; saveState(srv.db, s);
+        const b = JSON.parse(opts.body); return reply(200, { responses: b.requests.map(r => ({ id: r.id, status: 200, body: { value: [{ displayName: 'Slack', version: '4' }] } })) });
+      }
+      if (url.includes('/deviceManagement/managedDevices')) return reply(200, { value: [{ id: 'im1', azureADDeviceId: 'a1', deviceName: 'MAC-1', serialNumber: 'MAC1', operatingSystem: 'macOS', managementAgent: 'mdm' }] });
+      return reply(200, { value: [] });
+    };
+    await syncGraph(srv.db, { ...cfg, apps: 'on' }, NOW, fake);
+    const o = loadState(srv.db).objs.find(x => x.id === 'mac');
+    assert.equal(o.notes, 'Saved meanwhile');
+    assert.deepEqual(o.software, [{ name: 'Slack', version: '4', src: 'Intune' }]);
+  } finally { await srv.close(); }
+});
