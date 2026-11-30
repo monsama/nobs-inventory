@@ -45,7 +45,10 @@ try {
   // 3. Settings → Entra & Intune: installed apps on and off
   await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.setTab = 'entra'; (await import('/js/04-settings.js')).openSettings(); });
   await p.waitForSelector('#gApps');
-  assert.equal(await p.inputValue('#gApps'), 'off');
+  assert.equal(await p.inputValue('#gApps'), 'on', 'read by default');
+  await p.selectOption('#gApps', 'off');
+  await until(p, () => /installed apps are not read any more/.test(document.getElementById('toast').textContent));
+  assert.equal(loadState(db).graph.apps, 'off');
   await p.selectOption('#gApps', 'on');
   await until(p, () => /installed apps are read at the next sync/.test(document.getElementById('toast').textContent));
   assert.equal(loadState(db).graph.apps, 'on');
