@@ -109,15 +109,15 @@ export async function sheetModal(u, fresh = null, { only = null } = {}){
   modal(html`<div class="mh">Entry sheet for ${u.name}</div>
     <div class="mb">${made}
       <div class="panelbox"><div class="hdr">New sheet</div>
-        <p class="note">The sheet lists the devices handed out and a new initial password for the person's Windows account. Set that password in Active Directory with "User must change password at next logon". The app does not change anything in AD.</p>
+        <p class="note">The sheet lists the devices handed out and the initial password for the person's Windows account. Set that password in Active Directory with "User must change password at next logon". The app does not change anything in AD.</p>
         <div class="form sheet-form" style="padding:10px 12px">
           <label for="sheetLogin">Windows sign-in name</label><input id="sheetLogin" class="mono" autocomplete="off" value="${u.login || ''}">
-          <label for="sheetPwOn">Password</label><div class="sheet-pwopt"><label class="pchk"><input type="checkbox" id="sheetPwOn"${only ? '' : ' checked'}> <span>A new initial password for the Windows account</span></label><p class="note">Leave it off when the person already has their account.</p>
+          <label for="sheetPwOn">Password</label><div class="sheet-pwopt"><label class="pchk"><input type="checkbox" id="sheetPwOn"${only ? '' : ' checked'}> <span>A new initial password for the Windows account</span></label>
             <div class="sheet-pwhow" id="sheetPwHow"${only ? ' hidden' : ''}>
-              <label class="pchk"><input type="radio" name="sheetPwHow" value="make" checked> <span>Make one: kept on the sheet until marked as changed, at most ${days} days</span></label>
-              <label class="pchk"><input type="radio" name="sheetPwHow" value="own" id="sheetPwOwnOn"> <span>Type one: printed once, never stored</span></label>
+              <label class="pchk"><input type="radio" name="sheetPwHow" value="make" checked> <span>Let the app make one: kept on the sheet until marked as changed, at most ${days} days</span></label>
+              <label class="pchk"><input type="radio" name="sheetPwHow" value="own" id="sheetPwOwnOn"> <span>Type one: printed on this copy only, never stored</span></label>
               <input id="sheetPwOwn" class="mono" type="text" autocomplete="off" spellcheck="false" maxlength="128" data-lpignore="true" data-1p-ignore placeholder="The password you set in AD" aria-label="Initial password, typed by hand" hidden>
-            </div></div>
+            </div><p class="note">Leave it off when the person already has their account.</p></div>
           <label>Devices</label><div class="sheet-devs">${devs}</div>
           <label for="sheetNote">Note</label><textarea id="sheetNote" rows="2" maxlength="500" placeholder="First day, desk, anything else to write on the sheet"></textarea>
         </div>
@@ -132,6 +132,8 @@ export async function sheetModal(u, fresh = null, { only = null } = {}){
   /* A password typed by hand: the field shows with its choice; it goes onto the printed sheet and nowhere else. */
   const how = () => { const on = $('#sheetPwOn').checked, own = on && $('#sheetPwOwnOn').checked; $('#sheetPwHow').hidden = !on; $('#sheetPwOwn').hidden = !own; return own; };
   $('#sheetPwOn').onchange = how;
+  /* Enter in the sign-in name or the typed password makes the sheet, as the button does. */
+  for (const id of ['#sheetLogin', '#sheetPwOwn']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); $('#sheetMake').click(); } });
   $$('[name="sheetPwHow"]').forEach(r => r.onchange = () => { if (how()) $('#sheetPwOwn').focus(); });
   $('#sheetMake').onclick = async () => {
     const login = $('#sheetLogin').value.trim(), own = how(), typed = own ? $('#sheetPwOwn').value : '';

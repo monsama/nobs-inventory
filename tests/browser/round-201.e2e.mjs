@@ -27,8 +27,7 @@ try {
 
   // 1. the panel: the button inside its box, clear of the border and the note above
   const g = await p.evaluate(() => { const b = document.getElementById('exportAll'), box = b.closest('.panelbox'), note = box.querySelector('.note');
-    const rg = document.createRange(); rg.selectNodeContents(note);
-    const r = b.getBoundingClientRect(), x = box.getBoundingClientRect(), n = rg.getBoundingClientRect();
+    const r = b.getBoundingClientRect(), x = box.getBoundingClientRect(), n = note.getBoundingClientRect();
     return { left: r.left - x.left, right: x.right - r.right, bottom: x.bottom - r.bottom, gap: r.top - n.bottom }; });
   for (const [k, v] of Object.entries(g)) assert.ok(v >= 4, `${k} is ${v}px`);
 
