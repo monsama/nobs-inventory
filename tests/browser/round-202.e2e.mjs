@@ -47,11 +47,16 @@ try {
   assert.match(await p.textContent('#sheetErr'), /Type the password/);
   // 3. typed: printed with it; it never went to the server
   await p.fill('#sheetPwOwn', TYPED);
+  //    the language of the sheet, chosen beside the button; English the first time
+  assert.equal(await p.inputValue('#sheetLang'), 'en');
+  await p.selectOption('#sheetLang', 'de');
   await p.press('#sheetPwOwn', 'Enter');   /* Enter makes the sheet, as the button does */
   await until(p, () => !!window.__printed);
   const printed = await p.evaluate(() => window.__printed);
   assert.ok(printed.includes(TYPED), 'the typed password is on the printed sheet');
   assert.ok(printed.includes('NB-001'));
+  for (const t of ['Eintrittsblatt', 'Erstes Passwort Ihres Windows-Kontos', 'möglicherweise', 'Ausgegebene Geräte', 'Notebook', 'Datum, Unterschrift Anna Muster']) assert.ok(printed.includes(t), 'not on the German sheet: ' + t);
+  assert.equal(await p.inputValue('#sheetLang'), 'de', 'the choice is kept for the next sheet');
   assert.ok(!sent.some(x => x.includes(TYPED)), 'the password went to the server');
   assert.match(await p.textContent('#toast'), /not stored/);
   //    the dialog drawn again: no password panel, the field empty, the kept sheet says it was printed once
@@ -63,7 +68,7 @@ try {
   await p.click('[data-sprint]');
   await until(p, () => !!window.__printed);
   const again = await p.evaluate(() => window.__printed);
-  assert.ok(!again.includes(TYPED)); assert.match(again, /printed on the first copy of this sheet only/);
+  assert.ok(!again.includes(TYPED)); assert.match(again, /stand nur auf dem ersten Ausdruck/, 'printed again in its own language');
   //    the actions of a kept sheet are one height, also on a touch screen (where buttons grow for fingers)
   const hs = async pg => pg.evaluate(() => ['[data-sprint]', '.sheet-acts a.btnlink'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().height)));
   { const [a, b] = await hs(p); assert.equal(a, b, 'Print and Download PDF differ'); }

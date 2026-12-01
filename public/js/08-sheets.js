@@ -7,6 +7,7 @@ import { $$, $, COMPANY, objs, toast } from './01-core.js';
 import { html, rawHtml } from './html.js';
 import { closeModal, modal } from './19-modal.js';
 import { flushSave } from './07-render.js';
+import { SHEET_LANGS, sheetLang, sheetTexts } from './sheet-texts.js';
 
 const call = async (method, url, body) => {
   const r = await fetch(url, { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -48,24 +49,25 @@ const loadLogo = async () => { if (!logo) logo = await fetch('logo.svg').then(r 
 /* A person's entry sheet as HTML, for the dialog and for printing: their details, the first password (or why it is
    gone), the devices handed out and the lines to sign. logoSvg is used when the company has set no logo. */
 export function sheetHtml(sh, logoSvg = ''){
-  const devices = sh.devices.length ? html`<table><thead><tr><th>Inventory no.</th><th>Type</th><th>Name</th><th>Model</th><th>Serial number</th></tr></thead><tbody>${
+  const t = sheetTexts(sh.lang), [before, after] = t.asBefore;
+  const devices = sh.devices.length ? html`<table><thead><tr>${t.cols.map(c => html`<th>${c}</th>`)}</tr></thead><tbody>${
     sh.devices.map(d => html`<tr><td>${d.code}</td><td>${d.type}</td><td>${d.name}</td><td>${d.model}</td><td>${d.serial}</td></tr>`)}</tbody></table>`
-    : html`<p class="gone">No devices are handed out with this sheet.</p>`;
+    : html`<p class="gone">${t.none}</p>`;
   const pw = sh.password
-    ? html`<div class="pw"><p>Initial password of your Windows account</p><div class="val">${sh.password}</div>
-      <p>Windows asks you to choose your own password when you first sign in. Keep this sheet private and do not write your new password on it.</p></div>`
-    : sh.passwordOnce ? html`<p class="gone">The initial password was printed on the first copy of this sheet only and is not kept. IT can set a new one.</p>`
-    : sh.noPassword ? html`<p>Sign in with your Windows account${sh.login && html` <b>${sh.login}</b>`} as before.</p>`
-    : html`<p class="gone">The initial password is no longer on this copy of the sheet. It has been changed, or ${String(sh.passwordDays || 14)} days have passed. IT can set a new one.</p>`;
-  return html`<div class="sheet">
-    <div class="top"><div class="logo">${COMPANY.logo ? html`<img src="${COMPANY.logo}" alt="">` : rawHtml(logoSvg)}</div><div><div class="brand">${COMPANY.name || 'NOBS Inventory'}</div><h1>Entry sheet</h1></div><div class="meta">Issued ${day(sh.issued)}<br>by ${sh.by}</div></div>
-    <h2>Person</h2>
-    <dl><dt>Name</dt><dd>${sh.person.name}</dd><dt>Department</dt><dd>${sh.person.dept || '-'}</dd>${[['title', 'Title'], ['office', 'Office'], ['manager', 'Manager'], ['mail', 'E-mail']].filter(([f]) => sh.person[f]).map(([f, l]) => html`<dt>${l}</dt><dd>${sh.person[f]}</dd>`)}<dt>Windows sign-in name</dt><dd>${sh.login}</dd></dl>
-    <h2>Sign-in</h2>${pw}
-    <h2>Devices handed out</h2>${devices}
-    ${sh.note && html`<h2>Note</h2><div class="note">${sh.note}</div>`}
-    <p class="confirm">I have received the devices listed above in working order. I will look after them and give them back when I leave or when IT asks.</p>
-    <div class="sign"><div>Date, signature of ${sh.person.name}</div><div>Date, signature of IT</div></div>
+    ? html`<div class="pw"><p>${t.pwLabel}</p><div class="val">${sh.password}</div>
+      <p>${t.pwNote}</p></div>`
+    : sh.passwordOnce ? html`<p class="gone">${t.once}</p>`
+    : sh.noPassword ? html`<p>${before}${sh.login && html` <b>${sh.login}</b>`}${after === '.' ? '.' : ' ' + after}</p>`
+    : html`<p class="gone">${t.gone(String(sh.passwordDays || 14))}</p>`;
+  return html`<div class="sheet" lang="${sheetLang(sh.lang)}">
+    <div class="top"><div class="logo">${COMPANY.logo ? html`<img src="${COMPANY.logo}" alt="">` : rawHtml(logoSvg)}</div><div><div class="brand">${COMPANY.name || 'NOBS Inventory'}</div><h1>${sh.noPassword ? t.handout : t.title}</h1></div><div class="meta">${t.issued(day(sh.issued))}<br>${t.by(sh.by)}</div></div>
+    <h2>${t.person}</h2>
+    <dl><dt>${t.name}</dt><dd>${sh.person.name}</dd><dt>${t.dept}</dt><dd>${sh.person.dept || '-'}</dd>${['title', 'office', 'manager', 'mail'].filter(f => sh.person[f]).map(f => html`<dt>${t.profile[f]}</dt><dd>${sh.person[f]}</dd>`)}<dt>${t.login}</dt><dd>${sh.login}</dd></dl>
+    <h2>${t.signin}</h2>${pw}
+    <h2>${t.devices}</h2>${devices}
+    ${sh.note && html`<h2>${t.note}</h2><div class="note">${sh.note}</div>`}
+    <p class="confirm">${t.confirm}</p>
+    <div class="sign"><div>${t.signPerson(sh.person.name)}</div><div>${t.signIt}</div></div>
   </div>`;
 }
 
@@ -88,6 +90,8 @@ const stateText = (s, days) => s.password === 'kept'
   : s.password === 'once' ? html`<span class="chip" title="Typed by hand and printed once: never stored">Printed once, not kept</span>`
   : s.password === 'changed' ? html`<span class="chip ok">Changed</span>` : html`<span class="chip kept" title="Removed after ${days} days">Removed</span>`;
 
+/* The language last chosen for a sheet, in this browser; English the first time. */
+const lastLang = () => { try { return sheetLang(localStorage.getItem('ni-sheet-lang')); } catch { return 'en'; } };
 /* The window in Settings → Users: a new sheet for the person, and the sheets kept for them. */
 /* only: the sheet is made from one device, so only that one is ticked (the person may have others already). */
 export async function sheetModal(u, fresh = null, { only = null } = {}){
@@ -121,7 +125,7 @@ export async function sheetModal(u, fresh = null, { only = null } = {}){
           <label>Devices</label><div class="sheet-devs">${devs}</div>
           <label for="sheetNote">Note</label><textarea id="sheetNote" rows="2" maxlength="500" placeholder="First day, desk, anything else to write on the sheet"></textarea>
         </div>
-        <div class="addrel" style="padding:10px 12px"><button id="sheetMake" class="primary">Make sheet and print</button><span class="note" id="sheetErr"></span></div></div>
+        <div class="addrel" style="padding:10px 12px"><button id="sheetMake" class="primary">Make sheet and print</button><label class="sheet-lang"><span>Language of the sheet</span><select id="sheetLang">${Object.entries(SHEET_LANGS).map(([k, v]) => html`<option value="${k}"${k === lastLang() ? ' selected' : ''}>${v}</option>`)}</select></label><span class="note" id="sheetErr"></span></div></div>
       <div class="panelbox"><div class="hdr">Kept sheets <span class="cnt">${list.sheets.length}</span></div>
         <p class="note">Kept encrypted on the server, to print again. The password stays on a kept sheet until it is marked as changed, at most ${days} days.</p>
         <div style="overflow-x:auto;padding:10px 12px">${kept}</div></div>
@@ -141,7 +145,9 @@ export async function sheetModal(u, fresh = null, { only = null } = {}){
     if (own && !typed.trim()){ $('#sheetErr').textContent = 'Type the password to print.'; $('#sheetPwOwn').focus(); return; }
     const deviceIds = [...$$('[data-sdev]:checked')].map(c => c.dataset.sdev);
     try {
-      const r = await call('POST', 'api/sheets', { userId: u.id, deviceIds, login, note: $('#sheetNote').value, password: own ? 'once' : $('#sheetPwOn').checked });
+      const lang = $('#sheetLang').value;
+      try { localStorage.setItem('ni-sheet-lang', lang); } catch { /* not kept in this browser */ }
+      const r = await call('POST', 'api/sheets', { userId: u.id, deviceIds, login, note: $('#sheetNote').value, password: own ? 'once' : $('#sheetPwOn').checked, lang });
       $('#sheetPwOwn').value = '';
       await sheetModal(u, r, { only });
       /* Printed with the typed password; the kept sheet has none, and the page keeps none either. */

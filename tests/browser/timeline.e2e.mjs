@@ -13,7 +13,9 @@ import { storedBy, until } from './until.mjs';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ni-timeline-'));
 const db = openDb(path.join(dir, 'inventory.db'));
 bootstrap(db, { NI_ADMIN_PASSWORD: 'adminpass123' }, () => {});
-const s0 = loadState(db), y = new Date().getFullYear();
+/* The year the dates are built on: from October on the next one, so the warranty (1 March after it) stays more than
+   90 days away and is not "soon" whatever day the test runs. */
+const s0 = loadState(db), y = new Date().getFullYear() + (new Date().getMonth() >= 9 ? 1 : 0);
 saveState(db, { ...s0, locs: ['Bern / EG', 'Bern / 1'], sites: ['Bern'],
   users: [...s0.users, { id: 'u-v', login: 'vera', name: 'Vera Viewer', role: 'viewer', source: 'manual', active: true, groups: [] }],
   contracts: [{ id: 'c1', name: 'Lease 7', kind: 'lease', start: `${y - 2}-03-01`, end: `${y + 1}-02-28`, devices: ['n1'] }],
