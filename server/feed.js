@@ -15,7 +15,7 @@ import { gatewayFits } from '../public/js/net.js';
 import { loginCore, mergeSamePeople } from '../public/js/people-match.js';
 import { lsWrites, mappedRoom, markSource, noteValue, pickOf, priceOf } from './fill.js';
 import { parseCsv } from '../public/js/csv.js';
-import { realPrinters } from '../public/js/printers.js';
+import { printerDevice, realPrinters } from '../public/js/printers.js';
 export { parseCsv };
 import { ipLocationOf, prefixOf, roomForIpLocation, suggestNets } from './lsnet.js';
 import { typeByRules, isServerModel } from '../public/js/type-rules.js';
@@ -170,6 +170,34 @@ function applyDepartments(s, records) {
   return n;
 }
 
+/* Where a printer is, as its queue on a print server says (the server's printers as Lansweeper scans them, with the
+   location set there): kept on the printer (o.lsQueue) and offered in Settings → Locations. Its room is Lansweeper's
+   location of the printer when Lansweeper's own location of it names none, and fills the location as that would. */
+function queueLocations(s, at) {
+  const found = new Map();
+  for (const pc of s.objs) {
+    if (pc.status === 'retired' || !Array.isArray(pc.lsPrinters)) continue;
+    for (const p of pc.lsPrinters) {
+      if (!p || !p.location) continue;
+      const d = printerDevice(p, pc, s.objs, s.rels || []);
+      if (d && !found.has(d)) found.set(d, { name: p.name, server: pc.name, location: p.location });
+    }
+  }
+  const attached = attachedIds(s.rels || []);
+  let n = 0;
+  for (const o of s.objs) {
+    if (o.type !== 'printer' || o.status === 'retired') continue;
+    const q = found.get(o) || null;
+    if (JSON.stringify(q) !== JSON.stringify(o.lsQueue || null)) { if (q) o.lsQueue = q; else delete o.lsQueue; n++; }
+    if (mappedRoom(s, o.feed && o.feed.location)) continue;   /* Lansweeper's own location of the printer comes first */
+    const room = q ? mappedRoom(s, q.location) : '';
+    if (room || !(o.feed && o.feed.location)) noteValue(o, 'loc', 'ls', room, at);
+    if (!room || o.loc === room || o.excluded || o.detached || attached.has(o.id) || !lsWrites(s, o, 'loc')) continue;
+    (s.history[o.id] ??= []).unshift({ t: at, msg: `Lansweeper: Location ${o.loc ? `changed from ${o.loc} to` : 'filled in:'} ${room} (its queue ${q.name} on ${q.server})` });
+    o.loc = room; markSource(o, 'loc', 'ls'); n++;
+  }
+  return n;
+}
 /* The printers a push sends for a computer replace the list Lansweeper sent before (they are Lansweeper's alone: the
    page shows them, nobody types them in). A device the sync leaves alone keeps its list. */
 function applyPrinters(s, pairs) {
@@ -702,6 +730,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
   counts.links = applyLinks(s, pairs, counts, seen);
   counts.software = applySoftware(s, pairs);
   counts.printers = applyPrinters(s, pairs);
+  counts.printers += queueLocations(s, seen);
   /* Waiting devices whose question went away (seen again, or waiting from before new devices went straight in). */
   { const used = stockToInUse(s, seen); if (used) counts.inUse = used; }
   { const settled = settleWaiting(s, seen, now); if (settled) counts.settled = settled; }

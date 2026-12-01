@@ -17,7 +17,7 @@ saveState(db, { ...loadState(db), locs: ['HQ / Floor 2'],
   objs: [
     { id: 'pc', code: 'INV-1', type: 'pc', name: 'PC-1', status: 'active', loc: 'HQ / Floor 2', feed: { sys: 'Lansweeper', ref: '1' },
       lsPrinters: [{ name: 'Floor 2 MFP', port: 'IP_10.0.0.9', kind: 'ip', ip: '10.0.0.9', driver: 'Universal PCL6' }, { name: 'Desk label printer', port: 'USB001', kind: 'usb', driver: 'Label 4' }, { name: 'Plotter', port: 'WSD-1', kind: 'net' }] },
-    { id: 'p2', code: 'INV-2', type: 'printer', name: 'PRN-2OG', ip: '10.0.0.9', status: 'active', feed: null },
+    { id: 'p2', code: 'INV-2', type: 'printer', name: 'PRN-2OG', ip: '10.0.0.9', status: 'active', feed: null, adQueue: { name: 'Floor 2 MFP', server: 'PRINTSRV', location: 'Printer corner 2nd floor' } },
   ],
   rels: [], history: {} });
 const server = await new Promise(r => { const x = createApp({ db }).listen(0, '127.0.0.1', () => r(x)); });
@@ -55,7 +55,14 @@ try {
   const view = () => p.$$eval('table.prns tbody tr', trs => trs.map(tr => [...tr.cells].map(c => c.textContent.replace(/\s+/g, ' ').trim())));
   let v = await view();
   assert.equal(v.length, 3, 'one row per printer: ' + JSON.stringify(v));
-  assert.ok(v.some(x => /PRN-2OG/.test(x[0]) && x[3] === '1 computer' && x[4] === 'In the inventory'));
+  assert.ok(v.some(x => /PRN-2OG/.test(x[0]) && x[4] === '1 computer' && x[5] === 'In the inventory'), JSON.stringify(v));
+  //    where it is: no room yet, the location of its queue on the print server (AD), offered in Settings → Locations
+  assert.ok(v.some(x => /PRN-2OG/.test(x[0]) && x[3] === 'Printer corner 2nd floor'));
+  await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.setTab = 'locations'; (await import('/js/04-settings.js')).openSettings(); });
+  await p.waitForSelector('#adLocs select[aria-label="Use Printer corner 2nd floor as"]');
+  await p.evaluate(async () => (await import('/js/19-modal.js')).closeModal());
+  await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.tab = 'prn'; (await import('/js/07-render.js')).render(); });
+  await p.waitForSelector('table.prns tbody tr');
   assert.match(await p.textContent('#prnCount'), /3 printers · 1 not in the inventory/);
   await p.selectOption('#prnShow', 'missing');
   v = await view(); assert.equal(v.length, 1); assert.match(v[0][0], /Plotter/);
