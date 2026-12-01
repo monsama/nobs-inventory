@@ -84,6 +84,8 @@ try {
     await tctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); } catch { /* none */ } });
     const t = await tctx.newPage(); await t.goto(base); await t.waitForSelector('#lgUser'); await t.fill('#lgUser', 'admin'); await t.fill('#lgPw', 'adminpass123'); await t.click('#lgOk'); await t.waitForSelector('#cards .lrow, #cards .card');
     assert.ok(await t.evaluate(() => matchMedia('(pointer:coarse) and (any-hover:none)').matches), 'touch screen emulated');
+    /* The list's toolbar stays slim on a touch screen: 32px controls, not the 40px of the rest. */
+    assert.deepEqual(await t.evaluate(() => [...document.querySelectorAll('#toolbar select, #toolbar .vswitch>button')].filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().height)).filter((h, i, a) => a.indexOf(h) === i)), [32]);
     await t.evaluate(async () => { const s = await import('/js/04-settings.js'); (await import('/js/08-sheets.js')).sheetModal(s.USERS.find(u => u.id === 'u-anna')); });
     await t.waitForSelector('[data-sprint]');
     const [a, b] = await hs(t); assert.equal(a, b, 'touch: Print and Download PDF differ'); assert.ok(a >= 40);
