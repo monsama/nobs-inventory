@@ -10,7 +10,7 @@
   const KEY = 'ni-touch';
   let kept = null;
   try { kept = localStorage.getItem(KEY); } catch { /* storage blocked: decided anew each time */ }
-  const touchOnly = matchMedia('(pointer:coarse) and (any-hover:none)').matches && !matchMedia('(any-pointer:fine)').matches;
+  const touchOnly = matchMedia('(pointer:coarse) and (any-hover:none)').matches;
   root.classList.toggle('touch', kept ? kept === '1' : touchOnly);
   const set = on => {
     if (root.classList.contains('touch') === on) return;

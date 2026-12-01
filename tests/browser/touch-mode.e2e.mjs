@@ -26,6 +26,9 @@ try {
 
   // 2. a browser that says "touch screen": larger at first (a phone, a tablet) …
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 800 }, hasTouch: true, isMobile: true });
+  /* A machine that also reports a fine pointer (a CI runner, a PC with a touch monitor and a mouse) starts the same way:
+     a mouse is told by its use, not by what is plugged in. */
+  await ctx.addInitScript(() => { const mm = window.matchMedia.bind(window); window.matchMedia = q => /any-pointer:\s*fine/.test(q) ? { ...mm(q), matches: true, media: q } : mm(q); });
   const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
   await p.goto(base); await p.waitForSelector('#lgOk');
   assert.equal(await touch(p), true, 'a touch-only device starts with the larger controls');
