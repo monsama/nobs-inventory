@@ -57,9 +57,9 @@ try {
   assert.deepEqual(await p.evaluate(async () => { const c = await import('/js/01-core.js'); return [c.st.tab, c.st.type]; }), ['cards', 'printer']);
   const row = id => p.locator(`#cards .lrow[data-open="${id}"]`);
   //    a printer's row: how many computers use it (its queues in the tooltip); where its queue on the print server says it is
-  assert.match(await row('p2').locator('[data-prnusers]').textContent(), /Used by 1/);
+  assert.match(await row('p2').locator('[data-prnusers]').textContent(), /Used by 1 computer/);
   assert.match(await row('p2').locator('[data-prnusers]').getAttribute('title'), /Floor 2 MFP/);
-  assert.match(await row('p2').locator('.c-lsrc').textContent(), /Print server: Printer corner 2nd floor/);
+  assert.match(await row('p2').locator('.c-lsrc').textContent(), /Queue location: Printer corner 2nd floor/);
   //    the text is offered in Settings → Locations, as AD's are
   await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.setTab = 'locations'; (await import('/js/04-settings.js')).openSettings(); });
   await p.waitForSelector('#adLocs select[aria-label="Use Printer corner 2nd floor as"]');
@@ -67,20 +67,25 @@ try {
   //    above the list: what no printer here stands for (the WSD plotter, the queue in AD with a port of its own), folded
   await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.tab = 'cards'; c.st.type = 'printer'; (await import('/js/07-render.js')).render(); });
   await p.waitForSelector('#prnNotice');
-  assert.match(await p.textContent('#prnNotice summary'), /2 print queues or printers are not linked to a printer here/);
+  assert.match(await p.textContent('#prnNotice summary'), /2 print queues not linked to a printer/);
   assert.equal(await p.isVisible('#prnNotice table'), false, 'folded at first');
   await p.click('#prnNotice summary');
   const nrow = t => p.locator('#prnNotice tbody tr', { hasText: t });
   assert.match(await nrow('Drucker Fuhr').textContent(), /Packmittel AP Fuhr/);
-  assert.equal(await nrow('Drucker Fuhr').locator('[data-qadd]').count(), 0, 'no computer uses it: nothing to add it from');
+  assert.equal(await nrow('Drucker Fuhr').locator('[data-qadd]').count(), 1, 'no computer uses it: added from the queue all the same');
+  assert.equal(await nrow('Drucker Fuhr').locator('button[data-qlink]').isDisabled(), true, 'Link waits for a printer to be chosen');
   { const g = await p.evaluate(() => { const tr = [...document.querySelectorAll('#prnNotice tbody tr')].find(t => /Plotter/.test(t.cells[0].textContent));
-      const a = tr.querySelector('[data-qadd]').getBoundingClientRect(), sl = tr.querySelector('[data-qlink]').getBoundingClientRect(); return sl.left - a.right; });
+      const a = tr.querySelector('[data-qadd]').getBoundingClientRect(), sl = tr.querySelector('[data-qpick]').getBoundingClientRect(); return sl.left - a.right; });
     assert.ok(g >= 8, `Add as device and the choice touch: ${g}px`); }
   //    linked by hand: it leaves the notice, the printer shows its queue's location; the notice stays open while open
-  await nrow('Drucker Fuhr').locator('select[data-qlink]').selectOption('p3');
-  await storedBy(() => loadState(db), st => (st.objs.find(o => o.id === 'p3').queues || []).includes('druckerfuhr'));
-  await until(p, () => /1 print queue or printer is not linked/.test(document.querySelector('#prnNotice summary').textContent) && document.querySelector('#prnNotice').open);
-  assert.match(await row('p3').locator('.c-lsrc').textContent(), /Packmittel AP Fuhr/);
+  /* choosing alone links nothing (the arrow keys change a closed choice); Link does */
+  await nrow('Drucker Fuhr').locator('select[data-qpick]').selectOption('p3');
+  await p.waitForTimeout(300);
+  assert.ok(!(loadState(db).objs.find(o => o.id === 'p3').queues), 'linked by the choice alone');
+  await nrow('Drucker Fuhr').locator('button[data-qlink]').click();
+  await storedBy(() => loadState(db), st => (st.objs.find(o => o.id === 'p3').queues || []).includes('printsrv\\druckerfuhr'));
+  await until(p, () => /1 print queue not linked/.test(document.querySelector('#prnNotice summary').textContent) && document.querySelector('#prnNotice').open);
+  assert.match(await row('p3').locator('.c-lsrc').textContent(), /Queue location: Packmittel AP Fuhr/);
   //    the printer's page: its queues (linked by hand, with Unlink), where its location comes from
   await p.evaluate(async () => (await import('/js/02-views.js')).openObj('p3'));
   await p.waitForSelector('#prnQueues');
@@ -90,8 +95,9 @@ try {
   await storedBy(() => loadState(db), st => !st.objs.find(o => o.id === 'p3').queues);
   //    and linked again from the printer's page, a queue that is this printer
   await p.waitForSelector('#qLinkHere');
-  await p.selectOption('#qLinkHere', { label: 'Drucker Fuhr · Packmittel AP Fuhr' });
-  await storedBy(() => loadState(db), st => (st.objs.find(o => o.id === 'p3').queues || []).includes('druckerfuhr'));
+  await p.selectOption('#qLinkHere', { label: 'Drucker Fuhr on PRINTSRV · Packmittel AP Fuhr' });
+  await p.click('#qLinkHereGo');
+  await storedBy(() => loadState(db), st => (st.objs.find(o => o.id === 'p3').queues || []).includes('printsrv\\druckerfuhr'));
   //    the plotter added from the notice: a network printer, attached to nobody; the notice goes when nothing is left
   await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.tab = 'cards'; c.st.type = 'printer'; (await import('/js/07-render.js')).render(); });
   await p.waitForSelector('#prnNotice[open]');

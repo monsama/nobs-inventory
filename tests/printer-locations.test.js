@@ -13,6 +13,8 @@ const printers = () => [
   { id: 'srv', code: 'INV-3', type: 'server', name: 'PRINTSRV', status: 'active', loc: 'Bern / Serverraum' },
 ];
 const state = more => ({ objs: printers(), rels: [], users: [], locs: ['Bern / Büro Spedition', 'Bern / AVOR', 'Bern / Serverraum'], sites: ['Bern'], history: {}, ...more });
+/* The print server's computer account: only a server's queues count. */
+const SRV = [{ name: 'PRINTSRV', dns: 'printsrv.corp.example', os: 'Windows Server 2022 Standard', groups: [] }];
 const queue = (name, port, location) => ({ name, server: 'PRINTSRV', port, driver: '', location });
 
 test('a printQueue of AD is read by its name, server, port, driver and location', () => {
@@ -24,7 +26,7 @@ test('AD: a queue is matched to its printer by the port, else by the name; its l
   const s = state({ locMap: { 'Büro Spedition': 'Bern / Büro Spedition' } });
   const qs = [queue('MFP Spedition', 'IP_10.0.5.21', 'Büro Spedition'), queue('LABEL-AVOR', 'label-avor.corp.example', 'Werkhalle Ost'), queue('Microsoft Print to PDF', 'PORTPROMPT:', 'x')];
   assert.equal(queuesOnPrinters(s, qs).size, 2, 'by address and by host name; the PDF printer is none');
-  applyComputers(s, [], new Date(), qs);
+  applyComputers(s, SRV, new Date(), qs);
   const [p1, p2] = s.objs;
   assert.equal(p1.loc, 'Bern / Büro Spedition', 'mapped text: the room');
   assert.deepEqual(p1.adQueue, { name: 'MFP Spedition', server: 'PRINTSRV', location: 'Büro Spedition' });
@@ -32,23 +34,23 @@ test('AD: a queue is matched to its printer by the port, else by the name; its l
   assert.equal(p2.loc, '', 'a text naming no room fills nothing');
   assert.equal(p2.adQueue.location, 'Werkhalle Ost', 'kept, to be offered in Settings → Locations');
   // the location set on the server changes: the printer follows; a location set by hand stays
-  applyComputers(s, [], new Date(), [queue('MFP Spedition', 'IP_10.0.5.21', 'AVOR'), queue('LABEL-AVOR', 'label-avor.corp.example', 'AVOR')].map(q => ({ ...q, location: q.location })));
+  applyComputers(s, SRV, new Date(), [queue('MFP Spedition', 'IP_10.0.5.21', 'AVOR'), queue('LABEL-AVOR', 'label-avor.corp.example', 'AVOR')].map(q => ({ ...q, location: q.location })));
   assert.equal(s.objs[0].loc, 'Bern / Büro Spedition', 'AVOR names no room ("Bern / AVOR" is the room): nothing changes');
-  applyComputers(s, [], new Date(), [queue('MFP Spedition', 'IP_10.0.5.21', 'Bern / AVOR')]);
+  applyComputers(s, SRV, new Date(), [queue('MFP Spedition', 'IP_10.0.5.21', 'Bern / AVOR')]);
   assert.equal(s.objs[0].loc, 'Bern / AVOR');
   s.objs[0].loc = 'Bern / Serverraum'; s.objs[0].pick = { loc: 'hand' };
-  applyComputers(s, [], new Date(), [queue('MFP Spedition', 'IP_10.0.5.21', 'Bern / Büro Spedition')]);
+  applyComputers(s, SRV, new Date(), [queue('MFP Spedition', 'IP_10.0.5.21', 'Bern / Büro Spedition')]);
   assert.equal(s.objs[0].loc, 'Bern / Serverraum', 'set by hand: never replaced');
   // the queue gone from AD: its note goes; a read that failed (null) leaves it
-  applyComputers(s, [], new Date(), null);
+  applyComputers(s, SRV, new Date(), null);
   assert.ok(s.objs[0].adQueue);
-  applyComputers(s, [], new Date(), []);
+  applyComputers(s, SRV, new Date(), []);
   assert.equal(s.objs[0].adQueue, undefined);
 });
 
 test('with "Rooms from AD\'s location" on, a queue\'s text makes a room as a computer\'s does', () => {
   const s = state({ adLocAuto: 'Bern' });
-  applyComputers(s, [], new Date(), [queue('LABEL-AVOR', 'label-avor.corp.example', 'Werkhalle Ost')]);
+  applyComputers(s, SRV, new Date(), [queue('LABEL-AVOR', 'label-avor.corp.example', 'Werkhalle Ost')]);
   assert.equal(s.objs[1].loc, 'Bern / Werkhalle Ost');
 });
 
@@ -74,7 +76,7 @@ test('AD before Lansweeper when Settings puts it first; Lansweeper fills a print
   s.objs[2].feed = { sys: 'Lansweeper', ref: '9' }; s.objs[2].serial = 'SRV1';
   mergeRecords(s, recordsFromJson([{ name: 'PRINTSRV', serial: 'SRV1', ref: '9', printers: [{ name: 'MFP Spedition', port: 'IP_10.0.5.21', location: 'Bern / AVOR' }, { name: 'LABEL-AVOR', port: 'label-avor.corp.example', location: 'Bern / AVOR' }] }]), new Date(), []);
   assert.equal(s.objs[0].loc, 'Bern / AVOR');
-  applyComputers(s, [], new Date(), [queue('MFP Spedition', 'IP_10.0.5.21', 'Bern / Büro Spedition')]);
+  applyComputers(s, SRV, new Date(), [queue('MFP Spedition', 'IP_10.0.5.21', 'Bern / Büro Spedition')]);
   assert.equal(s.objs[0].loc, 'Bern / Büro Spedition', 'AD first: it replaces Lansweeper\'s');
   assert.equal(s.objs[1].loc, 'Bern / AVOR', 'no queue in AD: Lansweeper\'s stays');
 });
@@ -84,7 +86,7 @@ test('a queue linked to its printer by hand: found whatever its port says, also 
   const s = state({ locMap: { 'Packmittel AP Fuhr': 'Bern / AVOR' } });
   // a port with a name of its own: no address, no host the printer has; nothing found …
   const q = queue('Drucker Fuhr', 'Fuhr_Port', 'Packmittel AP Fuhr');
-  applyComputers(s, [], new Date(), [q]);
+  applyComputers(s, SRV, new Date(), [q]);
   assert.equal(s.objs[1].loc, '');
   const rows0 = printerRows(s.objs, s.rels, s.adPrintQueues);
   assert.ok(rows0.some(r => !r.d && r.p.name === 'Drucker Fuhr' && r.p.location === 'Packmittel AP Fuhr'), 'listed as a queue without a printer');
@@ -92,7 +94,7 @@ test('a queue linked to its printer by hand: found whatever its port says, also 
   s.objs[1].queues = ['druckerfuhr'];
   assert.equal(printerMatch({ name: 'Drucker Fuhr', port: 'Fuhr_Port', kind: 'net', host: 'fuhr_port' }, null, s.objs, s.rels).by, 'link');
   assert.equal(printerMatch({ name: '\\\\PRINTSRV\\Drucker Fuhr', port: '', kind: 'share', host: 'printsrv', share: 'Drucker Fuhr' }, null, s.objs, s.rels).d, s.objs[1], 'shared to a computer: the same');
-  applyComputers(s, [], new Date(), [q]);
+  applyComputers(s, SRV, new Date(), [q]);
   assert.equal(s.objs[1].loc, 'Bern / AVOR', 'its location comes with the next sync');
   const rows = printerRows(s.objs, s.rels, s.adPrintQueues);
   assert.equal(rows.filter(r => r.p && r.p.name === 'Drucker Fuhr').length, 1);
@@ -106,14 +108,14 @@ test('one printer, two queues (colour, black and white): both found for it, one 
   const s = state({ locMap: { 'Büro Spedition': 'Bern / Büro Spedition' } });
   // by the port: both go to the address of MFP-SPED; the one with a location gives it
   const qs = [queue('MFP Spedition SW', 'IP_10.0.5.21', ''), queue('MFP Spedition Farbe', '10.0.5.21', 'Büro Spedition')];
-  applyComputers(s, [], new Date(), qs);
+  applyComputers(s, SRV, new Date(), qs);
   assert.equal(s.objs[0].loc, 'Bern / Büro Spedition');
   assert.equal(s.objs[0].adQueue.name, 'MFP Spedition Farbe');
   assert.equal(printerRows(s.objs, s.rels, s.adPrintQueues).filter(r => r.d === s.objs[0]).length, 1, 'one row for the printer');
   // by hand: two queues with ports of their own, both linked to LABEL-AVOR
   const own = [queue('Etiketten gross', 'Port_A', ''), queue('Etiketten klein', 'Port_B', 'Bern / AVOR')];
   s.objs[1].queues = ['etikettengross', 'etikettenklein'];
-  applyComputers(s, [], new Date(), own);
+  applyComputers(s, SRV, new Date(), own);
   assert.equal(s.objs[1].loc, 'Bern / AVOR');
   const rows = printerRows(s.objs, s.rels, s.adPrintQueues);
   assert.equal(rows.filter(r => r.d === s.objs[1]).length, 1);
@@ -128,8 +130,46 @@ test('printerUse: the computers, queues and old addresses of each printer; adQue
   s.objs[0].queues = ['mfpspedition'];
   const u = printerUse(s.objs, s.rels, [{ name: 'MFP Spedition Farbe', server: 'PRINTSRV', port: 'IP_10.0.5.21', location: 'Büro' }]).get('p1');
   assert.deepEqual(u.users.map(pc => pc.id), ['pc1', 'pc2']);
-  assert.deepEqual(u.queues, ['MFP Spedition', 'MFP-SPED', 'MFP Spedition Farbe']);
+  assert.deepEqual(u.queues.map(q => q.name), ['MFP Spedition', 'MFP-SPED', 'MFP Spedition Farbe']);
+  assert.deepEqual(u.queues.map(q => q.key), ['printsrv\\mfpspedition', 'pc-2\\mfpsped', 'printsrv\\mfpspeditionfarbe'], 'each by its server and name');
   assert.equal(adQueueOf(s.objs[0], [{ name: 'MFP Spedition', server: 'PRINTSRV', port: 'X', location: 'Büro Spedition' }]).location, 'Büro Spedition');
   s.objs[0].adQueue = { name: 'Q', location: 'Kept' };
   assert.equal(adQueueOf(s.objs[0], []).location, 'Kept', 'what the sync put on it comes first');
+});
+
+test('only a print server\'s queues place printers: not a workstation\'s, in AD or as Lansweeper scans it', () => {
+  const s = state({ locMap: { 'Büro Spedition': 'Bern / Büro Spedition' } });
+  const pcQueue = { ...queue('MFP Spedition', 'IP_10.0.5.21', 'Büro Spedition'), server: 'PC-17' };
+  applyComputers(s, [...SRV, { name: 'PC-17', os: 'Windows 11 Pro', groups: [] }], new Date(), [pcQueue]);
+  assert.equal(s.objs[0].loc, ''); assert.equal(s.objs[0].adQueue, undefined);
+  assert.deepEqual(s.adPrintQueues, [], 'not listed either');
+  const f = { ...state({ locMap: { 'Büro Spedition': 'Bern / Büro Spedition' } }), policy: { loc: true }, feedOn: true, intake: 'direct', seq: 10, codeN: 3, rseq: 0, types: {} };
+  f.objs.push({ id: 'pc', code: 'INV-9', type: 'pc', name: 'PC-17', serial: 'P17', status: 'active', feed: { sys: 'Lansweeper', ref: '17' } });
+  mergeRecords(f, recordsFromJson([{ name: 'PC-17', serial: 'P17', ref: '17', printers: [{ name: 'MFP Spedition', port: 'IP_10.0.5.21', location: 'Büro Spedition' }] }]), new Date(), []);
+  assert.equal(f.objs[0].loc, ''); assert.equal(f.objs[0].lsQueue, undefined);
+});
+
+test('a link by hand never beats the address; queues of one name on two servers stay apart', async () => {
+  const { printerMatch, printerRows, queueKey } = await import('../public/js/printers.js');
+  const objs = [{ id: 'A', type: 'printer', name: 'PRN-A', ip: '10.0.0.5', status: 'active' }, { id: 'B', type: 'printer', name: 'PRN-B', ip: '10.0.0.6', status: 'active' }];
+  const pc1 = { id: 'pc1', type: 'pc', name: 'PC-1', status: 'active', lsPrinters: [{ name: 'HP LaserJet M404', port: 'IP_10.0.0.6', kind: 'ip', ip: '10.0.0.6' }] };
+  const pc3 = { id: 'pc3', type: 'pc', name: 'PC-3', status: 'active', lsPrinters: [{ name: 'HP LaserJet M404', port: '10.0.0.9', kind: 'ip', ip: '10.0.0.9' }] };
+  objs.push(pc1, pc3);
+  // PC-3's printer (an address no printer has) linked by hand to A: PC-1's printer of the same name stays B's
+  objs[0].queues = [queueKey(pc3.lsPrinters[0], pc3)];
+  assert.equal(objs[0].queues[0], 'pc-3\\hplaserjetm404');
+  assert.equal(printerMatch(pc3.lsPrinters[0], pc3, objs, []).d.id, 'A');
+  assert.equal(printerMatch(pc1.lsPrinters[0], pc1, objs, []).d.id, 'B', 'its address wins');
+  // even a link kept by name alone (before 0.9.210) does not take what an address finds
+  objs[0].queues = ['hplaserjetm404'];
+  assert.equal(printerMatch(pc1.lsPrinters[0], pc1, objs, []).d.id, 'B');
+  // "Floor2" on two print servers, neither found: two rows, linked one by one
+  delete objs[0].queues;
+  const ad = [{ name: 'Floor2', server: 'PS1', port: 'P1' }, { name: 'Floor2', server: 'PS2', port: 'P2' }];
+  const rows = printerRows(objs, [], ad).filter(r => !r.d);
+  assert.deepEqual(rows.filter(r => r.p.name === 'Floor2').map(r => r.p.server), ['PS1', 'PS2']);
+  objs[0].queues = ['ps1\\floor2'];
+  const after = printerRows(objs, [], ad);
+  assert.equal(after.find(r => r.d && r.d.id === 'A').p.server, 'PS1');
+  assert.ok(after.some(r => !r.d && r.p.server === 'PS2'), 'the other server\'s queue still to link');
 });

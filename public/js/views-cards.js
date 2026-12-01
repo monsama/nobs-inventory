@@ -13,7 +13,7 @@ import { bindSaveView, saveViewBtn } from './views-saved.js';
 import { bindPrintMenu, printMenuHtml } from './print-view.js';
 import { html, rawHtml } from './html.js';
 import { quickEditBtn } from './quick-edit.js';
-import { printerUse } from './printers.js';
+import { printerIndex, printerUse } from './printers.js';
 import { printerNoticeHtml, bindPrinterNotice } from './printer-queues.js';
 /* ---------- cards ---------- */
 /* Network and attached relations are counted apart: a PC with a monitor is not a PC with more network links. */
@@ -116,10 +116,10 @@ const shortLoc = l => oneSite && l.startsWith(oneSite + ' / ') ? l.slice(oneSite
 /* Under the room, what AD (or the user's office) says, when it is not this room: a place that is no room here yet, or
    another room. Nothing when they agree. */
 const dirLine = o => { const d = dirLocOf(o); if (!d || d.state === 'same') return null;
-  const who = `${d.src === 'AD' ? 'AD location' : d.src === 'Print server' ? 'Location on the print server' : 'Office of the user'} “${d.text}”`;
+  const who = `${d.src === 'AD' ? 'AD location' : d.src === 'Print queue' ? 'Location of its print queue on the print server' : 'Office of the user'} “${d.text}”`;
   const tip = d.state === 'new' ? (d.auto ? `${who} is no room here yet: the next AD sync makes it a room (Settings → Locations)` : `${who} is no room here yet: add it, or map it to a room, in Settings → Locations`)
     : d.state === 'fill' ? `${who} is the room ${d.room}; this device has no room yet` : `${who} is the room ${d.room}, not ${o.loc}`;
-  return html`<span class="c-lsrc ls-${d.state}" title="${tip}">${d.src}: ${d.text}</span>`; };
+  return html`<span class="c-lsrc ls-${d.state}" title="${tip}">${d.src === 'Print queue' ? 'Queue location' : d.src}: ${d.text}</span>`; };
 const locCell = (o, idx) => {
   const dl = dirLine(o);
   /* The room line: its own room, else its host's, else the host a virtual machine runs on. */
@@ -160,8 +160,8 @@ function rowChips(o, idx){
   /* A printer: how many computers use it (they open in the Table), its print queues in the tooltip; computers that
      still print to an old address of it, in warning colours. */
   const pu = o.type === 'printer' && prnUse && prnUse.get(o.id);
-  if (pu && pu.users.length) out.push(String(html`<button type="button" class="chip chip-go" data-prnusers="${o.id}" title="${`Used by ${pu.users.length} ${pu.users.length === 1 ? 'computer' : 'computers'}${pu.queues.length ? ` · print ${pu.queues.length === 1 ? 'queue' : 'queues'}: ${pu.queues.join(', ')}` : ''}. Click to list the computers.`}">Used by ${pu.users.length}</button>`));
-  else if (pu && pu.queues.length) out.push(String(html`<span class="chip" title="${`Print ${pu.queues.length === 1 ? 'queue' : 'queues'}: ${pu.queues.join(', ')}`}">${pu.queues.length} ${pu.queues.length === 1 ? 'queue' : 'queues'}</span>`));
+  if (pu && pu.users.length) out.push(String(html`<button type="button" class="chip chip-go" data-prnusers="${o.id}" title="${`Used by ${pu.users.length} ${pu.users.length === 1 ? 'computer' : 'computers'}${pu.queues.length ? ` · print ${pu.queues.length === 1 ? 'queue' : 'queues'}: ${pu.queues.map(q => q.name).join(', ')}` : ''}. Click to list the computers.`}">Used by ${pu.users.length} ${pu.users.length === 1 ? 'computer' : 'computers'}</button>`));
+  else if (pu && pu.queues.length) out.push(String(html`<span class="chip" title="${`Print ${pu.queues.length === 1 ? 'queue' : 'queues'}: ${pu.queues.map(q => q.name).join(', ')}`}">${pu.queues.length} ${pu.queues.length === 1 ? 'queue' : 'queues'}</span>`));
   if (pu && pu.stale.length) out.push(String(html`<span class="chip warn" title="${pu.stale.map(x => `${x.pc.name} prints to ${x.port}`).join(', ') + `: the printer is now at ${pu.stale[0].now}`}">Old address on ${pu.stale.length}</span>`));
   if (o.excluded || o.detached) out.push(syncChip(o));
   if (twinOf(o)) out.push(String(twinChip(o))); else if (twinsOf(o).length) out.push(String(twinsChip(o)));
@@ -293,7 +293,7 @@ export function renderCardsBody(){
     return;
   }
   const pend = !!st.scope, join = !pend && showJoin(), idx = relIndex(), card = o => cardHtml(o, idx, join);
-  prnUse = !pend && list.some(o => o.type === 'printer') ? printerUse(objs, rels, st.adPrintQueues) : null;
+  prnUse = !pend && list.some(o => o.type === 'printer') ? printerUse(objs, rels, st.adPrintQueues, printerIndex(objs, rels)) : null;
   /* Printers shown: the print queues and printers the computers use that are no printer here yet, above the list. */
   const notice = !pend && st.type === 'printer' ? printerNoticeHtml() : '';
   /* Thousands of rows take long to draw: the first ones are drawn, the rest on request. A search or a filter narrows it. */

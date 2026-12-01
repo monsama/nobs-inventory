@@ -5,7 +5,7 @@ import { HttpError } from './errors.js';
 import { freeUserId, loadState, saveState, intakeOf } from './state.js';
 import { audit } from './db.js';
 import { ldapListComputers, ldapListPrinters, ldapListUsers } from './ldap.js';
-import { printerDevice, printerKind } from '../public/js/printers.js';
+import { adQueueEntry, printerDevice, printerIndex } from '../public/js/printers.js';
 import { fillField, mappedRoom, noteValue, officeLocations, pickOf } from './fill.js';
 import { stamp, typeFor } from './feed.js';
 import { settleWaiting } from './settle.js';
@@ -152,6 +152,10 @@ export function applyComputers(s, computers, now = new Date(), queues = null) {
   const at = stamp(now);
   /* The location texts AD gives now: a text still given to some account was not renamed (autoRoom). */
   const saidNow = new Set([...computers.map(c => low(c && c.location)), ...(queues || []).map(q => low(q && q.location))].filter(Boolean));
+  /* Only a print server's queues count: those a computer account with a server system published. A workstation can
+     share and publish a printer too, with any location; it does not place the printers. */
+  const servers = new Set(computers.filter(c => c && /server/i.test(c.os || '')).flatMap(c => [low(c.name), low(String(c.dns || '').split('.')[0])]).filter(Boolean));
+  if (queues) queues = queues.filter(q => q && servers.has(low(q.server).split('.')[0]));
   const queueOf = queuesOnPrinters(s, queues);
   /* Every queue AD has, for Network → Printers (where one no printer was found for is linked to its printer by hand). */
   if (queues) s.adPrintQueues = queues.map(q => ({ name: q.name, server: q.server, port: q.port, ...(q.driver ? { driver: q.driver } : {}), ...(q.location ? { location: q.location } : {}) }))
@@ -230,13 +234,11 @@ const low = v => String(v || '').trim().toLowerCase();
 /* The print queues of AD on the printer devices they stand for (printers.js: by the address or host name of the port,
    else by the name), one per printer, a queue with a location before one without. Virtual queues (PDF, XPS) are none. */
 export function queuesOnPrinters(s, queues) {
-  const out = new Map();
+  const out = new Map(), ix = printerIndex(s.objs, s.rels || []);
   for (const q of queues || []) {
-    const kind = q && printerKind(q.name, q.port);
-    if (!kind) continue;
-    const short = low(q.server).split('.')[0];
-    const server = short ? s.objs.find(o => o.status !== 'retired' && o.type !== 'printer' && low(o.name).split('.')[0] === short) || null : null;
-    const d = printerDevice({ name: q.name, port: q.port, driver: q.driver, ...kind }, server, s.objs, s.rels || []);
+    const p = adQueueEntry(q);
+    if (!p) continue;
+    const d = printerDevice(p, null, s.objs, s.rels || [], ix);
     if (!d) continue;
     const had = out.get(d);
     if (!had || (!had.location && q.location)) out.set(d, q);

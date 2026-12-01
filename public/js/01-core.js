@@ -151,7 +151,7 @@ export function dirLocOf(o){
   const u = !adText && !qText && st.locFromOffice && !o.loc && o.uid && personOf(o.uid), text = adText || qText || String((u && u.profile && u.profile.office) || '').trim();
   if (!text) return null;
   const room = roomOfText(text);
-  return { text, src: adText ? 'AD' : qText ? 'Print server' : 'Office', room, auto: !room && (!!adText || (!!qText && qText === adQ)) && !!st.adLocAuto,
+  return { text, src: adText ? 'AD' : qText ? 'Print queue' : 'Office', room, auto: !room && (!!adText || (!!qText && qText === adQ)) && !!st.adLocAuto,
     state: !room ? 'new' : !o.loc ? 'fill' : room === o.loc ? 'same' : 'diff' };
 }
 export const SRV_KIND_TEXT = { vm: 'Virtual machine', physical: 'Physical', none: 'Not known' };

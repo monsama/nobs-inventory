@@ -15,7 +15,7 @@ import { gatewayFits } from '../public/js/net.js';
 import { loginCore, mergeSamePeople } from '../public/js/people-match.js';
 import { lsWrites, mappedRoom, markSource, noteValue, pickOf, priceOf } from './fill.js';
 import { parseCsv } from '../public/js/csv.js';
-import { printerDevice, realPrinters } from '../public/js/printers.js';
+import { printerDevice, printerIndex, realPrinters } from '../public/js/printers.js';
 export { parseCsv };
 import { ipLocationOf, prefixOf, roomForIpLocation, suggestNets } from './lsnet.js';
 import { typeByRules, isServerModel } from '../public/js/type-rules.js';
@@ -174,12 +174,15 @@ function applyDepartments(s, records) {
    location set there): kept on the printer (o.lsQueue) and offered in Settings → Locations. Its room is Lansweeper's
    location of the printer when Lansweeper's own location of it names none, and fills the location as that would. */
 function queueLocations(s, at) {
-  const found = new Map();
+  const found = new Map(), ix = printerIndex(s.objs, s.rels || []);
   for (const pc of s.objs) {
     if (pc.status === 'retired' || !Array.isArray(pc.lsPrinters)) continue;
+    /* A print server's queues only (a server, or a server system): a workstation's printer, with whatever location it
+       was given there, does not place the printer. */
+    if (pc.type !== 'server' && !/server/i.test(String(pc.os || ''))) continue;
     for (const p of pc.lsPrinters) {
       if (!p || !p.location) continue;
-      const d = printerDevice(p, pc, s.objs, s.rels || []);
+      const d = printerDevice(p, pc, s.objs, s.rels || [], ix);
       if (d && !found.has(d)) found.set(d, { name: p.name, server: pc.name, location: p.location });
     }
   }

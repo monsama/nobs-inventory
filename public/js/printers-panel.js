@@ -5,7 +5,7 @@
 import { $, O, hist, now, objs, rels, rid, tico, toast } from './01-core.js';
 import { queueServerSave, render } from './07-render.js';
 import { isAdmin, who } from './04-settings.js';
-import { printerDevice, printerMatch } from './printers.js';
+import { printerDevice, printerIndex, printerMatch } from './printers.js';
 import { html, rawHtml } from './html.js';
 
 const HOW = { usb: 'USB', ip: 'Network', share: 'Shared', net: 'Network' };
@@ -16,10 +16,10 @@ const where = p => p.kind === 'ip' ? p.ip : p.kind === 'share' ? `\\\\${p.host}\
 export function printersPanel(o){
   const list = o.lsPrinters || [];
   if (!list.length) return '';
-  const edit = isAdmin() && o.status !== 'retired' && !o.review;
+  const edit = isAdmin() && o.status !== 'retired' && !o.review, ix = printerIndex(objs, rels);
   return String(html`<div class="panelbox"><div class="hdr">Printers <span class="cnt">${list.length} from Lansweeper</span></div>
     <div style="overflow-x:auto"><table class="grid mini prn-table" style="min-width:0"><thead><tr><th>Printer</th><th>Connection</th><th>Port or address</th><th>In the inventory</th></tr></thead><tbody>
-    ${list.map((p, i) => { const m = printerMatch(p, o, objs, rels), d = m.d; return html`<tr${m.stale ? html` class="prn-stale"` : ''}>
+    ${list.map((p, i) => { const m = printerMatch(p, o, objs, rels, ix), d = m.d; return html`<tr${m.stale ? html` class="prn-stale"` : ''}>
       <td>${p.name}${p.driver && p.driver !== p.name ? html`<div class="muted prn-sub">${p.driver}</div>` : ''}</td>
       <td><span class="chip prn-${p.kind}" title="${howTitle(p)}">${HOW[p.kind] || p.kind}</span>${m.via ? html`<div class="prn-sub">via <a class="link mono" data-open="${m.via.id}">${m.via.name}</a></div>` : ''}</td>
       <td><span class="mono">${where(p)}</span>${m.stale ? html`<div class="prn-warn">The printer is now at ${m.stale.now}: this port still points to the old address</div>` : ''}</td>
@@ -32,10 +32,10 @@ export function printersPanel(o){
 /* The computers that use printer o (by its address, its share, or attached by USB), as a panel, or ''. */
 export function printerUsersPanel(o){
   if (o.type !== 'printer') return '';
-  const users = [];
+  const users = [], ix = printerIndex(objs, rels);
   for (const pc of objs) {
     if (pc === o || pc.status === 'retired' || !(pc.lsPrinters || []).length) continue;
-    const p = pc.lsPrinters.find(x => printerDevice(x, pc, objs, rels) === o);
+    const p = pc.lsPrinters.find(x => printerDevice(x, pc, objs, rels, ix) === o);
     if (p) users.push({ pc, p });
   }
   if (!users.length) return '';
