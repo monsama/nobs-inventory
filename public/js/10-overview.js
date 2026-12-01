@@ -19,6 +19,7 @@ const SERVER_ON = () => !!SERVER.on;
 import { newObjModal } from './05-new-object.js';
 import { reportsModal } from './21-reports.js';
 import { html, rawHtml } from './html.js';
+import { unlinked } from './printer-queues.js';
 
 const compact = n => n.toLocaleString(undefined, { maximumFractionDigits: 0 });
 /* A list of bars, longest first, each a button that opens the list behind it. One hue: the length is the message.
@@ -104,6 +105,8 @@ export function renderOverview(){
   const qRows = Object.entries(QUALITY).map(([k, [label, hint, test]]) => ({ key: k, label, hint, tip: QUALITY_TIPS.includes(k), n: live.filter(test).length })).filter(r => r.n);
   /* The tips (a responsible) are listed, but do not make a device incomplete. */
   const complete = live.filter(o => !qualityGap(o)).length;
+  /* Print queues and printers the computers use, or AD lists, that no printer here stands for. */
+  const prnLoose = unlinked().length;
   const qPct = live.length ? Math.round(complete / live.length * 100) : 100;
   const waiting = att.review.length;
   /* People who left (deactivated) and still have devices that are not in stock or retired: the oldest first. */
@@ -182,7 +185,8 @@ export function renderOverview(){
       <div class="panelbox" id="ovQuality"><div class="hdr">Data quality <span class="cnt">${compact(complete)} of ${compact(live.length)} complete</span></div>
         <div class="ov-q"><div class="ov-qbar ${qPct >= 90 ? 'ok' : qPct >= 60 ? 'warn' : 'bad'}" role="img" aria-label="${qPct}% of the devices are complete"><span style="width:${qPct}%"></span></div><b>${qPct}%</b></div>
         ${qRows.length ? html`<div class="ov-att">${qRows.map(r => html`<button class="ov-row" data-ovq="${r.key}"><span class="chip ${r.tip ? 'info' : 'warn'}">${compact(r.n)}</span><span title="${r.hint}"><b>${r.label}${r.tip ? ' · a tip' : ''}</b><small>${r.tip ? 'Not counted in the score. ' : ''}${r.hint}</small></span></button>`)}</div>`
-          : html`<div class="chain"><span class="muted">${live.length ? 'Every device has its location, serial number and people, and its sources agree.' : 'No devices yet.'}</span></div>`}</div>
+          : html`<div class="chain"><span class="muted">${live.length ? 'Every device has its location, serial number and people, and its sources agree.' : 'No devices yet.'}</span></div>`}
+        ${prnLoose ? html`<div class="ov-att"><button class="ov-row" data-ovprn="1"><span class="chip info">${compact(prnLoose)}</span><span title="Computers use them, or AD lists them, and no printer here stands for them"><b>Print queues without a printer · a tip</b><small>Not counted in the score. Link each to its printer in Devices, the printers shown: its location then comes from the print server.</small></span></button></div>` : ''}</div>
     </div>
     <details class="ov-stats" id="ovStats" ${statsOpen() ? 'open' : ''}><summary>Statistics <span class="muted">by type, site, status, operating system${showJoin || intuneGroups.length ? ', Entra and Intune' : ''}</span></summary><div class="ov-cols">
       <div class="panelbox"><div class="hdr">Devices by type <span class="cnt">${compact(live.length)} not retired</span></div>${byType.length ? bars(byType, 'data-ovt') : html`<div class="chain"><span class="muted">No devices yet.</span></div>`}</div>
@@ -221,6 +225,7 @@ export function renderOverview(){
   v.querySelectorAll('[data-ovopen]').forEach(b => b.onclick = () => openObjs([b.dataset.ovopen]));
   v.querySelectorAll('[data-ovhb]').forEach(b => b.onclick = () => showDevicesOf(b.dataset.ovhb));
   v.querySelectorAll('[data-ovq]').forEach(b => b.onclick = () => go('table', { quality: b.dataset.ovq, live: true }));
+  v.querySelectorAll('[data-ovprn]').forEach(b => b.onclick = () => go('cards', { type: 'printer' }));
   v.querySelectorAll('[data-ovscan]').forEach(b => b.onclick = () => go('table', { scanOld: true, live: true }));
   v.querySelectorAll('[data-ovgone]').forEach(b => b.onclick = () => go('cards', { gone: b.dataset.ovgone }));
   /* One sign only: its own filter (gone from all comes with Retire these); several: those devices, with when each was last

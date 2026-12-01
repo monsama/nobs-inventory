@@ -8,6 +8,7 @@ import { ORDER_FIELDS, fieldOrder, maySet } from './sync-map.js';
 import { STOCKTAKE_DAYS, daysSinceVerified } from './stocktake.js';
 import { WARRANTY_SOON_DAYS, warrantyState } from './notices.js';
 import { netChain } from './cabling.js';
+import { adQueueOf } from './printers.js';
 /* The page's shared core: the device types and their icons, the inventory in memory (objs, rels, users, settings in st),
    field labels and rules, the colour chips and badges, toasts with Undo, and small helpers used by every view. */
 /* ---------- icons ---------- */
@@ -144,10 +145,13 @@ const roomOfText = text => {
    ('new'; auto: rooms are made from AD's text at the next sync). null when no directory says anything. */
 export function dirLocOf(o){
   const adText = fieldOrder(st, 'loc').includes('ad') && o.ad && o.ad.location ? String(o.ad.location).trim() : '';
-  const u = !adText && st.locFromOffice && !o.loc && o.uid && personOf(o.uid), text = adText || String((u && u.profile && u.profile.office) || '').trim();
+  /* A printer: the location of its queue on the print server (published in AD, or as Lansweeper scans the server). */
+  const aq = o.type === 'printer' ? adQueueOf(o, st.adPrintQueues) : null, adQ = aq && aq.location ? String(aq.location).trim() : '';
+  const qText = !adText && o.type === 'printer' ? adQ || String((o.lsQueue && o.lsQueue.location) || '').trim() : '';
+  const u = !adText && !qText && st.locFromOffice && !o.loc && o.uid && personOf(o.uid), text = adText || qText || String((u && u.profile && u.profile.office) || '').trim();
   if (!text) return null;
   const room = roomOfText(text);
-  return { text, src: adText ? 'AD' : 'Office', room, auto: !room && !!adText && !!st.adLocAuto,
+  return { text, src: adText ? 'AD' : qText ? 'Print server' : 'Office', room, auto: !room && (!!adText || (!!qText && qText === adQ)) && !!st.adLocAuto,
     state: !room ? 'new' : !o.loc ? 'fill' : room === o.loc ? 'same' : 'diff' };
 }
 export const SRV_KIND_TEXT = { vm: 'Virtual machine', physical: 'Physical', none: 'Not known' };
@@ -683,8 +687,8 @@ export const QUALITY = {
   /* A virtual machine whose host is retired or no source knows any more: it has moved, or is gone too. */
   hostgone: ['Runs on a retired or gone host', 'Its host is retired or gone from every source: under Relations on its page, link the host it runs on now, or retire it too', o => { if (o.status === 'retired') return false; const h = hostOfVm(o); return !!h && (h.status === 'retired' || goneAllWith(h, st.lsPresence)); }],
   /* What AD (or the user's office) gives as location, and the rooms here. */
-  locnew: ['Location from AD not a room yet', 'AD or the user\'s office names a place that is no room here: add it, or map it to a room, in Settings → Locations', o => { if (o.status === 'retired') return false; const d = dirLocOf(o); return !!d && d.state === 'new' && !d.auto; }],
-  locdiff: ['Room differs from AD', 'AD or the user\'s office names another room than the one recorded here', o => o.status !== 'retired' && (dirLocOf(o) || {}).state === 'diff'],
+  locnew: ['Location from AD not a room yet', 'AD, the print server or the user\'s office names a place that is no room here: add it, or map it to a room, in Settings → Locations', o => { if (o.status === 'retired') return false; const d = dirLocOf(o); return !!d && d.state === 'new' && !d.auto; }],
+  locdiff: ['Room differs from AD', 'AD, the print server or the user\'s office names another room than the one recorded here', o => o.status !== 'retired' && (dirLocOf(o) || {}).state === 'diff'],
   reported: ['Problem reported by its user', 'Its user reported a problem: look at it, then mark it as done on the device', o => !!o.reported && !o.reported.done],
   conflict: ['Sources disagree', 'Lansweeper, Intune or AD give a field different values: compare and pick one', o => !!o.vals && Object.keys(o.vals).some(k => sourcesDisagree(o, k))],
 };

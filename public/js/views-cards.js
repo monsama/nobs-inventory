@@ -2,17 +2,19 @@
 import { openPorts } from './views-ports.js';
 import { respText } from './11-contacts.js';
 import { linkKind } from './links.js';
-import { fold, registeredOnly, dirLocOf, vmsOn, GONE_FILTERS, goneFrom, typeText, REVIEW, addedTime, listCountShown, closeMoreOnPick, evEl, twinsOf, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, lastSeenOf, GRAPH_STALE_DAYS, GRAPH_TYPES, joinBadges, SYNC, scanOld, relIndex, FIELD_LAYOUT, warrantyState, dayText, agoText, COMPLIANCE, isAttached, markHtml, handHtml, TYPE_FIELDS, hasPorts, $, LOCS, STATUS, TYPES, byId, esc, filtered, objs, relsOf, st, syncChip, tico, used, noMatchHtml } from './01-core.js';
-import { SERVER, view, viewSig } from './07-render.js';
+import { fold, registeredOnly, dirLocOf, vmsOn, GONE_FILTERS, goneFrom, typeText, REVIEW, addedTime, listCountShown, closeMoreOnPick, evEl, twinsOf, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, lastSeenOf, GRAPH_STALE_DAYS, GRAPH_TYPES, joinBadges, SYNC, scanOld, relIndex, rels, FIELD_LAYOUT, warrantyState, dayText, agoText, COMPLIANCE, isAttached, markHtml, handHtml, TYPE_FIELDS, hasPorts, $, LOCS, STATUS, TYPES, byId, esc, filtered, objs, relsOf, st, syncChip, tico, used, noMatchHtml } from './01-core.js';
+import { SERVER, render, view, viewSig } from './07-render.js';
 import { newObjModal } from './05-new-object.js';
 import { USERS, isAdmin, showDevicesOf } from './04-settings.js';
 import { mergeTarget, resolveModal, reviewDo, reviewStale, waitReason } from './15-review.js';
-import { emptyHtml, hiddenHits, bindHiddenHits } from './02-views.js';
+import { emptyHtml, hiddenHits, bindHiddenHits, resetFilters } from './02-views.js';
 import { pickBar, bindScopeActs, pickedInPool, bindPickBar } from './views-bulk.js';
 import { bindSaveView, saveViewBtn } from './views-saved.js';
 import { bindPrintMenu, printMenuHtml } from './print-view.js';
 import { html, rawHtml } from './html.js';
 import { quickEditBtn } from './quick-edit.js';
+import { printerUse } from './printers.js';
+import { printerNoticeHtml, bindPrinterNotice } from './printer-queues.js';
 /* ---------- cards ---------- */
 /* Network and attached relations are counted apart: a PC with a monitor is not a PC with more network links. */
 export function relSummary(rs){
@@ -114,7 +116,7 @@ const shortLoc = l => oneSite && l.startsWith(oneSite + ' / ') ? l.slice(oneSite
 /* Under the room, what AD (or the user's office) says, when it is not this room: a place that is no room here yet, or
    another room. Nothing when they agree. */
 const dirLine = o => { const d = dirLocOf(o); if (!d || d.state === 'same') return null;
-  const who = `${d.src === 'AD' ? 'AD location' : 'Office of the user'} “${d.text}”`;
+  const who = `${d.src === 'AD' ? 'AD location' : d.src === 'Print server' ? 'Location on the print server' : 'Office of the user'} “${d.text}”`;
   const tip = d.state === 'new' ? (d.auto ? `${who} is no room here yet: the next AD sync makes it a room (Settings → Locations)` : `${who} is no room here yet: add it, or map it to a room, in Settings → Locations`)
     : d.state === 'fill' ? `${who} is the room ${d.room}; this device has no room yet` : `${who} is the room ${d.room}, not ${o.loc}`;
   return html`<span class="c-lsrc ls-${d.state}" title="${tip}">${d.src}: ${d.text}</span>`; };
@@ -150,9 +152,17 @@ function stateIcons(o){
   const g = gone.length ? stIcon('gone', 'gone', `No longer in any source: ${gone.map(x => `${x.name} (${x.when})`).join(', ')}`, 'Gone from every source') : html`<span class="st-ico"></span>`;
   return html`<span class="c-st">${st}${w}${g}</span>`;
 }
+/* The printers' use while the List is drawn (printers.js printerUse): computers, queues, old addresses. */
+let prnUse = null;
 /* The chips of an inventory row, in order of what needs a look. */
 function rowChips(o, idx){
   const out = [];
+  /* A printer: how many computers use it (they open in the Table), its print queues in the tooltip; computers that
+     still print to an old address of it, in warning colours. */
+  const pu = o.type === 'printer' && prnUse && prnUse.get(o.id);
+  if (pu && pu.users.length) out.push(String(html`<button type="button" class="chip chip-go" data-prnusers="${o.id}" title="${`Used by ${pu.users.length} ${pu.users.length === 1 ? 'computer' : 'computers'}${pu.queues.length ? ` · print ${pu.queues.length === 1 ? 'queue' : 'queues'}: ${pu.queues.join(', ')}` : ''}. Click to list the computers.`}">Used by ${pu.users.length}</button>`));
+  else if (pu && pu.queues.length) out.push(String(html`<span class="chip" title="${`Print ${pu.queues.length === 1 ? 'queue' : 'queues'}: ${pu.queues.join(', ')}`}">${pu.queues.length} ${pu.queues.length === 1 ? 'queue' : 'queues'}</span>`));
+  if (pu && pu.stale.length) out.push(String(html`<span class="chip warn" title="${pu.stale.map(x => `${x.pc.name} prints to ${x.port}`).join(', ') + `: the printer is now at ${pu.stale[0].now}`}">Old address on ${pu.stale.length}</span>`));
   if (o.excluded || o.detached) out.push(syncChip(o));
   if (twinOf(o)) out.push(String(twinChip(o))); else if (twinsOf(o).length) out.push(String(twinsChip(o)));
   const gp = graphProblem(o); if (gp) out.push(gp);
@@ -283,6 +293,9 @@ export function renderCardsBody(){
     return;
   }
   const pend = !!st.scope, join = !pend && showJoin(), idx = relIndex(), card = o => cardHtml(o, idx, join);
+  prnUse = !pend && list.some(o => o.type === 'printer') ? printerUse(objs, rels, st.adPrintQueues) : null;
+  /* Printers shown: the print queues and printers the computers use that are no printer here yet, above the list. */
+  const notice = !pend && st.type === 'printer' ? printerNoticeHtml() : '';
   /* Thousands of rows take long to draw: the first ones are drawn, the rest on request. A search or a filter narrows it. */
   const cut = st.cardsAll !== viewSig() && list.length > SHOW_FIRST + 100;
   const more = cut ? html`<div class="more-rows"><span class="muted">Showing the first ${SHOW_FIRST} of ${list.length}. Search or filter to narrow them down.</span><button id="cardsAll">Show all ${list.length}</button></div>` : '';
@@ -302,7 +315,7 @@ export function renderCardsBody(){
       return String(html`<div class="lgrp grphdr${closed ? ' collapsed' : ''}" role="button" tabindex="0" aria-expanded="${String(!closed)}" data-grp="${g}">${g} <span class="muted">${items.length}</span></div>`) + (closed ? '' : items.map(o => card(o)).join(''));
     }).join('');
   }
-  $('#view').innerHTML = html`<div id="cards" class="lst${pend ? ' pend' : ''}${join ? ' join' : ''}${isAdmin() && !pend ? ' qe' : ''}${st.bulk && st.bulk.size ? ' picking' : ''}" aria-label="${pend ? 'Pending devices' : 'Devices'}">${listHead(pend, join)}${rawHtml(rows)}</div>${more}`;
+  $('#view').innerHTML = html`${rawHtml(String(notice))}<div id="cards" class="lst${pend ? ' pend' : ''}${join ? ' join' : ''}${isAdmin() && !pend ? ' qe' : ''}${st.bulk && st.bulk.size ? ' picking' : ''}" aria-label="${pend ? 'Pending devices' : 'Devices'}">${listHead(pend, join)}${rawHtml(rows)}</div>${more}`;
   /* One site: its name goes in the Location heading, once. */
   const lh = $('#cards .lhead .c-loc .lh-sort');
   if (lh && oneSite && lh.firstChild && lh.firstChild.nodeType === 3){
@@ -310,7 +323,15 @@ export function renderCardsBody(){
     /* The name read out starts with what is shown, then what the button does. */
     lh.setAttribute('aria-label', `Room in ${oneSite}: ${lh.getAttribute('aria-label') || 'sort by location'}`);
   }
-  oneSite = '';
+  oneSite = ''; prnUse = null;
+  if (notice) bindPrinterNotice();
+  /* Used by N on a printer: its computers in the Table. */
+  $('#view').querySelectorAll('[data-prnusers]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    const d = objs.find(x => x.id === /** @type {HTMLElement} */ (b).dataset.prnusers), u = d && printerUse(objs, rels, st.adPrintQueues).get(d.id);
+    if (!u) return;
+    resetFilters(); st.ids = { label: `Computers using ${d.name}`, ids: u.users.map(pc => pc.id) }; st.scope = null; st.tab = 'table'; render();
+  }));
   if (!pend) fitColumns();
   const b = $('#cardsAll'); if (b) b.onclick = () => { st.cardsAll = viewSig(); renderCards(); };
   $('#view').querySelectorAll('[data-csort]').forEach(h => h.addEventListener('click', e => { e.stopPropagation(); sortBy(h.dataset.csort); renderCards(); const again = $(`#view [data-csort="${h.dataset.csort}"]`); if (again) again.focus(); }));

@@ -110,10 +110,10 @@ try {
   await p.keyboard.press('v'); await until(p, async () => (await import('/js/01-core.js')).st.tab === 'cards');
   // a grouped tab dragged moves with all its views (Devices opened last on Table: Cards goes along)
   const order = await p.evaluate(async () => { const c = await import('/js/01-core.js'), v = await import('/js/02-views.js');
-    c.st.tabIds = ['mine', 'overview', 'review', 'cards', 'table', 'map', 'plans', 'net', 'rack', 'sw', 'contracts', 'contacts'];
-    /* a saved order from before IP addresses gets it beside Ports */
+    c.st.tabIds = ['mine', 'overview', 'review', 'cards', 'table', 'map', 'plans', 'net', 'prn', 'rack', 'sw', 'contracts', 'contacts'];
+    /* a saved order from before IP addresses gets it beside Ports; Printers (gone from Network in 0.9.209) leaves it */
     v.reorderTabs('table', 'contracts'); return c.st.tabIds.join(','); });
-  assert.match(order, /^mine,overview,review,map,plans,net,ips,prn,rack,sw,contracts,contacts,cards,table(,|$)/);
+  assert.match(order, /^mine,overview,review,map,plans,net,ips,rack,sw,contracts,contacts,cards,table(,|$)/);
   assert.deepEqual(errors, [], 'no page errors');
   console.log('back and forward: all checks passed');
 } finally { await browser.close(); server.close(); }

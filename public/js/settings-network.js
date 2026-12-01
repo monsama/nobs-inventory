@@ -8,6 +8,7 @@ import { html, rawHtml } from './html.js';
 import { SOURCES_OF, fieldOrder, fieldMode } from './sync-map.js';
 import { setOrderNow } from './settings-sources.js';
 import { roomFor } from './room-name.js';
+import { adQueueOf } from './printers.js';
 import { vlanLabel, listTypes, REVIEW, VLANS, TYPES, tico, $, st, SUBNETS, objs, hist, now, toast, toastUndo, rels, DOMAINS, LOCS, SITES, PLANS } from './01-core.js';
 import { bindPlaces, placeSelect, placesHtml } from './settings-places.js';
 /* Locations are 'Site / Room'. Renaming one moves the objects and racks that use it. */
@@ -251,7 +252,7 @@ const SRC_TAG = { ad: 'AD', ls: 'Lansweeper', office: 'User office' };
 const textsOf = o => {
   const u = o.uid && USERS.find(x => x.id === o.uid), office = u && u.profile && u.profile.office;
   /* A printer also by its print queue: as published in AD, and as Lansweeper scans the print server. */
-  return [['ad', o.ad && o.ad.location], ['ad', o.adQueue && o.adQueue.location], ['ls', o.feed && o.feed.location], ['ls', o.lsQueue && o.lsQueue.location], ['office', office]].filter(([, t]) => t && String(t).trim());
+  return [['ad', o.ad && o.ad.location], ['ad', (adQueueOf(o, st.adPrintQueues) || {}).location], ['ls', o.feed && o.feed.location], ['ls', o.lsQueue && o.lsQueue.location], ['office', office]].filter(([, t]) => t && String(t).trim());
 };
 const locTexts = () => {
   const m = new Map();

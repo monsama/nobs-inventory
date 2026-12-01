@@ -119,3 +119,17 @@ test('one printer, two queues (colour, black and white): both found for it, one 
   assert.equal(rows.filter(r => r.d === s.objs[1]).length, 1);
   assert.ok(!rows.some(r => !r.d && /Etiketten/.test(r.p.name)), 'neither listed as a queue without a printer');
 });
+
+test('printerUse: the computers, queues and old addresses of each printer; adQueueOf: a queue linked since the last sync', async () => {
+  const { printerUse, adQueueOf } = await import('../public/js/printers.js');
+  const s = state();
+  s.objs.push({ id: 'pc1', type: 'pc', name: 'PC-1', status: 'active', lsPrinters: [{ name: '\\\\PRINTSRV\\MFP Spedition', port: '', kind: 'share', host: 'printsrv', share: 'MFP Spedition' }, { name: 'MFP direct', port: 'IP_10.0.5.99', kind: 'ip', ip: '10.0.5.99' }] },
+    { id: 'pc2', type: 'pc', name: 'PC-2', status: 'active', lsPrinters: [{ name: 'MFP-SPED', port: 'IP_10.0.5.21', kind: 'ip', ip: '10.0.5.21' }] });
+  s.objs[0].queues = ['mfpspedition'];
+  const u = printerUse(s.objs, s.rels, [{ name: 'MFP Spedition Farbe', server: 'PRINTSRV', port: 'IP_10.0.5.21', location: 'Büro' }]).get('p1');
+  assert.deepEqual(u.users.map(pc => pc.id), ['pc1', 'pc2']);
+  assert.deepEqual(u.queues, ['MFP Spedition', 'MFP-SPED', 'MFP Spedition Farbe']);
+  assert.equal(adQueueOf(s.objs[0], [{ name: 'MFP Spedition', server: 'PRINTSRV', port: 'X', location: 'Büro Spedition' }]).location, 'Büro Spedition');
+  s.objs[0].adQueue = { name: 'Q', location: 'Kept' };
+  assert.equal(adQueueOf(s.objs[0], []).location, 'Kept', 'what the sync put on it comes first');
+});
