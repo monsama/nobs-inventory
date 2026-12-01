@@ -20,7 +20,7 @@ try {
   const p = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
   p.on('pageerror', e => errors.push(e.message));
   await p.goto(base + '/'); await p.waitForSelector('#lgUser');
-  await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk');
+  await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.tap('#lgOk');   /* A finger taps (Playwright's click is a mouse, and the page goes compact for a mouse: js/touch-mode.js). */
   await until(p, async () => { const __mods = await Promise.all([import('/js/01-core.js')]); return (__mods[0].objs.length > 0); });
   const sideways = () => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   /* A touch target is at least 36 px high (checkboxes 24 px, the WCAG minimum for them). */
@@ -50,7 +50,7 @@ try {
     const small = await smallTargets();
     if (small.length) problems.push(`${name}: controls too small to tap: ${small.slice(0, 5).join(', ')}`);
   }
-  await p.click('#setBtn');
+  await p.tap('#setBtn');
   for (const tab of ['feed', 'directory', 'locations', 'vlans', 'subnets', 'domains', 'types', 'users', 'maintenance', 'log', 'about']) {
     await openSetTab(p, tab).catch(() => {});
     await p.waitForTimeout(150);
