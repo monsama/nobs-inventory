@@ -1825,7 +1825,7 @@ a.btnlike.lg-ms{width:100%;justify-content:center;height:36px;gap:10px;font-weig
 /* Plan pins: a long name ends in … inside its pin. */
 .pl-pin>.pl-code{min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* Touch screens: a link that looks like a button is as tall as the buttons beside it. */
-@media (pointer:coarse) and (any-hover:none){a.btnlike{min-height:40px}}
+@media (pointer:coarse) and (any-hover:none){a.btnlike,a.btnlink{min-height:40px}}
 /* A narrower desktop: the views' tabs are tighter, and Reload and Sync show their icon only (the name stays for screen
    readers and in the tooltip), so the bar fits without scrolling. */
 @media (min-width:761px) and (max-width:1600px){
@@ -1892,6 +1892,7 @@ body.noside #side,body.noside #sideBtn{display:none!important}
 
 /* GUI check: entry sheet on a phone, stocktake scan row and width, review card buttons, person bar and cards on a phone. */
 .sheet-pwopt{display:flex;flex-direction:column;gap:2px}.sheet-pwopt .note{margin:0}
+.sheet-lang{display:inline-flex;align-items:center;gap:6px;margin-left:6px}.sheet-lang>span{color:var(--muted)}
 .sheet-pwhow{display:flex;flex-direction:column;gap:4px;margin:4px 0 2px 22px}.sheet-pwhow[hidden],.sheet-pwhow input[hidden]{display:none}
 .sheet-pwhow #sheetPwOwn{max-width:320px;margin-left:22px;margin-top:2px}
 @media (max-width:760px){.form.sheet-form{grid-template-columns:minmax(0,1fr)}}

@@ -170,3 +170,31 @@ test('a sheet can be made without a password: for devices only, nothing secret i
     assert.equal(bad.status, 400);
   } finally { await srv.close(); }
 });
+
+test('a sheet is printed in the language chosen when it was made: German, French, Italian or English', async () => {
+  const srv = await startServer({ sheetKey: crypto.randomBytes(32) });
+  try {
+    seed(srv);
+    const a = await signIn(srv, 'admin', 'adminpass123');
+    const pdfOf = async id => pdfText(Buffer.from(await (await fetch(srv.base + `/api/sheets/${id}/pdf`, { headers: { cookie: a.cookie } })).arrayBuffer()));
+    const want = {
+      de: ['Eintrittsblatt', 'Ausgestellt am', 'Ausgegebene Geräte', 'Seriennummer', 'möglicherweise', 'Datum, Unterschrift Anna Muster'],
+      fr: ['Fiche d\'entrée', 'Appareils remis', 'Numéro de série', 'peut vous demander', 'Date, signature de Anna Muster'],
+      it: ['Scheda di entrata', 'Dispositivi consegnati', 'Numero di serie', 'potrebbe chiederle', 'Data, firma di Anna Muster'],
+      en: ['Entry sheet', 'Devices handed out', 'Windows may ask you'],
+    };
+    for (const [lang, texts] of Object.entries(want)) {
+      const made = await srv.call('POST', '/api/sheets', { cookie: a.cookie, body: { userId: 'u-anna', deviceIds: ['o1'], login: 'amuster', lang } });
+      assert.equal(made.json.sheet.lang, lang);
+      const text = await pdfOf(made.json.id);
+      /* Section titles are printed in capitals. */
+      for (const t of texts) assert.ok(text.toLowerCase().includes(t.toLowerCase()), `${lang}: not on the PDF: ${t}`);
+    }
+    // a sheet without a password is a device handout; an unknown language is English
+    const hand = await srv.call('POST', '/api/sheets', { cookie: a.cookie, body: { userId: 'u-anna', deviceIds: ['o1'], login: 'amuster', password: false, lang: 'de' } });
+    const ht = await pdfOf(hand.json.id);
+    assert.ok(ht.includes('Geräteausgabe') && ht.includes('Melden Sie sich wie bisher mit Ihrem Windows-Konto amuster an.'), ht.slice(0, 400));
+    const odd = await srv.call('POST', '/api/sheets', { cookie: a.cookie, body: { userId: 'u-anna', deviceIds: [], login: 'amuster', lang: '<x>' } });
+    assert.equal(odd.json.sheet.lang, 'en');
+  } finally { await srv.close(); }
+});
