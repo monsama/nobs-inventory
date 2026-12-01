@@ -4,7 +4,8 @@ import { autoBackup } from './backup.js';
 import { HttpError } from './errors.js';
 import { freeUserId, loadState, saveState, intakeOf } from './state.js';
 import { audit } from './db.js';
-import { ldapListComputers, ldapListUsers } from './ldap.js';
+import { ldapListComputers, ldapListPrinters, ldapListUsers } from './ldap.js';
+import { printerDevice, printerKind } from '../public/js/printers.js';
 import { fillField, mappedRoom, noteValue, officeLocations, pickOf } from './fill.js';
 import { stamp, typeFor } from './feed.js';
 import { settleWaiting } from './settle.js';
@@ -30,6 +31,10 @@ export async function syncLdapUsers(db, config, { dryRun = false } = {}) {
      the directory before the inventory is loaded, so a save made on the page meanwhile is not overwritten. */
   let computers = null, computerError = null;
   if (config.computerGroups !== 'off') { try { computers = await ldapListComputers(config); } catch (e) { computerError = e.message; } }
+  /* The print queues the print servers published: where each printer is, as set on the server. A directory without
+     them (or that refuses them) leaves the printers as they are. */
+  let queues = null;
+  if (computers) { try { queues = await ldapListPrinters(config); } catch { queues = null; } }
   const s = loadState(db);
   /* Nobody at all is most likely a wrong search base or group, or a directory that answered badly: nobody is switched
      off for it, as no computer account at all leaves the devices as they are. */
@@ -98,7 +103,7 @@ export async function syncLdapUsers(db, config, { dryRun = false } = {}) {
     const lens = historyLens(s);
     const locsBefore = (s.locs || []).length;
     const shortWas = JSON.stringify(s.adShort ?? null);
-    counts.computers = applyComputers(s, computers);
+    counts.computers = applyComputers(s, computers, new Date(), queues);
     /* A short read is said under Health (and its end too): kept even when nothing else changed. */
     if (JSON.stringify(s.adShort ?? null) !== shortWas) counts.listChanged = true;
     if (s.adShort) counts.adShort = `${s.adShort.n} of ${s.adShort.of}`;
@@ -140,10 +145,14 @@ const profileNext = (u, p) => profileOf(p).profile || (u.profile && u.profile.fr
    adGroups, and is marked as being in Active Directory (inAd), with the account's last logon and creation day (o.ad).
    Its operating system and domain fill empty fields, as fill.js rules, unless Settings turned that off. A device with no
    account, or whose account is in no group, has no groups. Returns how many devices changed. */
-export function applyComputers(s, computers, now = new Date()) {
+/* queues: the print queues published in AD (ldapListPrinters), or null. A printer device gets the location of its queue
+   as AD's location, the same way a computer gets its account's: a room of that name or mapped to one, else offered in
+   Settings → Locations. */
+export function applyComputers(s, computers, now = new Date(), queues = null) {
   const at = stamp(now);
   /* The location texts AD gives now: a text still given to some account was not renamed (autoRoom). */
-  const saidNow = new Set(computers.map(c => low(c && c.location)).filter(Boolean));
+  const saidNow = new Set([...computers.map(c => low(c && c.location)), ...(queues || []).map(q => low(q && q.location))].filter(Boolean));
+  const queueOf = queuesOnPrinters(s, queues);
   const byName = new Map();
   for (const c of computers) {
     for (const k of [c.name, c.dns, String(c.dns || '').split('.')[0]]) if (k && !byName.has(k.toLowerCase())) byName.set(k.toLowerCase(), c);
@@ -179,7 +188,9 @@ export function applyComputers(s, computers, now = new Date()) {
     let changed = false;
     /* The account's description fills the purpose; its location only a location the inventory knows by that name, so a
        free text never makes a new one. What AD says of each is kept beside the field (o.vals), to pick from on the page. */
-    const loc = c && c.location && (adLocation(s, c.location) || autoRoom(s, c.location, o, saidNow));
+    /* A printer: the location of its print queue in AD, when it has no computer account of its own. */
+    const q = queueOf.get(o), locText = (c && c.location) || (q && q.location) || '';
+    const loc = locText && (adLocation(s, locText) || autoRoom(s, locText, o, saidNow));
     /* The fields AD fills in: one list with Settings → Data sources (public/js/sync-map.js). */
     const from = { os: c && c.os, domain: c && c.domain, purpose: c && c.description, loc: loc || '' };
     const fields = Object.entries(AD_FILL).map(([k, label]) => [k, from[k], label]);
@@ -188,15 +199,18 @@ export function applyComputers(s, computers, now = new Date()) {
     if (JSON.stringify(o.vals || null) !== valsBefore) changed = true;
     /* Detached or excluded from sync, a device keeps its fields; what AD says of the account is still shown. A field a
        person picked AD for is AD's whatever the setting. */
-    if (c && !o.excluded && !o.detached) {
+    if ((c || q) && !o.excluded && !o.detached) {
       for (const [k, v, label] of fields) {
         if (s.fillAd === false && pickOf(o, k) !== 'ad') continue;
         if (fillField(s, o, k, v, 'ad', at, label)) changed = true;
       }
       /* "Managed by" names the internal responsible, when a contact here has that name and the device has none yet. */
-      const resp = c.managedBy && !o.respIn && s.fillAd !== false && (s.contacts || []).find(k => k.kind === 'internal' && low(k.name) === low(c.managedBy));
+      const resp = c && c.managedBy && !o.respIn && s.fillAd !== false && (s.contacts || []).find(k => k.kind === 'internal' && low(k.name) === low(c.managedBy));
       if (resp) { o.respIn = resp.id; (s.history[o.id] ??= []).unshift({ t: at, msg: `Internal responsible set to ${resp.name} (managed by, in Active Directory)` }); changed = true; }
     }
+    /* The queue is kept on the printer (its name, server and location), to show and to offer its location text. */
+    const queue = q ? { name: q.name, ...(q.server ? { server: q.server } : {}), ...(q.location ? { location: q.location } : {}) } : null;
+    if (queues && JSON.stringify(queue) !== JSON.stringify(o.adQueue || null)) { if (queue) o.adQueue = queue; else delete o.adQueue; changed = true; }
     if (JSON.stringify(groups) === JSON.stringify(o.adGroups || null) && !!c === !!o.inAd && JSON.stringify(ad) === JSON.stringify(o.ad || null) && !changed) continue;
     if (groups) o.adGroups = groups; else delete o.adGroups;
     /* A device whose computer account is no longer in AD keeps the day it went (adGone), so it can be listed as gone from
@@ -210,6 +224,22 @@ export function applyComputers(s, computers, now = new Date()) {
   return n;
 }
 const low = v => String(v || '').trim().toLowerCase();
+/* The print queues of AD on the printer devices they stand for (printers.js: by the address or host name of the port,
+   else by the name), one per printer, a queue with a location before one without. Virtual queues (PDF, XPS) are none. */
+export function queuesOnPrinters(s, queues) {
+  const out = new Map();
+  for (const q of queues || []) {
+    const kind = q && printerKind(q.name, q.port);
+    if (!kind) continue;
+    const short = low(q.server).split('.')[0];
+    const server = short ? s.objs.find(o => o.status !== 'retired' && o.type !== 'printer' && low(o.name).split('.')[0] === short) || null : null;
+    const d = printerDevice({ name: q.name, port: q.port, driver: q.driver, ...kind }, server, s.objs, s.rels || []);
+    if (!d) continue;
+    const had = out.get(d);
+    if (!had || (!had.location && q.location)) out.set(d, q);
+  }
+  return out;
+}
 /* What AD says of a computer account, kept on its device: last logon, creation day, who manages it, its location as
    written there and what it runs (from its service principal names). */
 /* The room an AD location text stands for: a room of that name, or the room it is mapped to (Settings → Locations).

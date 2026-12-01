@@ -17,6 +17,13 @@ const SHOW = [['', 'All printers'], ['missing', 'Not in the inventory'], ['stale
 const where = (r) => (r.d && r.d.ip) || (r.p ? (r.p.kind === 'ip' ? r.p.ip : r.p.kind === 'share' ? `\\\\${r.p.host}\\${r.p.share}` : r.p.port || '') : '');
 const nameOf = r => r.d ? r.d.name : r.p.kind === 'share' ? r.p.share : r.p.name;
 
+/* Where a printer is: its room here, and the location its queue has on the print server (in AD, or as Lansweeper scans
+   the server) when that says something else; a text naming no room yet is offered in Settings → Locations. */
+const queueText = r => (r.d && ((r.d.adQueue && r.d.adQueue.location) || (r.d.lsQueue && r.d.lsQueue.location))) || (r.p && r.p.location) || '';
+const locCell = r => {
+  const room = (r.d && r.d.loc) || '', qt = queueText(r), same = qt && room && room.toLowerCase().endsWith(qt.trim().toLowerCase());
+  return html`${room ? html`<div>${room}</div>` : ''}${qt && !same ? html`<div class="muted prn-sub" title="The location set on the print server">${room ? 'On the print server: ' : ''}${qt}</div>` : ''}${!room && !qt ? html`<span class="muted">-</span>` : ''}`;
+};
 export function renderPrinters(){
   const all = printerRows(objs, rels), q = (st.q || '').trim().toLowerCase(), edit = isAdmin();
   const show = SHOW.some(([k]) => k === st.prnShow) ? st.prnShow || '' : '';
@@ -28,7 +35,7 @@ export function renderPrinters(){
   if (show === 'missing') rows = rows.filter(r => !r.d);
   else if (show === 'stale') rows = rows.filter(r => r.stale.length);
   else if (show === 'unused') rows = rows.filter(r => !r.users.length);
-  if (q) rows = rows.filter(r => [nameOf(r), where(r), r.d && r.d.model, r.p && r.p.driver, ...r.users.map(u => u.pc.name)].some(v => v && String(v).toLowerCase().includes(q)));
+  if (q) rows = rows.filter(r => [nameOf(r), where(r), r.d && r.d.loc, queueText(r), r.d && r.d.model, r.p && r.p.driver, ...r.users.map(u => u.pc.name)].some(v => v && String(v).toLowerCase().includes(q)));
   rows.sort((a, b) => b.users.length - a.users.length || nameOf(a).localeCompare(nameOf(b)));
   $('#prnCount').textContent = `${rows.length} ${rows.length === 1 ? 'printer' : 'printers'}${n.missing ? ` · ${n.missing} not in the inventory` : ''}${n.stale ? ` · ${n.stale} with an old address on a computer` : ''}`;
 
@@ -38,12 +45,13 @@ export function renderPrinters(){
         ${(r.d && r.d.model) || (r.p && r.p.driver) ? html`<div class="muted prn-sub">${(r.d && r.d.model) || r.p.driver}</div>` : ''}${!r.d && r.p.kind === 'usb' ? html`<div class="muted prn-sub">plugged into ${r.users[0].pc.name}</div>` : ''}</div></td>
       <td data-label="Connection"><div>${[...r.kinds].map(k => html`<span class="chip prn-${k}">${HOW[k] || k}</span> `)}${r.via ? html`<div class="prn-sub">via <a class="link mono" data-open="${r.via.id}">${r.via.name}</a></div>` : ''}</div></td>
       <td data-label="Address" class="mono">${where(r)}</td>
+      <td data-label="Location">${locCell(r)}</td>
       <td data-label="Used by">${r.users.length ? html`<button type="button" class="link" data-prnusers="${i}">${r.users.length} ${r.users.length === 1 ? 'computer' : 'computers'}</button>` : html`<span class="muted">None</span>`}</td>
       <td data-label="Inventory">${r.d ? html`<span class="chip ok">In the inventory</span>` : edit ? html`<button type="button" class="link" data-prnadd="${i}">Add as device</button>` : html`<span class="muted">Not in the inventory</span>`}</td>
       <td data-label="${r.stale.length ? 'Notes' : ''}">${r.stale.length ? html`<span class="ip-note warn" title="${r.stale.map(s => `${s.pc.name}: ${s.port}`).join(', ')}">${r.stale.length === 1 ? `${r.stale[0].pc.name} prints to ${r.stale[0].port}` : `${r.stale.length} computers print to an old address`}; the printer is at ${r.stale[0].now}</span>` : ''}</td></tr>`)
-    : html`<tr><td colspan="6" class="muted" style="padding:14px">${anyData ? rawHtml(noMatchHtml()) : 'No printers yet: add one as a device, or Lansweeper sends the printers set up on each Windows computer with its push.'}</td></tr>`;
+    : html`<tr><td colspan="7" class="muted" style="padding:14px">${anyData ? rawHtml(noMatchHtml()) : 'No printers yet: add one as a device, or Lansweeper sends the printers set up on each Windows computer with its push.'}</td></tr>`;
   $('#view').innerHTML = html`<div class="ip-page"><div class="gridwrap" style="height:auto"><table class="grid prns stack" data-tb="own">
-    <thead><tr><th>Printer</th><th>Connection</th><th>Address or share</th><th>Used by</th><th>Inventory</th><th>Notes</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+    <thead><tr><th>Printer</th><th>Connection</th><th>Address or share</th><th>Location</th><th>Used by</th><th>Inventory</th><th>Notes</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
 
   $('#prnShow').onchange = e => { st.prnShow = /** @type {HTMLSelectElement} */ (e.target).value; renderPrinters(); };
   $('#view').querySelectorAll('[data-prnusers]').forEach(b => b.addEventListener('click', () => {

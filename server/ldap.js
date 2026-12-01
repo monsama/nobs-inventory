@@ -339,6 +339,25 @@ export async function ldapListComputers(config) {
   } finally { close(client); }
 }
 
+/* A print queue a print server published in AD (a printQueue under its computer account): its name, the server, its
+   port (the printer's address or host name), driver and the location set on the server. Only these are read. */
+export const PRINTER_ATTRS = ['printername', 'servername', 'shortservername', 'portname', 'drivername', 'location'];
+const cut = (v, n = 200) => String(v ?? '').trim().slice(0, n);
+export function printQueueOf(a) {
+  return { name: cut(a.printername?.[0]), server: cut(a.shortservername?.[0] || String(a.servername?.[0] || '').split('.')[0]), port: cut(a.portname?.[0]),
+    driver: cut(a.drivername?.[0]), location: cut(a.location?.[0]) };
+}
+/* Every published print queue under the computer base (where the print servers' accounts are), at most 5000. */
+export async function ldapListPrinters(config) {
+  if (!config.serviceDn || config.passwordProblem || !config.servicePassword) return [];
+  const client = await connect(config);
+  try {
+    await bind(client, config.serviceDn, config.servicePassword);
+    const list = await ldapSearch(client, computerBaseOf(config), '(objectClass=printQueue)', PRINTER_ATTRS);
+    return list.map(e => printQueueOf(e.attrs)).filter(q => q.name).slice(0, 5000);
+  } finally { close(client); }
+}
+
 /* Every user the sync covers, read with the service account: the members of the sign-in group, each with admin set
    when they are in the admin group. */
 export async function ldapListUsers(config) {
