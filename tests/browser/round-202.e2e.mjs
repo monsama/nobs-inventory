@@ -57,6 +57,8 @@ try {
   assert.ok(printed.includes('NB-001'));
   for (const t of ['Eintrittsblatt', 'Erstes Passwort Ihres Windows-Kontos', 'möglicherweise', 'Ausgegebene Geräte', 'Notebook', 'Datum, Unterschrift Anna Muster']) assert.ok(printed.includes(t), 'not on the German sheet: ' + t);
   assert.equal(await p.inputValue('#sheetLang'), 'de', 'the choice is kept for the next sheet');
+  /* No header or footer of the browser (the page has no margin for them); the time printed, top left, in its place. */
+  assert.match(printed, /@page\{margin:0\}/); assert.match(printed, /<div class="stamp">\d\d\.\d\d\.\d{4}, \d\d:\d\d<\/div>/);
   assert.ok(!sent.some(x => x.includes(TYPED)), 'the password went to the server');
   assert.match(await p.textContent('#toast'), /not stored/);
   //    the dialog drawn again: no password panel, the field empty, the kept sheet says it was printed once

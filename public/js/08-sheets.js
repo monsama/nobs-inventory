@@ -21,7 +21,7 @@ const day = dateText;
 /* The look of a printed sheet. Used for printing from the page and in the downloaded file, so both are the same. */
 const SHEET_CSS = `.sheet{font:13px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111;background:#fff;max-width:720px;margin:0 auto;padding:8px 4px}
 .sheet .top{display:grid;grid-template-columns:1fr auto;align-items:end;gap:8px 12px;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:16px}
-.sheet .top .logo{grid-column:1 / -1;line-height:0}
+.sheet .top .logo{grid-column:1 / -1;line-height:0;margin-bottom:10px}
 .sheet .top svg{width:34px;height:34px}
 .sheet .top img{max-width:220px;max-height:56px;object-fit:contain}
 .sheet .top .brand{font-size:13px;color:#444}
@@ -41,14 +41,16 @@ const SHEET_CSS = `.sheet{font:13px/1.5 system-ui,-apple-system,"Segoe UI",Robot
 .sheet .sign{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:34px}
 .sheet .sign div{border-top:1px solid #111;padding-top:4px;font-size:12px;color:#444}
 .sheet .confirm{margin-top:18px}
-@page{margin:16mm}`;
+.sheet .stamp{font-size:10px;color:#666;margin:0 0 10px}
+@page{margin:0}
+@media print{.sheet{max-width:none;margin:0;padding:12mm 16mm 14mm}}`;
 
 let logo = '';
 const loadLogo = async () => { if (!logo) logo = await fetch('logo.svg').then(r => r.ok ? r.text() : '').catch(() => ''); return logo; };
 
 /* A person's entry sheet as HTML, for the dialog and for printing: their details, the first password (or why it is
    gone), the devices handed out and the lines to sign. logoSvg is used when the company has set no logo. */
-export function sheetHtml(sh, logoSvg = ''){
+export function sheetHtml(sh, logoSvg = '', { stamp = '' } = {}){
   const t = sheetTexts(sh.lang), [before, after] = t.asBefore;
   const devices = sh.devices.length ? html`<table><thead><tr>${t.cols.map(c => html`<th>${c}</th>`)}</tr></thead><tbody>${
     sh.devices.map(d => html`<tr><td>${d.code}</td><td>${d.type}</td><td>${d.name}</td><td>${d.model}</td><td>${d.serial}</td></tr>`)}</tbody></table>`
@@ -59,7 +61,7 @@ export function sheetHtml(sh, logoSvg = ''){
     : sh.passwordOnce ? html`<p class="gone">${t.once}</p>`
     : sh.noPassword ? html`<p>${before}${sh.login && html` <b>${sh.login}</b>`}${after === '.' ? '.' : ' ' + after}</p>`
     : html`<p class="gone">${t.gone(String(sh.passwordDays || 14))}</p>`;
-  return html`<div class="sheet" lang="${sheetLang(sh.lang)}">
+  return html`<div class="sheet" lang="${sheetLang(sh.lang)}">${stamp && html`<div class="stamp">${stamp}</div>`}
     <div class="top"><div class="logo">${COMPANY.logo ? html`<img src="${COMPANY.logo}" alt="">` : rawHtml(logoSvg)}</div><div><div class="brand">${COMPANY.name || 'NOBS Inventory'}</div><h1>${sh.noPassword ? t.handout : t.title}</h1></div><div class="meta">${t.issued(day(sh.issued))}<br>${t.by(sh.by)}</div></div>
     <h2>${t.person}</h2>
     <dl><dt>${t.name}</dt><dd>${sh.person.name}</dd><dt>${t.dept}</dt><dd>${sh.person.dept || '-'}</dd>${['title', 'office', 'manager', 'mail'].filter(f => sh.person[f]).map(f => html`<dt>${t.profile[f]}</dt><dd>${sh.person[f]}</dd>`)}<dt>${t.login}</dt><dd>${sh.login}</dd></dl>
@@ -71,14 +73,18 @@ export function sheetHtml(sh, logoSvg = ''){
   </div>`;
 }
 
-/* Printing from the page: the sheet is put in the page on its own, everything else is hidden while printing. */
+/* When it is printed, as the rest of the app writes a day and time: 01.12.2026, 10:42. */
+const printedAt = () => { const d = new Date(); return `${dateText(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)}, ${d.toTimeString().slice(0, 5)}`; };
+/* Printing from the page: the sheet is put in the page on its own, everything else is hidden while printing. The page
+   has no margin, so the browser prints no header or footer of its own (the app's name, the address); the sheet keeps
+   its margins itself and shows when it was printed, top left. */
 async function printSheet(sh){
   const svg = await loadLogo();
   document.getElementById('printHost')?.remove();
   const host = Object.assign(document.createElement('div'), { id: 'printHost' });
   host.innerHTML = String(html`<style>${rawHtml(SHEET_CSS)}
     @media screen{#printHost{display:none}}
-    @media print{body>:not(#printHost){display:none!important}body{background:#fff!important}}</style>${sheetHtml(sh, svg)}`);
+    @media print{body>:not(#printHost){display:none!important}body{background:#fff!important}}</style>${sheetHtml(sh, svg, { stamp: printedAt() })}`);
   document.body.appendChild(host);
   const done = () => { host.remove(); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
