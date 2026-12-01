@@ -26,7 +26,7 @@ import { newLines } from '../public/js/history-merge.js';
    checked, the changes a page sends (with revisions against lost updates), and the deltas a page asks for. */
 
 /* The settings that live beside the lists. Their names are the keys the page uses. */
-export const SETTING_KEYS = ['whereDays', 'stockRooms', 'savedViews', 'syncSchedule', 'typeRules', 'company', 'graph', 'graphUnmatched', 'graphAmbiguous', 'adUnmatched', 'syncRuns', 'testRuns', 'graphFields', 'backupExport', 'backupExportRun', 'restoreTest', 'digest', 'digestRun', 'viewMailRuns', 'smtp', 'ldapCa', 'contracts', 'licences', 'currency', 'contacts', 'graphCerts', 'lsIpLocations', 'lsNets', 'lsPresence', 'adShort', 'autoBackups', 'fieldLayout', 'locs', 'sites', 'vlans', 'domains', 'models', 'subnets', 'typeFields', 'racks', 'policy', 'feedOn', 'feedSync', 'ldap', 'lansweeper', 'mapPos', 'plans', 'typeMap', 'modelMap', 'skipIpOnly', 'backupKeep', 'useLansweeper', 'useAd', 'useGraph', 'lsSource', 'fillGraph', 'fillAd', 'intake', 'mergeTwins', 'adLocMap', 'locMap', 'locFromOffice', 'adLocAuto', 'fieldOrder', 'fieldMode', 'syncChanges', 'stocktakes', 'peopleNotSame', 'groupRoles', 'lifecycle', 'seq', 'codeN', 'rseq'];
+export const SETTING_KEYS = ['whereDays', 'stockRooms', 'savedViews', 'syncSchedule', 'typeRules', 'company', 'graph', 'graphUnmatched', 'graphAmbiguous', 'adUnmatched', 'adPrintQueues', 'syncRuns', 'testRuns', 'graphFields', 'backupExport', 'backupExportRun', 'restoreTest', 'digest', 'digestRun', 'viewMailRuns', 'smtp', 'ldapCa', 'contracts', 'licences', 'currency', 'contacts', 'graphCerts', 'lsIpLocations', 'lsNets', 'lsPresence', 'adShort', 'autoBackups', 'fieldLayout', 'locs', 'sites', 'vlans', 'domains', 'models', 'subnets', 'typeFields', 'racks', 'policy', 'feedOn', 'feedSync', 'ldap', 'lansweeper', 'mapPos', 'plans', 'typeMap', 'modelMap', 'skipIpOnly', 'backupKeep', 'useLansweeper', 'useAd', 'useGraph', 'lsSource', 'fillGraph', 'fillAd', 'intake', 'mergeTwins', 'adLocMap', 'locMap', 'locFromOffice', 'adLocAuto', 'fieldOrder', 'fieldMode', 'syncChanges', 'stocktakes', 'peopleNotSame', 'groupRoles', 'lifecycle', 'seq', 'codeN', 'rseq'];
 /* Preferences that are saved without a revision: the last save wins. */
 export const LAST_WINS = ['mapPos'];
 /* The settings a page may change. The counters, the connections' results and the certificates belong to the server. */
@@ -113,7 +113,7 @@ const hasTable = (db, name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE t
 /* Settings only an admin's page gets: who the weekly e-mail goes to, the backups and their copy, the restore test, the
    roles from groups. Nobody else's page uses them. */
 export const ADMIN_SETTINGS = ['digest', 'digestRun', 'viewMailRuns', 'smtp', 'backupExport', 'backupExportRun', 'restoreTest', 'autoBackups', 'backupKeep', 'groupRoles'];
-export const CONNECTION_SETTINGS = ['ldap', 'ldapCa', 'graph', 'graphCerts', 'graphUnmatched', 'graphAmbiguous', 'graphFields', 'adUnmatched', 'syncRuns', 'testRuns', 'lansweeper'];
+export const CONNECTION_SETTINGS = ['ldap', 'ldapCa', 'graph', 'graphCerts', 'graphUnmatched', 'graphAmbiguous', 'graphFields', 'adUnmatched', 'adPrintQueues', 'syncRuns', 'testRuns', 'lansweeper'];
 /* Disconnect: removes the connection settings listed above, the Lansweeper push token, Graph's stored keys and every
    sealed app secret (the passwords saved in Settings), in one transaction. Only an admin's POST /api/connections/clear
    calls it. */
@@ -443,6 +443,9 @@ function checkStateRules(s, size = true, newRels = null, portRels = null) {
       || Object.entries(f).some(([src, v]) => !['ls', 'graph', 'ad', 'hand'].includes(src) || !Array.isArray(v) || v.length !== 2 || v.some(x => typeof x !== 'string' || x.length > 1000))))) bad(`${o.name}: what the sources say of its fields is not readable.`);
     if (o.pick !== undefined && (!o.pick || typeof o.pick !== 'object' || Array.isArray(o.pick) || Object.values(o.pick).some(v => !['ls', 'graph', 'ad', 'hand'].includes(v)))) bad(`${o.name}: a field follows a source that is not known.`);
     if (o.appsAt !== undefined && (typeof o.appsAt !== 'string' || o.appsAt.length > 30)) bad(`${o.name || o.id}: when its apps were read is a date and time.`);
+    /* The print queues linked to a printer by hand (their names as compared), and where its queue says it is. */
+    if (o.queues !== undefined && (!Array.isArray(o.queues) || o.queues.length > 50 || o.queues.some(k => typeof k !== 'string' || !k || k.length > 200))) bad(`${o.name || o.id}: the print queues linked to it are names.`);
+    for (const f of ['adQueue', 'lsQueue']) if (o[f] !== undefined && (!o[f] || typeof o[f] !== 'object' || Array.isArray(o[f]) || Object.values(o[f]).some(v => typeof v !== 'string' || v.length > 200))) bad(`${o.name || o.id}: its print queue is a name, a server and a location.`);
     if (o.autopilot !== undefined && (!o.autopilot || typeof o.autopilot !== 'object' || Array.isArray(o.autopilot) || Object.values(o.autopilot).some(v => typeof v !== 'string' || v.length > 60))) bad(`${o.name}: what Autopilot says is an object of short texts.`);
     if (o.accessories !== undefined) {
       if (!Array.isArray(o.accessories) || o.accessories.length > 100) bad(`${o.name}: attachments must be a list of up to 100 items.`);

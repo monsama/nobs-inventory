@@ -14,9 +14,11 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ni-prn-'));
 const db = openDb(path.join(dir, 'inventory.db'));
 bootstrap(db, { NI_ADMIN_PASSWORD: 'adminpass123' }, () => {});
 saveState(db, { ...loadState(db), locs: ['HQ / Floor 2'],
+  adPrintQueues: [{ name: 'Drucker Fuhr', server: 'PRINTSRV', port: 'Fuhr_Port', location: 'Packmittel AP Fuhr' }],
   objs: [
     { id: 'pc', code: 'INV-1', type: 'pc', name: 'PC-1', status: 'active', loc: 'HQ / Floor 2', feed: { sys: 'Lansweeper', ref: '1' },
       lsPrinters: [{ name: 'Floor 2 MFP', port: 'IP_10.0.0.9', kind: 'ip', ip: '10.0.0.9', driver: 'Universal PCL6' }, { name: 'Desk label printer', port: 'USB001', kind: 'usb', driver: 'Label 4' }, { name: 'Plotter', port: 'WSD-1', kind: 'net' }] },
+    { id: 'p3', code: 'INV-3', type: 'printer', name: 'ET788C77A68F42', ip: '10.0.0.24', status: 'active', feed: null },
     { id: 'p2', code: 'INV-2', type: 'printer', name: 'PRN-2OG', ip: '10.0.0.9', status: 'active', feed: null, adQueue: { name: 'Floor 2 MFP', server: 'PRINTSRV', location: 'Printer corner 2nd floor' } },
   ],
   rels: [], history: {} });
@@ -54,7 +56,7 @@ try {
   await p.waitForSelector('table.prns tbody tr');
   const view = () => p.$$eval('table.prns tbody tr', trs => trs.map(tr => [...tr.cells].map(c => c.textContent.replace(/\s+/g, ' ').trim())));
   let v = await view();
-  assert.equal(v.length, 3, 'one row per printer: ' + JSON.stringify(v));
+  assert.equal(v.length, 5, 'one row per printer, and the queue in AD no printer was found for: ' + JSON.stringify(v));
   assert.ok(v.some(x => /PRN-2OG/.test(x[0]) && x[4] === '1 computer' && x[5] === 'In the inventory'), JSON.stringify(v));
   //    where it is: no room yet, the location of its queue on the print server (AD), offered in Settings → Locations
   assert.ok(v.some(x => /PRN-2OG/.test(x[0]) && x[3] === 'Printer corner 2nd floor'));
@@ -63,14 +65,29 @@ try {
   await p.evaluate(async () => (await import('/js/19-modal.js')).closeModal());
   await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.tab = 'prn'; (await import('/js/07-render.js')).render(); });
   await p.waitForSelector('table.prns tbody tr');
-  assert.match(await p.textContent('#prnCount'), /3 printers · 1 not in the inventory/);
+  assert.match(await p.textContent('#prnCount'), /5 printers · 2 not in the inventory/);
+  //    a queue in AD no printer was found for (its port has a name of its own): linked by hand, then unlinked
+  const fuhr = () => p.locator('table.prns tbody tr', { hasText: 'Packmittel AP Fuhr' });
+  assert.equal(await fuhr().locator('[data-prnadd]').count(), 0, 'no computer uses it: nothing to add it from');
+  { const g = await p.evaluate(() => { const tr = [...document.querySelectorAll('table.prns tbody tr')].find(t => /Plotter/.test(t.textContent));
+      const a = tr.querySelector('[data-prnadd]').getBoundingClientRect(), sl = tr.querySelector('[data-prnlink]').getBoundingClientRect(); return sl.left - a.right; });
+    assert.ok(g >= 8, `Add as device and the choice touch: ${g}px`); }
+  await fuhr().locator('select[data-prnlink]').selectOption('p3');
+  await storedBy(() => loadState(db), st => (st.objs.find(o => o.id === 'p3').queues || []).includes('druckerfuhr'));
+  const linked = p.locator('table.prns tbody tr', { has: p.locator('a[data-open="p3"]') });
+  await until(p, () => /Linked by hand/.test(document.querySelector('table.prns a[data-open="p3"]').closest('tr').textContent));
+  assert.match(await linked.textContent(), /Packmittel AP Fuhr/, 'its location on the print server, on the printer\'s row');
+  assert.ok(await p.locator('table.prns tbody tr', { hasText: 'Plotter' }).locator('select[data-prnlink] option[value="p3"]').count(), 'a printer with a queue is offered again: a second queue (colour, black and white) goes to it too');
+  await linked.locator('[data-prnunlink]').click();
+  await storedBy(() => loadState(db), st => !st.objs.find(o => o.id === 'p3').queues);
+  await p.waitForSelector('table.prns select[data-prnlink]');
   await p.selectOption('#prnShow', 'missing');
-  v = await view(); assert.equal(v.length, 1); assert.match(v[0][0], /Plotter/);
-  await p.click('table.prns [data-prnadd]');
+  v = await view(); assert.equal(v.length, 2); assert.match(v.map(x => x[0]).join(), /Plotter/);
+  await p.locator('table.prns tbody tr', { hasText: 'Plotter' }).locator('[data-prnadd]').click();
   await storedBy(() => loadState(db), s => s.objs.some(o => o.type === 'printer' && o.name === 'Plotter'));
   const pl = loadState(db).objs.find(o => o.name === 'Plotter');
   assert.ok(!loadState(db).rels.some(x => x.from === pl.id), 'a network printer is attached to nobody');
-  await p.waitForSelector('table.prns tbody tr td.muted');
+  await until(p, () => ![...document.querySelectorAll('table.prns tbody tr')].some(tr => /Plotter/.test(tr.cells[0].textContent)));   /* added: gone from Not in the inventory */
   // the computers using a printer open in the Table
   await p.selectOption('#prnShow', '');
   await p.click('table.prns tbody tr:first-child [data-prnusers]');
