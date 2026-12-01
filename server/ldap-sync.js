@@ -152,6 +152,10 @@ export function applyComputers(s, computers, now = new Date(), queues = null) {
   const at = stamp(now);
   /* The location texts AD gives now: a text still given to some account was not renamed (autoRoom). */
   const saidNow = new Set([...computers.map(c => low(c && c.location)), ...(queues || []).map(q => low(q && q.location))].filter(Boolean));
+  /* Only a print server's queues count: those a computer account with a server system published. A workstation can
+     share and publish a printer too, with any location; it does not place the printers. */
+  const servers = new Set(computers.filter(c => c && /server/i.test(c.os || '')).flatMap(c => [low(c.name), low(String(c.dns || '').split('.')[0])]).filter(Boolean));
+  if (queues) queues = queues.filter(q => q && servers.has(low(q.server).split('.')[0]));
   const queueOf = queuesOnPrinters(s, queues);
   /* Every queue AD has, for Network → Printers (where one no printer was found for is linked to its printer by hand). */
   if (queues) s.adPrintQueues = queues.map(q => ({ name: q.name, server: q.server, port: q.port, ...(q.driver ? { driver: q.driver } : {}), ...(q.location ? { location: q.location } : {}) }))

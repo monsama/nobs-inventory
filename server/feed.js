@@ -177,6 +177,9 @@ function queueLocations(s, at) {
   const found = new Map();
   for (const pc of s.objs) {
     if (pc.status === 'retired' || !Array.isArray(pc.lsPrinters)) continue;
+    /* A print server's queues only (a server, or a server system): a workstation's printer, with whatever location it
+       was given there, does not place the printer. */
+    if (pc.type !== 'server' && !/server/i.test(String(pc.os || ''))) continue;
     for (const p of pc.lsPrinters) {
       if (!p || !p.location) continue;
       const d = printerDevice(p, pc, s.objs, s.rels || []);
