@@ -5,7 +5,7 @@ import { HttpError } from './errors.js';
 import { freeUserId, loadState, saveState, intakeOf } from './state.js';
 import { audit } from './db.js';
 import { ldapListComputers, ldapListPrinters, ldapListUsers } from './ldap.js';
-import { printerDevice, printerKind } from '../public/js/printers.js';
+import { adQueueEntry, printerDevice, printerIndex } from '../public/js/printers.js';
 import { fillField, mappedRoom, noteValue, officeLocations, pickOf } from './fill.js';
 import { stamp, typeFor } from './feed.js';
 import { settleWaiting } from './settle.js';
@@ -234,13 +234,11 @@ const low = v => String(v || '').trim().toLowerCase();
 /* The print queues of AD on the printer devices they stand for (printers.js: by the address or host name of the port,
    else by the name), one per printer, a queue with a location before one without. Virtual queues (PDF, XPS) are none. */
 export function queuesOnPrinters(s, queues) {
-  const out = new Map();
+  const out = new Map(), ix = printerIndex(s.objs, s.rels || []);
   for (const q of queues || []) {
-    const kind = q && printerKind(q.name, q.port);
-    if (!kind) continue;
-    const short = low(q.server).split('.')[0];
-    const server = short ? s.objs.find(o => o.status !== 'retired' && o.type !== 'printer' && low(o.name).split('.')[0] === short) || null : null;
-    const d = printerDevice({ name: q.name, port: q.port, driver: q.driver, ...kind }, server, s.objs, s.rels || []);
+    const p = adQueueEntry(q);
+    if (!p) continue;
+    const d = printerDevice(p, null, s.objs, s.rels || [], ix);
     if (!d) continue;
     const had = out.get(d);
     if (!had || (!had.location && q.location)) out.set(d, q);

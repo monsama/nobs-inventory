@@ -3130,10 +3130,12 @@ body.dragging-devices #typeList [data-type]:not([data-type=""]){outline:1px dash
 #typeList .item.drop-on{outline:2px solid var(--accent)!important;background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .drag-tag{position:fixed;top:-100px;left:-100px;padding:4px 10px;border-radius:var(--r-s);background:var(--accent);color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
 /* Devices, printers shown: the print queues and printers no printer here stands for, folded above the list. */
-#view>.prn-notice{margin:12px 16px 0;border-color:var(--warn-bd,var(--bd))}
-.prn-notice>summary.hdr{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px}
+#view>.prn-notice{margin:12px 16px 0;border-left:3px solid var(--warn,#c80)}
+@media (max-width:760px){ #view>.prn-notice{margin:8px 8px 0} }
+.prn-notice>summary.hdr{cursor:pointer;list-style:none;display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;height:auto;min-height:var(--bar);padding-top:6px;padding-bottom:6px}
 .prn-notice>summary.hdr::-webkit-details-marker{display:none}
 .prn-notice>summary.hdr::before{content:"";flex:none;width:0;height:0;border:5px solid transparent;border-left-color:var(--muted);border-right:0;transition:transform .12s}
 .prn-notice[open]>summary.hdr::before{transform:rotate(90deg)}
-.prn-notice>summary.hdr>span:first-of-type{flex:1;min-width:0}
+.prn-notice>summary.hdr>span:first-of-type{flex:1 1 240px;min-width:0}
 .prn-unlinked td{vertical-align:middle}
+.prn-pick{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}.prn-pick select{min-width:0;max-width:100%}

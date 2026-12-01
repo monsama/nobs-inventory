@@ -445,7 +445,7 @@ function locNote(o){
   if (h) return `<span></span><p class="fieldnote loc-host">${esc(`Follows ${h.name}, the device it is attached to.`)} <button type="button" class="link" data-open="${esc(h.id)}">Open ${esc(h.name)}</button></p>`;
   const d = dirLocOf(o);
   if (!d || d.state === 'same') return '';
-  const who = d.src === 'AD' ? 'AD' : d.src === 'Print server' ? 'The print server' : 'The user\'s office';
+  const who = d.src === 'AD' ? 'AD' : d.src === 'Print queue' ? 'Its print queue' : 'The user\'s office';
   const ed = isAdmin() && !o.review;
   if (d.state === 'new') return `<span></span><p class="fieldnote loc-ad">${esc(`${who}: ${d.text}`)} <span class="muted">${esc(d.auto ? 'becomes a room at the next AD sync' : 'is no room here yet')}</span>${ed && !d.auto ? ` · <button type="button" class="link" data-locroom="${esc(d.text)}">Make it a room…</button>` : ''}</p>`;
   return `<span></span><p class="fieldnote loc-ad">${esc(`${who}: ${d.text}`)} <span class="muted">${esc(d.state === 'diff' ? `is the room ${d.room}` : `is the room ${d.room}, not set here yet`)}</span>${ed ? ` · <button type="button" class="link" data-locuse="${esc(d.room)}">Move to ${esc(d.room)}</button>` : ''}</p>`;
