@@ -64,6 +64,9 @@ try {
   await until(p, () => !!window.__printed);
   const again = await p.evaluate(() => window.__printed);
   assert.ok(!again.includes(TYPED)); assert.match(again, /printed on the first copy of this sheet only/);
+  //    the actions of a kept sheet are one height, also on a touch screen (where buttons grow for fingers)
+  const hs = async pg => pg.evaluate(() => ['[data-sprint]', '.sheet-acts a.btnlink'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().height)));
+  { const [a, b] = await hs(p); assert.equal(a, b, 'Print and Download PDF differ'); }
   // 4. nowhere on the server: not in the database file, the log or the kept sheet
   const files = fs.readdirSync(dir).map(f => fs.readFileSync(path.join(dir, f)));
   assert.ok(!files.some(b => b.includes(Buffer.from(TYPED))), 'the password is in a server file');
@@ -71,6 +74,15 @@ try {
   const r = await p.evaluate(async () => (await fetch('api/sheets', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: 'u-anna', deviceIds: [], login: 'amuster', password: 'Secret-123' }) })).status);
   assert.equal(r, 400);
 
+  //    on a touch screen
+  { const tctx = await browser.newContext({ viewport: { width: 900, height: 900 }, hasTouch: true, isMobile: true });
+    await tctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); } catch { /* none */ } });
+    const t = await tctx.newPage(); await t.goto(base); await t.waitForSelector('#lgUser'); await t.fill('#lgUser', 'admin'); await t.fill('#lgPw', 'adminpass123'); await t.click('#lgOk'); await t.waitForSelector('#cards .lrow, #cards .card');
+    assert.ok(await t.evaluate(() => matchMedia('(pointer:coarse) and (any-hover:none)').matches), 'touch screen emulated');
+    await t.evaluate(async () => { const s = await import('/js/04-settings.js'); (await import('/js/08-sheets.js')).sheetModal(s.USERS.find(u => u.id === 'u-anna')); });
+    await t.waitForSelector('[data-sprint]');
+    const [a, b] = await hs(t); assert.equal(a, b, 'touch: Print and Download PDF differ'); assert.ok(a >= 40);
+    await tctx.close(); }
   assert.deepEqual(errors, []);
   console.log('round 202: all checks passed');
 } finally { await browser.close(); server.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); }
