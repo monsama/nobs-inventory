@@ -153,6 +153,9 @@ export function applyComputers(s, computers, now = new Date(), queues = null) {
   /* The location texts AD gives now: a text still given to some account was not renamed (autoRoom). */
   const saidNow = new Set([...computers.map(c => low(c && c.location)), ...(queues || []).map(q => low(q && q.location))].filter(Boolean));
   const queueOf = queuesOnPrinters(s, queues);
+  /* Every queue AD has, for Network → Printers (where one no printer was found for is linked to its printer by hand). */
+  if (queues) s.adPrintQueues = queues.map(q => ({ name: q.name, server: q.server, port: q.port, ...(q.driver ? { driver: q.driver } : {}), ...(q.location ? { location: q.location } : {}) }))
+    .sort((a, b) => a.name.localeCompare(b.name)).slice(0, 2000);
   const byName = new Map();
   for (const c of computers) {
     for (const k of [c.name, c.dns, String(c.dns || '').split('.')[0]]) if (k && !byName.has(k.toLowerCase())) byName.set(k.toLowerCase(), c);

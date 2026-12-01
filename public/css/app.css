@@ -2263,6 +2263,8 @@ table.grid.ds-matrix td.ds-write input{margin:0}
 .prn-warn{margin-top:3px;color:var(--danger);font-size:12px}
 tr.prn-stale>td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
 table.grid.prns td{white-space:normal;vertical-align:top}
+/* Add as device and Same printer as … side by side, apart; on a narrow screen one under the other. */
+.prn-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.prn-acts .prn-link{max-width:100%}
 /* Users: adding a person over the whole width, the name and department on one line, the sign-in on the next. */
 .nu-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;padding:12px;border-top:1px solid var(--bd2);background:var(--panel);border-radius:0 0 var(--r-m) var(--r-m)}
 .nu-form>.nu-head{grid-column:1/-1;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
