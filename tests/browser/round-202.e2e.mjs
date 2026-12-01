@@ -57,6 +57,8 @@ try {
   assert.ok(printed.includes('NB-001'));
   for (const t of ['Eintrittsblatt', 'Erstes Passwort Ihres Windows-Kontos', 'möglicherweise', 'Ausgegebene Geräte', 'Notebook', 'Datum, Unterschrift Anna Muster']) assert.ok(printed.includes(t), 'not on the German sheet: ' + t);
   assert.equal(await p.inputValue('#sheetLang'), 'de', 'the choice is kept for the next sheet');
+  /* No header or footer of the browser (the page has no margin for them); the time printed, top left, in its place. */
+  assert.match(printed, /@page\{margin:0\}/); assert.match(printed, /<div class="stamp">\d\d\.\d\d\.\d{4}, \d\d:\d\d<\/div>/);
   assert.ok(!sent.some(x => x.includes(TYPED)), 'the password went to the server');
   assert.match(await p.textContent('#toast'), /not stored/);
   //    the dialog drawn again: no password panel, the field empty, the kept sheet says it was printed once
@@ -82,7 +84,7 @@ try {
   //    on a touch screen
   { const tctx = await browser.newContext({ viewport: { width: 900, height: 900 }, hasTouch: true, isMobile: true });
     await tctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); } catch { /* none */ } });
-    const t = await tctx.newPage(); await t.goto(base); await t.waitForSelector('#lgUser'); await t.fill('#lgUser', 'admin'); await t.fill('#lgPw', 'adminpass123'); await t.click('#lgOk'); await t.waitForSelector('#cards .lrow, #cards .card');
+    const t = await tctx.newPage(); await t.goto(base); await t.waitForSelector('#lgUser'); await t.fill('#lgUser', 'admin'); await t.fill('#lgPw', 'adminpass123'); await t.tap('#lgOk'); await t.waitForSelector('#cards .lrow, #cards .card');
     assert.ok(await t.evaluate(() => matchMedia('(pointer:coarse) and (any-hover:none)').matches), 'touch screen emulated');
     await t.evaluate(async () => { const s = await import('/js/04-settings.js'); (await import('/js/08-sheets.js')).sheetModal(s.USERS.find(u => u.id === 'u-anna')); });
     await t.waitForSelector('[data-sprint]');

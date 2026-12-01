@@ -156,7 +156,7 @@ table.locs td.site{color:var(--muted)}
 .fm-slot{display:inline-block;width:26px;flex:none}
 .fmenu{flex:none;width:26px}
 .fmenu>.menu-btn{height:24px;width:24px;padding:0;justify-content:center;border-color:transparent;background:transparent;color:var(--muted);font-weight:700}
-@media (hover:hover){ .ctlrow:hover>.fmenu>.menu-btn{border-color:var(--bd);background:var(--btn);color:var(--fg)} }
+ :where(html:not(.touch)) .ctlrow:hover>.fmenu>.menu-btn{border-color:var(--bd);background:var(--btn);color:var(--fg)} 
 .fmenu>.menu-btn:focus-visible,.fmenu:has(>:popover-open)>.menu-btn{border-color:var(--bd);background:var(--btn);color:var(--fg)}
 .fmenu .menubox{min-width:210px}
 /* Other network adapters under the MAC address: name, address and details on one row each. */
@@ -389,7 +389,7 @@ table.grid td .chip.usrc{display:inline-flex;align-items:center;width:100%;min-w
 .sv-mail{margin:12px 0 0;padding:8px 12px 12px;border:1px solid var(--bd);border-radius:var(--r-m)}
 .sv-mail legend{padding:0 4px;font-weight:600}
 .sv-mail textarea{width:100%;resize:vertical}
-@media (hover:none){.svrow .icon{opacity:1;pointer-events:auto}.svrow:has(.icon) .item{padding-right:62px}}
+:where(html.touch) .svrow .icon{opacity:1;pointer-events:auto}:where(html.touch) .svrow:has(.icon) .item{padding-right:62px}
 
 #content{flex:1;display:flex;flex-direction:column;min-width:0}
 #tabsbar>*{flex:none}
@@ -448,7 +448,7 @@ span.sb-ver{cursor:default}
 #coffeeBtn.coffee:hover{background:var(--hover);color:#c98a00}
 #coffeeBtn.coffee .i{width:15px;height:15px}
 #coffeeBtn .coffee-t{display:none}
-@media (pointer:coarse) and (any-hover:none){#coffeeBtn.coffee{width:40px;height:40px}}
+:where(html.touch) #coffeeBtn.coffee{width:40px;height:40px}
 /* On a phone the top bar has no room left (the search would shrink to a stub): the coffee goes into the account menu. */
 #coffeeMenu{display:none}
 @media screen and (max-width:760px){#coffeeBtn.coffee{display:none}#barMore #coffeeMenu{display:inline-flex;gap:8px}}
@@ -1326,17 +1326,18 @@ table.grid a.rowopen:hover{text-decoration:underline}
  #barMoreBtn.has-n.bad::after{background:var(--danger)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
-/* Touch screens: the controls are bigger, so a finger hits the one it means to. The desktop size is unchanged. */
-@media (pointer:coarse) and (any-hover:none){
-  button,input:not([type=checkbox]):not([type=radio]),select,.tab,.item{min-height:40px}
-  .toolbar .tbsep{display:none}   /* a wrapped toolbar would leave a divider with nothing after it */
-  input:not([type=checkbox]):not([type=radio]),select{height:40px}
+/* Touch: the controls are bigger, so a finger hits the one it means to. html.touch is set while the page is used by
+   touch (js/touch-mode.js), not by what the browser says the screen is; with a mouse the size is unchanged. */
+
+  :where(html.touch) button,:where(html.touch) input:not([type=checkbox]):not([type=radio]),:where(html.touch) select,:where(html.touch) .tab,:where(html.touch) .item{min-height:40px}
+  :where(html.touch) .toolbar .tbsep{display:none}   /* a wrapped toolbar would leave a divider with nothing after it */
+  :where(html.touch) input:not([type=checkbox]):not([type=radio]),:where(html.touch) select{height:40px}
   /* The entries of an open list, too: the app's own (Model) and a dropdown's where the browser lets it be styled. */
-  .combo-list li,select option{padding:11px 12px}
-  input[type=checkbox],input[type=radio]{width:24px!important;height:24px!important}
-  table.grid tr.fr input{height:36px!important;font-size:14px}
-  button.icon{min-width:40px}
-}
+  :where(html.touch) .combo-list li,:where(html.touch) select option{padding:11px 12px}
+  :where(html.touch) input[type=checkbox],:where(html.touch) input[type=radio]{width:24px!important;height:24px!important}
+  :where(html.touch) table.grid tr.fr input{height:36px!important;font-size:14px}
+  :where(html.touch) button.icon{min-width:40px}
+
 
 /* Calm look: one accent colour; type colours only where they carry meaning (plans, the relationship map, rack units);
    status as a soft tint with coloured text instead of a solid fill. */
@@ -1461,7 +1462,7 @@ button.danger-text:hover:not(:disabled){background:color-mix(in srgb,var(--dange
 .jb.no{border-left:1px dashed var(--bd);background:transparent;border-style:solid;border-color:var(--bd2)}
 /* Not known (no Microsoft Graph): faded, so it does not read as "not joined". */
 .jb.unk{background:transparent;opacity:.6;border-style:solid;border-color:var(--bd2)}
-@media (hover:none){.sechdr:hover{background:inherit}}
+:where(html.touch) .sechdr:hover{background:inherit}
 /* In the Lansweeper panel the status chip shows its whole text, in the page's font: the fixed width is for cards and rows. */
 .lsbox .chip.lsst{width:auto;max-width:100%;font-family:system-ui,"Segoe UI",Roboto,Arial,sans-serif}
 .jbar-page .jb small{overflow:visible;white-space:nowrap}
@@ -1628,7 +1629,7 @@ button.primary:disabled{box-shadow:none;background:var(--accentbtn);color:var(--
    card, which is also outlined. */
 .card{position:relative}
 .cardtick{position:absolute;top:8px;right:8px;width:16px;height:16px;border:1.5px solid var(--bd);border-radius:4px;background:var(--bg);opacity:0;transition:opacity .1s;z-index:1;cursor:pointer}
-@media (hover:none){.cardtick{opacity:.55}}
+:where(html.touch) .cardtick{opacity:.55}
 .card:hover .cardtick,.card:focus-visible .cardtick,#cards:has(.card.picked) .cardtick,.card.picked .cardtick{opacity:1}
 .card.picked{outline:2px solid var(--accent);outline-offset:-1px}
 .card.picked .cardtick{background:var(--accent);border-color:var(--accent)}
@@ -1825,7 +1826,7 @@ a.btnlike.lg-ms{width:100%;justify-content:center;height:36px;gap:10px;font-weig
 /* Plan pins: a long name ends in … inside its pin. */
 .pl-pin>.pl-code{min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* Touch screens: a link that looks like a button is as tall as the buttons beside it. */
-@media (pointer:coarse) and (any-hover:none){a.btnlike,a.btnlink{min-height:40px}}
+:where(html.touch) a.btnlike,:where(html.touch) a.btnlink{min-height:40px}
 /* A narrower desktop: the views' tabs are tighter, and Reload and Sync show their icon only (the name stays for screen
    readers and in the tooltip), so the bar fits without scrolling. */
 @media (min-width:761px) and (max-width:1600px){
@@ -1899,7 +1900,7 @@ body.noside #side,body.noside #sideBtn{display:none!important}
 .stk-scanrow{align-items:center;flex-wrap:wrap}.stk-scanrow button{height:40px}
 @media (max-width:760px){.stk-scanrow input{flex:1 1 100%}}
 .card .rv-act{height:var(--ctl);padding:0 10px}
-@media (pointer:coarse) and (any-hover:none){.card .rv-act{min-height:40px}}
+:where(html.touch) .card .rv-act{min-height:40px}
 @media (max-width:760px){.fbar .fb-person .grow{flex-basis:100%}}
 @media (max-width:760px){table.stack>tbody{display:block;padding:10px}
 table.stack>tbody>tr>td>.chip,table.stack>tbody>tr>td>button.icon,table.stack>tbody>tr>td>.sheet-acts{justify-self:start}
@@ -1977,7 +1978,7 @@ table.stack>tbody>tr>td[data-label=""]:last-child{justify-items:end}}
 }
 table.stack>tbody>tr>td{max-width:none}
 .pgroup.sfp{grid-auto-columns:34px}
-@media (pointer:coarse) and (any-hover:none){.pgroup{grid-template-rows:repeat(2,40px);grid-auto-columns:40px}.pgroup .port{width:40px;height:40px;min-height:40px}.hl-row .hl-go{min-height:36px;display:inline-flex;align-items:center}.pgroup.sfp{grid-auto-columns:40px}}
+:where(html.touch) .pgroup{grid-template-rows:repeat(2,40px);grid-auto-columns:40px}:where(html.touch) .pgroup .port{width:40px;height:40px;min-height:40px}:where(html.touch) .hl-row .hl-go{min-height:36px;display:inline-flex;align-items:center}:where(html.touch) .pgroup.sfp{grid-auto-columns:40px}
 .form>.vnote{margin:0}   /* its note keeps the space every field note has (.fieldnote) */
 .form>div:has(>.fm-reveal){padding:4px 0 2px}   /* Show all fields: the same space above as a field's note */
 #ovMaint .ov-row .chip{min-width:168px}
@@ -2029,7 +2030,7 @@ details.how[open]>summary{margin-bottom:4px}
 .vswitch>button+button{border-left:1px solid var(--bd)}
 
 .vswitch>button.on{background:var(--sub);color:var(--linktext);font-weight:600}
-@media (pointer:coarse) and (any-hover:none){.vswitch>button{min-height:40px}}
+:where(html.touch) .vswitch>button{min-height:40px}
 .nmore{margin-top:10px}
 .nmore>summary{cursor:pointer;color:var(--linktext);font-size:13px;padding:4px 0}
 .nmore>summary .muted{color:var(--muted);margin-left:4px}
@@ -2040,15 +2041,15 @@ details.how[open]>summary{margin-bottom:4px}
 .umenu>.menu-btn{min-width:28px;height:24px;min-height:0;padding:0;border-radius:var(--r-m);font-size:16px;line-height:1}
 .umenu .menubox{min-width:190px}
 .umenu .menubox>a{padding:6px 10px}
-@media (pointer:coarse) and (any-hover:none){.umenu>.menu-btn{min-height:40px;min-width:40px}}
+:where(html.touch) .umenu>.menu-btn{min-height:40px;min-width:40px}
 .menubox>hr.msep{border:0;border-top:1px solid var(--bd);margin:2px 0;width:100%}
 
 /* Simplify round 3 (0.9.90) */
 /* A field's ⋯ menu shows on the row under the mouse or with the focus, not on every row at once (always on touch). */
-@media (hover:hover) and (pointer:fine){
-  .form.props .ctlrow>.fmenu>.menu-btn{opacity:0;transition:opacity .12s}
-  .form.props .ctlrow:hover>.fmenu>.menu-btn,.form.props .ctlrow:focus-within>.fmenu>.menu-btn,.form.props .fmenu:has(>:popover-open)>.menu-btn{opacity:1}
-}
+
+  :where(html:not(.touch)) .form.props .ctlrow>.fmenu>.menu-btn{opacity:0;transition:opacity .12s}
+  :where(html:not(.touch)) .form.props .ctlrow:hover>.fmenu>.menu-btn,:where(html:not(.touch)) .form.props .ctlrow:focus-within>.fmenu>.menu-btn,:where(html:not(.touch)) .form.props .fmenu:has(>:popover-open)>.menu-btn{opacity:1}
+
 .colmenu{min-width:240px;padding:8px}
 .colpresets{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .colpresets>button.on{background:var(--sub);color:var(--linktext);font-weight:600}
@@ -2330,10 +2331,10 @@ table.grid.prns td{white-space:normal;vertical-align:top}
 .card .nm{font-family:inherit;font-size:14px;letter-spacing:.005em}
 /* A field set by hand (the pencil): only on hover or focus of its row, so the form is not dotted with pencils; the
    sources' marks (Lansweeper, AD, Intune) and a picked source stay visible. On a touch screen it stays. */
-@media (hover:hover){
-  .obj .form .ctlrow>.fsrc[data-src="hand"]:not(.fsrc-picked):not(.fsrc-multi){opacity:0;transition:opacity .12s}
-  .obj .form .ctlrow:is(:hover,:focus-within)>.fsrc[data-src="hand"]{opacity:1}
-}
+
+  :where(html:not(.touch)) .obj .form .ctlrow>.fsrc[data-src="hand"]:not(.fsrc-picked):not(.fsrc-multi){opacity:0;transition:opacity .12s}
+  :where(html:not(.touch)) .obj .form .ctlrow:is(:hover,:focus-within)>.fsrc[data-src="hand"]{opacity:1}
+
 /* "+ Add a relation", "+ Add an attachment": the forms open from a link, in the panel's padding. */
 .rel-open,.acc-open{padding:6px 12px 8px}.entries-box .acc-open{padding:4px 0 0}
 #arRow[hidden],#arOutletRow[hidden],#accRow[hidden],.rel-open[hidden],.acc-open[hidden]{display:none}
@@ -2366,7 +2367,7 @@ table.grid.prns td{white-space:normal;vertical-align:top}
 .lrow>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lst .cardtick{position:relative;top:auto;right:auto;width:16px;height:16px;padding:0;min-height:0;opacity:0;border:1.5px solid var(--bd);border-radius:4px;background:var(--bg)}
 .lrow:hover .cardtick,.lst.picking .cardtick,.lst .cardtick:focus-visible,.lst .lhead .cardtick{opacity:1}
-@media (hover:none){.lst .cardtick{opacity:.6}}
+:where(html.touch) .lst .cardtick{opacity:.6}
 .lst .lhead .cardtick.some::after{content:"";position:absolute;left:3px;right:3px;top:6px;height:2px;background:var(--accent)}
 .lrow.picked .cardtick{background:var(--accent);border-color:var(--accent)}
 .lrow.picked .cardtick::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
@@ -2551,7 +2552,7 @@ body:has(#toolbar .pickrow) #view{padding-bottom:72px}
 .lrow .qedit-btn{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:28px;height:28px;min-height:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid var(--bd);background:var(--panel);opacity:0;transition:opacity .1s}
 .lrow:hover .qedit-btn,.lrow .qedit-btn:focus-visible{opacity:1}
 .lrow .qedit-btn .i{width:14px;height:14px}
-@media (hover:none){ .lrow .qedit-btn{display:none} }
+ :where(html.touch) .lrow .qedit-btn{display:none} 
 .lst-compact .qedit-btn{display:none}
 .qedit{position:fixed;margin:0;width:320px;padding:10px 12px;gap:8px;position-area:none;position-try-fallbacks:none;inset:auto}
 .qedit .qe-h{font-weight:600;padding-bottom:4px;border-bottom:1px solid var(--bd2)}
@@ -2607,9 +2608,9 @@ body.dense table.grid:is(.ips,.prns,.sw,.contracts) th{height:28px}
 .ov-kpis>button.ov-tile:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 @media (max-width:760px){.ov-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ov-kpis>.ov-tile:nth-child(odd){border-left:0}.ov-kpis>.ov-tile:nth-child(n+3){border-top:1px solid var(--bd2)}}
 /* Floor plans: the area's ⋯ and × show when the pointer is on its label or it has the focus, not on every area at once. */
-@media (hover:hover) and (min-width:761px){
-  .pl-area-tag .pl-x{opacity:0;width:0;min-width:0;overflow:hidden;transition:opacity .12s}
-  .pl-area-tag:hover .pl-x,.pl-area-tag:focus-within .pl-x{opacity:1;width:16px}
+@media (min-width:761px){
+  :where(html:not(.touch)) .pl-area-tag .pl-x{opacity:0;width:0;min-width:0;overflow:hidden;transition:opacity .12s}
+  :where(html:not(.touch)) .pl-area-tag:hover .pl-x,:where(html:not(.touch)) .pl-area-tag:focus-within .pl-x{opacity:1;width:16px}
 }
 @media (max-width:760px){.pl-stage{min-height:min(62vh,520px)}.pl-bar .pl-cnt{order:1;flex:1 1 100%}}
 /* Racks: how full, as a short meter beside the picker; the side panel stays beside the rack while it scrolls. */
@@ -2751,7 +2752,7 @@ table.sw-sub td,table.sw-sub th{vertical-align:middle}
   table.stack>tbody>tr.ds-edrow{padding:0;border-color:var(--accent)}table.stack>tbody>tr.ds-edrow>td{display:block!important;padding:0!important}
   .ds-edrow .ds-ed{margin:0;border:0}.ds-ed-foot{flex-wrap:wrap}}
 /* The quick-edit pencil has room of its own at the end of each row of the List (heading too), so it never covers Last seen. */
-@media (hover:hover){ .lst.qe .lrow,.lst.qe .lhead{padding-right:48px} }
+ :where(html:not(.touch)) .lst.qe .lrow,:where(html:not(.touch)) .lst.qe .lhead{padding-right:48px} 
 /* Renamed in a source? Above the location texts: what changed, and keep (and rename) in one click. */
 .loc-renamed{margin:0 12px 10px;display:flex;flex-direction:column;gap:6px}
 .lr-item{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--warn-bd,var(--bd));border-left:3px solid var(--warn,#c08a00);border-radius:var(--r-m);background:var(--panel)}
@@ -2965,7 +2966,7 @@ dialog.modal:has([data-cmpdlg]){align-items:flex-start;padding-top:max(16px,6vh)
 #lkObj{text-overflow:ellipsis;padding-right:28px}
 /* New contract: Devices beside its search box, not between the box and the note under it. */
 #mdl label[for="ctDevQ"]{align-self:start;display:flex;align-items:center;min-height:var(--ctl)}
-@media (pointer:coarse) and (any-hover:none){#mdl label[for="ctDevQ"]{min-height:40px}}
+:where(html.touch) #mdl label[for="ctDevQ"]{min-height:40px}
 /* A device's contracts: the name and supplier keep their room; a long status (Notice passed · renews …) goes under them. */
 .relrow.ct-rel{flex-wrap:wrap;row-gap:2px}
 .relrow.ct-rel .t{flex:1 1 220px}
@@ -3017,7 +3018,7 @@ dialog.modal:has([data-cmpdlg]){align-items:flex-start;padding-top:max(16px,6vh)
 .tabs-more.l{left:0;box-shadow:6px 0 8px -4px rgba(0,0,0,.18)}
 .tabs-more.r{right:0;box-shadow:-6px 0 8px -4px rgba(0,0,0,.18)}
 /* Touch screens: the views bar is a tap high, so its arrows are too; they take the bar's own colour, also when pressed. */
-@media (pointer:coarse) and (any-hover:none){ #tabsbar{height:max(var(--bar), 44px)} }
+ :where(html.touch) #tabsbar{height:max(var(--bar), 44px)} 
 .tabs-more{bottom:0;height:auto}
 .tabs-more,.tabs-more:hover,.tabs-more:active,.tabs-more:focus{background:var(--panel2);border:0}
 .tabs-more{border-bottom:1px solid var(--bd)!important}
@@ -3026,7 +3027,7 @@ dialog.modal:has([data-cmpdlg]){align-items:flex-start;padding-top:max(16px,6vh)
 #tabsbar{scroll-padding-inline:36px}
 
 /* Touch screens: the small tabs of Settings and the contracts' notice chip are a tap high too. */
-@media (pointer:coarse) and (any-hover:none){ .settabs.setsub .tab, #ctDueBtn{min-height:36px} }
+ :where(html.touch) .settabs.setsub .tab, :where(html.touch) #ctDueBtn{min-height:36px} 
 /* A contract's number stays on one line (LA-2024-117), beside the name or under it. */
 .ct-ref{white-space:nowrap}
 /* On a phone the row's icons take a line of their own: an empty slot does not push them in. */
@@ -3041,10 +3042,10 @@ dialog.modal:has([data-cmpdlg]){align-items:flex-start;padding-top:max(16px,6vh)
 /* A phone: the Settings tabs wrap rather than hide past the edge, and stay clear of the card's border. */
 @media (max-width:760px){ #setTabs .settabs, .settabs.ukinds{flex-wrap:wrap;overflow-x:visible;row-gap:2px} .settabs.ukinds{padding-right:12px} }
 /* Touch screens: a person's link and the rack's units are a tap high too. */
-@media (pointer:coarse) and (any-hover:none){
-  .obj.otabbed .of>button.of-person{padding:10px 0!important;margin:-10px 0!important}
-  .rack{--ru:40px}
-}
+
+  :where(html.touch) .obj.otabbed .of>button.of-person{padding:10px 0!important;margin:-10px 0!important}
+  :where(html.touch) .rack{--ru:40px}
+
 /* A stacked table's row of one cell across (a printers list still empty): the text, without a label column. */
 @media (max-width:760px){ table.stack>tbody>tr>td[colspan]{display:block} table.stack>tbody>tr>td[colspan]::before{content:none} }
 /* A rack on a phone: what is in it and its free units first, then the drawing, which is long at a tap's height a unit. */
@@ -3054,7 +3055,7 @@ table.ips th:last-child, table.ips td:last-child{padding-right:12px}
 /* Filters folded, a view without filters: the rail's room reads as the rail (its border), not as a cut-off toolbar. */
 @media (min-width:821px){ body.side-shut.noside #content{margin-left:calc(var(--railw) - 1px);border-left:1px solid var(--bd)} }
 /* Touch screens: a field's ⋯ menu is a tap wide too. */
-@media (pointer:coarse) and (any-hover:none){ .fm-slot, .fmenu{width:36px} .fmenu>.menu-btn{width:36px;height:36px} }
+ :where(html.touch) .fm-slot, :where(html.touch) .fmenu{width:36px} :where(html.touch) .fmenu>.menu-btn{width:36px;height:36px} 
 /* The licences as cards on a phone: each value after its label, read from the left; the name first. */
 .lic-use{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 @media (max-width:760px){ table.lic-table.stack>tbody>tr>td{text-align:left} table.lic-table.stack>tbody>tr>td.selcol{float:right;width:auto} table.lic-table.stack>tbody>tr>td.num:last-child{justify-items:end} table.lic-table.stack>tbody>tr>td>*{justify-self:start} table.lic-table.stack>tbody>tr>td.num:last-child>*{justify-self:end} table.lic-table.stack>tbody>tr>td:empty{display:none} }
@@ -3080,7 +3081,7 @@ table.ips th:last-child, table.ips td:last-child{padding-right:12px}
 /* A switch's port chip in the list opens its ports. */
 .chip.chip-go{cursor:pointer;border:0;height:auto;min-height:0;font:inherit;font-size:inherit}.chip.chip-go:hover{text-decoration:underline}
 .of>button.of-net{font-size:13px}
-@media (pointer:coarse) and (any-hover:none){ .sw-step button{min-width:40px} .chip.chip-go{min-height:36px;padding:0 10px} }
+ :where(html.touch) .sw-step button{min-width:40px} :where(html.touch) .chip.chip-go{min-height:36px;padding:0 10px} 
 .sw-hit>span{display:inline-flex;align-items:center;gap:6px}.sw-hit .tico{margin:0}
 .sw-card{justify-content:flex-start}
 .chip.chip-go{justify-self:start;width:max-content;max-width:100%;display:inline-flex}
@@ -3105,13 +3106,13 @@ table.ips .ip-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max
 @media (max-width:760px){ #objbar .tabs-cap{display:none} }
 /* Touch screens: the views bar's arrows, a dialog's close, a rack's device rows, a filter chip and a file button are a
    tap high or wide too. */
-@media (pointer:coarse) and (any-hover:none){
-  .tabs-more{width:36px}
-  .wc-close{min-width:36px;min-height:36px}
-  .rackside .rk-item{min-height:36px}
-  .fchip{height:36px;border-radius:18px}
-  label.btnlike{height:36px}
-}
+
+  :where(html.touch) .tabs-more{width:36px}
+  :where(html.touch) .wc-close{min-width:36px;min-height:36px}
+  :where(html.touch) .rackside .rk-item{min-height:36px}
+  :where(html.touch) .fchip{height:36px;border-radius:18px}
+  :where(html.touch) label.btnlike{height:36px}
+
 /* VLANs: the add row on the list's columns. */
 .lrow.vl.vl-add{border-bottom:0;border-top:1px solid var(--bd2)}
 .lrow.vl.vl-add>button{grid-column:span 2}
@@ -3120,7 +3121,7 @@ table.ips .ip-note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max
 #ovQuality .ov-row>span:nth-child(2) small{white-space:normal}
 /* A phone: a device's page keeps More beside its name when there is room; links in the IP list and port map are a tap high. */
 @media (max-width:760px){ #toolbar:has(>.obj-id)>.grow{flex:1 1 0;height:auto} }
-@media (pointer:coarse) and (any-hover:none){ table.ips td a.link, table.portmap td a.link{display:inline-flex;align-items:center;min-height:36px} }
+ :where(html.touch) table.ips td a.link, :where(html.touch) table.portmap td a.link{display:inline-flex;align-items:center;min-height:36px} 
 /* Dragging devices onto another type: the row's type icon is the handle; the types on the left show where it can go. */
 .drag-type{cursor:grab}.drag-type:active{cursor:grabbing}
 body.dragging-devices #typeList [data-type]:not([data-type=""]){outline:1px dashed var(--bd);outline-offset:-2px}

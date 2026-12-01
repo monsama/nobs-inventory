@@ -26,7 +26,8 @@ const open = async (opt, pin) => {
   const ctx = await browser.newContext(opt);
   await ctx.addInitScript(v => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-side-pin', v); } catch { /* none */ } }, pin);
   const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
-  await p.goto(base); await p.waitForSelector('#lgUser'); await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk'); await p.waitForSelector('#cards .lrow');
+  /* A finger taps (Playwright's click is a mouse, and the page goes compact for a mouse: js/touch-mode.js). */
+  await p.goto(base); await p.waitForSelector('#lgUser'); await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await (opt.hasTouch ? p.tap('#lgOk') : p.click('#lgOk')); await p.waitForSelector('#cards .lrow');
   return p;
 };
 try {

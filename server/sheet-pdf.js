@@ -37,9 +37,9 @@ export function sheetPdf(sheet, company = {}, { compress = true } = {}) {
        issued date and by on the right of the title. */
     let top = M;
     if (company.logo) {
-      try { doc.image(Buffer.from(company.logo.split(',')[1], 'base64'), M, M, { fit: [180, 48], align: 'left', valign: 'top' }); top = M + 58; } catch { top = M; }
+      try { doc.image(Buffer.from(company.logo.split(',')[1], 'base64'), M, M, { fit: [180, 48], align: 'left', valign: 'top' }); top = M + 66; } catch { top = M; }
     }
-    if (top === M) { nobsMark(doc, M, M, 34); top = M + 44; }
+    if (top === M) { nobsMark(doc, M, M, 34); top = M + 50; }
     doc.font('Helvetica').fontSize(10).fillColor('#444').text(company.name || 'NOBS Inventory', M, top, { width: W - 160 });
     doc.font('Helvetica-Bold').fontSize(20).fillColor('#111').text(title, M, top + 13, { width: W - 160 });
     doc.font('Helvetica').fontSize(9).fillColor('#444').text(`${t.issued(day(sheet.issued))}\n${t.by(sheet.by)}`, M + W - 150, top + 14, { width: 150, align: 'right' });
