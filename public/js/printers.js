@@ -47,6 +47,14 @@ export function realPrinters(list){
 /* The key a print queue is linked to its printer by: its name (a shared one's share name) as compared, so the queue on
    the print server and the same printer shared to the computers are one. */
 export const queueKey = p => printerKey(p && (p.kind === 'share' ? p.share : p.name));
+/* The AD queue of printer o: the one the AD sync put on it (o.adQueue), else one linked to it by hand since, from the
+   queues AD has (s.adPrintQueues), so its location shows before the next sync. */
+export function adQueueOf(o, adQueues = []){
+  if (o && o.adQueue) return o.adQueue;
+  const keys = o && Array.isArray(o.queues) ? o.queues : [];
+  const q = keys.length ? (Array.isArray(adQueues) ? adQueues : []).find(x => x && keys.includes(printerKey(x.name)) && x.location) : null;
+  return q ? { name: q.name, ...(q.server ? { server: q.server } : {}), location: q.location } : null;
+}
 /* A name as compared: lower case, without what Windows adds ("(WSD)", "(Copy 1)", "(redirected 2)") and without
    separators, so "Floor 2 Colour" is "floor2colour" wherever it is written. */
 export const printerKey = s => String(s || '').trim().replace(/\s*\((wsd|copy \d+|redirected[^)]*|\d+)\)\s*$/i, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -102,6 +110,32 @@ export const printerDevice = (p, pc, objs, rels) => printerMatch(p, pc, objs, re
 /* Every printer the computers use, once each: the printer device it stands for, or the printer itself where none was
    found (by its address, share, host or name), with the computers that use it and how. Printers of the inventory that
    no computer uses are listed too (users: []) once any computer has sent its printers. */
+/* For each printer device: the computers that use it, the names of its print queues (on the print server, or shared to
+   the computers), and the computers whose port names an old address of it. One pass, for a whole list. */
+export function printerUse(objs, rels, adQueues = []){
+  const out = new Map(), low = s => String(s || '').trim().toLowerCase();
+  const of = d => { if (!out.has(d.id)) out.set(d.id, { users: [], queues: [], stale: [] }); return out.get(d.id); };
+  for (const pc of objs) {
+    if (pc.status === 'retired' || !Array.isArray(pc.lsPrinters)) continue;
+    for (const p of pc.lsPrinters) {
+      const m = printerMatch(p, pc, objs, rels);
+      if (!m.d) continue;
+      const u = of(m.d), q = p.kind === 'share' ? p.share : p.kind !== 'usb' ? p.name : '';
+      if (!u.users.includes(pc)) u.users.push(pc);
+      if (q && !u.queues.some(x => low(x) === low(q))) u.queues.push(q);
+      if (m.stale) u.stale.push({ pc, ...m.stale });
+    }
+  }
+  for (const q of Array.isArray(adQueues) ? adQueues : []) {
+    const kind = q && printerKind(q.name, q.port);
+    if (!kind) continue;
+    const short = low(q.server).split('.')[0];
+    const server = short ? objs.find(o => o.status !== 'retired' && o.type !== 'printer' && low(o.name).split('.')[0] === short) || null : null;
+    const m = printerMatch({ name: q.name, port: q.port, ...kind }, server, objs, rels);
+    if (m.d) { const u = of(m.d); if (!u.queues.some(x => low(x) === low(q.name))) u.queues.push(q.name); }
+  }
+  return out;
+}
 /* adQueues: the print queues published in AD (s.adPrintQueues), listed too, so one Lansweeper does not see can be linked
    to its printer. */
 export function printerRows(objs, rels, adQueues = []){

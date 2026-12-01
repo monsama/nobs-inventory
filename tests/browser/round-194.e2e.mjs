@@ -52,11 +52,9 @@ try {
   assert.ok(await m.$eval('.rack .unit', e => e.getBoundingClientRect().height) >= 36, 'a rack unit is a tap high');
   assert.equal(await m.$eval('.rack .unit', e => getComputedStyle(e).touchAction), 'none', 'a finger drags a unit');
   assert.ok(await m.$eval('.rackside', s => s.getBoundingClientRect().top < document.querySelector('.rack').getBoundingClientRect().top), 'what is in the rack comes first');
-  //    licences are cards within their box; an empty printers list says so without a label column
+  //    licences are cards within their box (the printers list of Network is gone: printers are in Devices, 0.9.209)
   await go(m, 'sw'); await m.waitForSelector('.lic-table');
   assert.equal(await m.$eval('.lic-table', t => t.getBoundingClientRect().right <= t.closest('.panelbox').getBoundingClientRect().right), true, 'the licences fit their box');
-  await go(m, 'prn'); await m.waitForSelector('#view td[colspan]');
-  assert.equal(await m.$eval('#view td[colspan]', e => getComputedStyle(e).display), 'block');
   await m.evaluate(async () => (await import('/js/02-views.js')).openObj('pa')); await m.waitForSelector('[data-showperson]');
   assert.ok(await m.$eval('[data-showperson]', e => e.getBoundingClientRect().height) >= 36, 'the user is a tap high');
   await m.evaluate(async () => (await import('/js/04-settings.js')).openSettings()); await m.waitForSelector('#setTabs .tab');

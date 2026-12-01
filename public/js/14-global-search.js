@@ -9,7 +9,7 @@ import { newObjModal } from './05-new-object.js';
 import { importCsvModal } from './views-csv.js';
 import { clearConfirm } from './server-save.js';
 import { handOutToModal, signInOnly } from './27-handout.js';
-import { openObj, tabAllowed } from './02-views.js';
+import { openObj, resetFilters, tabAllowed } from './02-views.js';
 import { render } from './07-render.js';
 import { showDevicesOf } from './settings-users.js';
 import { restoreView } from './views-saved.js';
@@ -44,7 +44,7 @@ const ACTIONS = [
   ['Start an inventory check', 'stocktake count audit verify', true, goTab('stocktake')],
   ['Go to the Overview', 'dashboard home summary', false, goTab('overview')],
   ['Go to IP addresses', 'ip list addresses static dhcp free', false, goTab('ips')],
-  ['Go to Printers', 'printers print server shared usb toner', false, goTab('prn')],
+  ['Go to Printers', 'printers print server print queue shared usb toner', false, () => { resetFilters(); st.scope = null; st.type = 'printer'; st.tab = 'cards'; render(); }],
   ['Go to Floor plans', 'plan map building floor', false, goTab('plans')],
   ['Go to Ports', 'switch ports patch network', false, goTab('net')],
   ['Go to Racks', 'rack cabinet units', false, goTab('rack')],

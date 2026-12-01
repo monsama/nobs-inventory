@@ -10,7 +10,6 @@ import { renderContacts } from './11-contacts.js';
 import { renderOverview } from './10-overview.js';
 import { renderMine, renderStocktake } from './22-stocktake.js';
 import { renderIps } from './views-ips.js';
-import { renderPrinters } from './views-printers.js';
 import { FIXED_TABS, placeSide, closeObjTab, enterCheck, tabAllowed, renderCards, renderFilterBar, renderMap, renderPorts, renderSide, renderTable, renderTabs, viewSwitch } from './02-views.js';
 import { renderObj, renderRack, renderSoftware } from './03-object-modals.js';
 import { closeModal, modal } from './19-modal.js';
@@ -28,7 +27,7 @@ export * from './signin.js';
 /* The tabs without the left bar: it is there only where its filters act on what is shown (the device lists, the floor
    plans, the IP addresses), so a bar that changes nothing is never shown; Racks, Ports and Printers have their own
    pickers. Shown or not, its open or folded state is one for the whole app. */
-const NO_SIDE = ['mine', 'overview', 'contracts', 'contacts', 'stocktake', 'sw', 'net', 'prn', 'rack'];
+const NO_SIDE = ['mine', 'overview', 'contracts', 'contacts', 'stocktake', 'sw', 'net', 'rack'];
 let lastSbw = -1;
 /* save: false only redraws, without looking for unsaved changes. The tab picks the view; any other tab is a device. */
 /* A redraw asked for while one runs (a field left as the page is drawn again fires its own save and redraw) waits for it
@@ -37,6 +36,8 @@ let drawing = false, drawAgain = null;
 export function render(opts = {}){
   if (drawing){ drawAgain = { save: (drawAgain ? drawAgain.save : false) || opts.save !== false }; return; }
   drawing = true;
+  /* Network → Printers is gone (0.9.209): a link or a saved view to it shows the printers in Devices. */
+  if (st.tab === 'prn'){ st.tab = 'cards'; st.type = 'printer'; }
   try { withDrawCache(() => renderNow(opts)); }
   finally { drawing = false; }
   if (drawAgain){ const again = drawAgain; drawAgain = null; render(again); }
@@ -67,7 +68,6 @@ function renderNow({ save = true } = {}){
   else if (st.tab === 'plans') renderPlans();
   else if (st.tab === 'net') renderPorts();
   else if (st.tab === 'ips') renderIps();
-  else if (st.tab === 'prn') renderPrinters();
   else if (st.tab === 'rack') renderRack();
   else if (st.tab === 'sw') renderSoftware();
   else if (st.tab === 'contracts') renderContracts();
