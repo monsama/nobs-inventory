@@ -7,7 +7,7 @@
    fills the field (the cell says so before). The user opens Hand out, Retired the Retire dialog, In stock with somebody
    Take back, as from the List's pencil. A single click on a cell still opens the device, a moment later. */
 import { attachedIds } from './follow-host.js';
-import { $, MODELS, STATUS, byId, feedLinked, feedOwns, fieldFixed, hist, markHand, now, objs, pickHand, rels, restoreSnapshot, setByHand, snapshot, toastUndo } from './01-core.js';
+import { $, MODELS, STATUS, byId, esc, feedLinked, feedOwns, fieldFixed, hist, markHand, now, objs, pickHand, rels, restoreSnapshot, setByHand, snapshot, toastUndo } from './01-core.js';
 import { isAdmin, rackLocFollow, who } from './04-settings.js';
 import { queueServerSave } from './07-render.js';
 import { num } from './09-costs.js';
@@ -67,7 +67,8 @@ function startEdit(td){
   if (k === 'user'){ handOutModal([o.id]); return; }
   editing = { td, o, k, f };
   const owner = ownerOf(o, k);
-  const ctl = fieldCtl(o, f, 'te_').replace(/<(input|select) /, `<$1 aria-label="${f[1].replace(/["<>&]/g, '')} of ${o.name.replace(/["<>&]/g, '')}" `);
+  /* A function as the replacement: a name with $` or $& in it is taken as written, not as a pattern. */
+  const ctl = fieldCtl(o, f, 'te_').replace(/<(input|select) /, (_, tag) => `<${tag} aria-label="${esc(`${f[1]} of ${o.name}`)}" `);
   td.classList.add('te-on');
   td.innerHTML = String(html`<div class="te-box">${rawHtml(ctl)}${owner ? html`<span class="te-note">${SOURCE_LABEL[owner] || owner} fills this: a value set here is kept from it</span>` : ''}<span class="te-msg" role="alert" hidden></span></div>`);
   const c = /** @type {HTMLInputElement|HTMLSelectElement} */ (td.querySelector('input:not(.df-native):not([type="hidden"]), select'));

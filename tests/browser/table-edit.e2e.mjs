@@ -22,6 +22,7 @@ saveState(db, { ...s0, locs: ['Bern / IT', 'Bern / Lager'], history: {},
     { id: 'a', code: 'INV-1', type: 'pc', name: 'PC-A', status: 'active', loc: 'Bern / IT', model: 'OptiPlex 7000', serial: 'SN-A', ip: '10.0.0.10' },
     { id: 'b', code: 'INV-2', type: 'pc', name: 'PC-B', status: 'active', loc: 'Bern / IT', serial: 'SN-B', ip: '10.0.0.11' },
     { id: 'c', code: 'INV-3', type: 'monitor', name: 'MON-C', status: 'active', loc: 'Bern / IT' },
+    { id: 'd', code: 'INV-4', type: 'pc', name: 'PC$`D$&', status: 'active', loc: 'Bern / IT', model: 'M-1' },
   ], rels: [] });
 setPassword(db, 'u-v', 'verapass12345');
 const server = await new Promise(r => { const x = createApp({ db }).listen(0, '127.0.0.1', () => r(x)); });
@@ -62,6 +63,11 @@ try {
   await p.click('#toast button');   // Undo
   await storedBy(() => loadState(db), s => s.objs.find(o => o.id === 'a').model === 'OptiPlex 7000');
 
+  //    a name with $` or $& in it: the control is whole, with the value in it
+  await cell(p, 'd', 'model').dblclick();
+  assert.equal(await cell(p, 'd', 'model').locator('input').inputValue(), 'M-1');
+  assert.equal(await cell(p, 'd', 'model').locator('input').getAttribute('aria-label'), 'Model of PC$`D$&');
+  await p.keyboard.press('Escape');
   // 2. Esc puts the value back; nothing saved
   await cell(p, 'a', 'serial').dblclick();
   await cell(p, 'a', 'serial').locator('input').fill('CHANGED');
