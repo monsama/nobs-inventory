@@ -101,7 +101,7 @@ $('#bellPop').addEventListener('click', e => {
 });
 
 /* A link inside a row or card (a device's web interface) opens itself, not the device. */
-document.addEventListener('click', e => { const t = evEl(e).closest('[data-open]'); if (t && !evEl(e).closest('[data-close]') && !evEl(e).closest('a[href]') && !evEl(e).closest('.fsrc')){ if (t.dataset.openTab){ st.objTab = t.dataset.openTab; st.objTabFor = t.dataset.open; } openObj(t.dataset.open); } });
+document.addEventListener('click', e => { const t = evEl(e).closest('[data-open]'); if (t && !evEl(e).closest('[data-close]') && !evEl(e).closest('a[href]') && !evEl(e).closest('.fsrc') && !evEl(e).closest('.te-on')){ if (t.dataset.openTab){ st.objTab = t.dataset.openTab; st.objTabFor = t.dataset.open; } openObj(t.dataset.open); } });
 
 /* ---------- tables: columns can be resized and moved ----------
    The order and widths of each table are kept by its place (tab and position), in the browser. */

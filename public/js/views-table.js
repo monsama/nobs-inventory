@@ -19,6 +19,7 @@ import { remapTable } from './saved-views.js';
 import { bindPrintMenu, moreBtnAttrs, printItems } from './print-view.js';
 import { html, rawHtml } from './html.js';
 import { waitReason } from './15-review.js';
+import { bindTableEdit, editableCell } from './table-edit.js';
 /* ---------- table ---------- */
 /* The columns of the objects table. Name always shows; the others can be hidden from the Columns menu. */
 export const TABLE_COLS = [
@@ -280,7 +281,7 @@ export function renderTable(){
   $('#view').innerHTML = html`<div class="gridwrap"><table class="grid" data-data="1"><thead><tr>
     <th data-w="52" data-pin="1" class="selcol"><input type="checkbox" id="selAll" aria-label="Select all shown rows" style="height:auto"></th>
     ${shown.map(c => html`<th data-ck="${c.k}" data-w="${c.w || 140}"${c.k === 'code' || c.k === 'name' ? html` data-pin="1"` : ''}>${c.label}</th>`)}</tr></thead><tbody>
-    ${rowsOf.map(o => html`<tr data-open="${o.id}"><td class="selcol"><input type="checkbox" data-sel="${o.id}" ${st.bulk.has(o.id) ? 'checked' : ''} aria-label="Select ${o.name}" style="height:auto"></td>${shown.map(c => rawHtml(withSource(o, c, c.cell(o, idx))))}</tr>`)}
+    ${rowsOf.map(o => html`<tr data-open="${o.id}"><td class="selcol"><input type="checkbox" data-sel="${o.id}" ${st.bulk.has(o.id) ? 'checked' : ''} aria-label="Select ${o.name}" style="height:auto"></td>${shown.map(c => rawHtml(editableCell(o, c.k, withSource(o, c, c.cell(o, idx)))))}</tr>`)}
     </tbody></table>${list.length ? '' : rawHtml(hiddenHits())}${cut ? html`<div class="more-rows"><span class="muted">Showing the first ${SHOW_FIRST} of ${list.length} rows. Search or filter a column to narrow them down.</span><button id="tableAll">Show all ${list.length}</button></div>` : ''}</div>`;
   const ta = $('#tableAll'); if (ta) ta.onclick = () => { st.tableAll = viewSig(); renderTable(); };
   bindHiddenHits();
@@ -303,6 +304,8 @@ export function renderTable(){
   /* Ticking it selects every row shown; ticking it again, when they are all selected, clears them. */
   all.onchange = () => { const ids = rowIds(), on = ids.every(id => st.bulk.has(id)); ids.forEach(id => on ? st.bulk.delete(id) : st.bulk.add(id)); keepScroll(renderTable); };
   QFIX = !n && fix && list.length ? { n: list.length, select: () => { list.forEach(o => st.bulk.add(o.id)); renderTable(); const c = $('#' + fix[1]); if (c) c.focus(); } } : null;
+  /* A field edited in its cell (admins): double-click, Enter or F2, a long press on a touch screen. */
+  bindTableEdit(() => keepScroll(renderTable));
   renderFilterBar();
 }
 
