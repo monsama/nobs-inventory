@@ -341,9 +341,9 @@ export function renderCardsBody(){
   }));
   if (!pend) fitColumns();
   const b = $('#cardsAll'); if (b) b.onclick = () => { st.cardsAll = viewSig(); renderCards(); };
-  $('#view').querySelectorAll('[data-csort]').forEach(h => h.addEventListener('click', e => { e.stopPropagation(); sortBy(h.dataset.csort); renderCards(); const again = $(`#view [data-csort="${h.dataset.csort}"]`); if (again) again.focus(); }));
+  $('#view').querySelectorAll('[data-csort]').forEach(h => h.addEventListener('click', e => { e.stopPropagation(); sortBy(h.dataset.csort); renderCards(); const again = $(`#view [data-csort="${h.dataset.csort}"]`); if (again) again.focus({ preventScroll: true }); }));
   $('#view').querySelectorAll('.grphdr').forEach(h => {
-    const toggle = () => { const k = st.cardsGroup + ':' + h.dataset.grp; st.groupsClosed[k] = !st.groupsClosed[k]; renderCards(); const again = $(`#view .grphdr[data-grp="${CSS.escape(h.dataset.grp)}"]`); if (again) again.focus(); };
+    const toggle = () => { const k = st.cardsGroup + ':' + h.dataset.grp; st.groupsClosed[k] = !st.groupsClosed[k]; renderCards(); const again = $(`#view .grphdr[data-grp="${CSS.escape(h.dataset.grp)}"]`); if (again) again.focus({ preventScroll: true }); };
     h.addEventListener('click', toggle);
     h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
   });

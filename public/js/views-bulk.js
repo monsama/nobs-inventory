@@ -123,7 +123,7 @@ document.addEventListener('click', e => {
   st.bulk = st.bulk && st.bulk.size ? new Set() : new Set(filtered().map(o => o.id));
   keepScroll(renderCards);
   /* The list is drawn again: the focus goes back to the tick that was pressed. */
-  const again = $(inBar ? '#toolbar [data-pickall]' : '#view [data-pickall]'); if (again) again.focus();
+  const again = $(inBar ? '#toolbar [data-pickall]' : '#view [data-pickall]'); if (again) again.focus({ preventScroll: true });
 }, true);
 document.addEventListener('click', e => {
   const card = evEl(e).closest && evEl(e).closest('#view .card[data-open]'); if (!card || evEl(e).closest('[data-rvc]')) return;
@@ -139,8 +139,9 @@ document.addEventListener('click', e => {
   lastPick = id;
   const onTick = !!tick;
   keepScroll(renderCards);
-  /* Back to the row's tick (or its name) after the list is drawn again, so the keyboard keeps its place. */
-  const row = $(`#view .card[data-open="${CSS.escape(id)}"]`), f = row && row.querySelector(onTick ? '.cardtick' : '.card-open'); if (f) f.focus();
+  /* Back to the row's tick (or its name) after the list is drawn again, so the keyboard keeps its place. Without scrolling:
+     the rows not drawn yet count with an estimated height, and a scroll to the focus by it would move the list away. */
+  const row = $(`#view .card[data-open="${CSS.escape(id)}"]`), f = row && row.querySelector(onTick ? '.cardtick' : '.card-open'); if (f) f.focus({ preventScroll: true });
 }, true);
 /* Ctrl (⌘) + A in Cards or the Table picks every device shown (in the Table, the rows its column filters leave); Escape
    takes the pick back. Not while typing or in a dialog, where they keep their usual meaning. */
