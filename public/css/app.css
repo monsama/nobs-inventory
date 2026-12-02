@@ -261,7 +261,7 @@ a.btnlike{text-decoration:none;gap:6px}
 .lrows{display:flex;flex-direction:column}
 .lrow{display:grid;grid-template-columns:minmax(0,1fr) 64px 92px;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--bd2)}
 /* Rows out of sight are not laid out or painted until scrolled near: a list of thousands draws as fast as a short one. */
-#cards article.card.lrow{content-visibility:auto;contain-intrinsic-size:auto 37px}
+#cards article.card.lrow{content-visibility:auto;contain-intrinsic-size:auto 44px}
 .lrow.room{grid-template-columns:120px minmax(0,1fr) 64px 92px}
 .lrow.room.site-first:not(:first-child){border-top:1px solid var(--bd)}   /* a new site starts its group */
 /* Column headers look the same in every table: plain bold text on the header shade. Capitals are for title bars. */
