@@ -86,6 +86,12 @@ async function printSheet(sh){
     @media screen{#printHost{display:none}}
     @media print{body>:not(#printHost){display:none!important}body{background:#fff!important}}</style>${sheetHtml(sh, svg, { stamp: printedAt() })}`);
   document.body.appendChild(host);
+  /* The company's logo is an image: printed before it is loaded (the first time, before the browser keeps it), the sheet
+     would have none. Printed once it is there, or after 3 seconds at most. */
+  await Promise.race([
+    Promise.all([...host.querySelectorAll('img')].map(i => i.decode().catch(() => {}))),
+    new Promise(r => setTimeout(r, 3000)),
+  ]);
   const done = () => { host.remove(); window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
   window.print();

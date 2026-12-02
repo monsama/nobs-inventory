@@ -28,7 +28,7 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true });
 await ctx.addInitScript(() => {
   try { localStorage.setItem('ni-started', '1'); } catch { /* none in previews */ }
-  window.print = () => { window.__printed = (document.getElementById('printHost') || {}).innerHTML || ''; };
+  window.print = () => { const h = document.getElementById('printHost'); window.__printed = (h || {}).innerHTML || ''; window.__logoReady = [...(h ? h.querySelectorAll('img') : [])].map(i => i.complete && i.naturalWidth > 0); };
 });
 const page = await ctx.newPage();
 page.on('dialog', d => d.accept());
@@ -52,10 +52,16 @@ try {
   await page.locator('#coName').press('Escape');
   assert.equal(await page.inputValue('#coName'), 'Example AG', 'Escape went back to the value before the save');
   await page.locator('#coName').press('Tab');
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80"><rect width="240" height="80" fill="#c00"/></svg>';
+  /* A logo with detail, as a real one: its PNG takes a moment to load (a plain one would be there at once). */
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="200"><rect width="600" height="200" fill="#c00"/>${Array.from({ length: 12000 }, (_, i) => `<rect x="${(i * 37) % 598}" y="${(i * 53) % 198}" width="2" height="2" fill="hsl(${(i * 47) % 360},80%,${30 + (i * 13) % 50}%)"/>`).join('')}</svg>`;
   await page.setInputFiles('#coFile', { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
   await page.waitForSelector('.company-logo img');
   assert.match(await page.getAttribute('.company-logo img', 'src'), /^data:image\/png;base64,/);
+  /* The app opened again: the first sheet is printed with a logo the page has not shown yet (it was printed without). */
+  for (let i = 0; i < 50 && !((loadState(db).company || {}).logo); i++) await page.waitForTimeout(100);
+  /* Through another site, so the page is in a new browser process: a reload would keep the logo loaded in memory. */
+  await page.goto(base.replace('127.0.0.1', 'localhost') + '/'); await page.goto(base + '/'); await page.waitForSelector('.card');
+  if (!(await page.locator('#setPane').count())) await page.click('#setBtn');
   await openSetTab(page, 'users');
   const row = page.locator('#setUsers tr', { hasText: 'Anna Muster' });
   await row.locator('.umenu > .menu-btn').click(); await row.locator('[data-sheet]').click();
@@ -74,6 +80,8 @@ try {
   const printed = await page.evaluate(() => window.__printed);
   for (const t of [pw, 'Anna Muster', 'Logistik', 'amuster', 'SN-LAT-1', 'MON-001', 'Desk 4, first floor', 'signature', 'Example AG', 'data:image/png;base64,']) assert.ok(printed.includes(t), 'printed sheet lacks ' + t);
   assert.ok(!printed.includes('NOBS Inventory'), 'the company replaces NOBS Inventory on the sheet');
+  /* The logo is loaded when the browser prints, also the first time (it was printed without it before). */
+  assert.deepEqual(await page.evaluate(() => window.__logoReady), [true], 'the logo is loaded before printing');
   assert.ok(!printed.includes('OTHER-PC'));
   assert.equal(await page.locator('[data-sprint]').count(), 1, 'the sheet is kept');
   assert.match(await page.textContent('#mdl'), /On the sheet until/);
