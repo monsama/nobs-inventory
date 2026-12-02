@@ -5,12 +5,12 @@
    the row. Saved as on the device page: checked first (a day, an amount, an address, an address or serial number
    another device has), an edit by hand with a line in the device's history and Undo, and kept from the syncs where one
    fills the field (the cell says so before). The user opens Hand out, Retired the Retire dialog, In stock with somebody
-   Take back, as from the List's pencil. A single click on a cell still opens the device, a moment later. */
+   Take back, as from the List's pencil. A single click on a cell still opens the device, a moment later (as long as a double-click may take). */
 import { attachedIds } from './follow-host.js';
-import { $, MODELS, STATUS, byId, esc, feedLinked, feedOwns, fieldFixed, hist, markHand, now, objs, pickHand, rels, restoreSnapshot, setByHand, snapshot, toastUndo } from './01-core.js';
+import { $, MODELS, STATUS, byId, esc, st, feedLinked, feedOwns, fieldFixed, hist, markHand, now, objs, pickHand, rels, restoreSnapshot, setByHand, snapshot, toastUndo } from './01-core.js';
 import { isAdmin, rackLocFollow, who } from './04-settings.js';
 import { queueServerSave } from './07-render.js';
-import { num } from './09-costs.js';
+import { money, num } from './09-costs.js';
 import { fieldCtl, ipClash, typeFieldsOf } from './17-fields.js';
 import { openObj } from './02-views.js';
 import { retireModal } from './03-object-modals.js';
@@ -42,7 +42,12 @@ const ownerOf = (o, k) => {
   return fixed && fixed !== 'hand' ? fixed : feedOwns(o, k) ? 'ls' : 'graph';
 };
 /* The cell's HTML with what makes it editable for an admin: its field and a place in the keys (not in the Tab order). */
-export const editableCell = (o, k, cellHtml) => isAdmin() && cellField(o, k) ? String(cellHtml).replace(/^<td\b/, `<td data-ek="${k}" tabindex="-1"`) : String(cellHtml);
+export const editableCell = (o, k, cellHtml) => {
+  const h = String(cellHtml);
+  if (!isAdmin() || !cellField(o, k)) return h;
+  const tip = /^<td\b[^>]*\btitle=/.test(h) ? '' : ' title="Double-click to edit"';
+  return h.replace(/^<td\b/, `<td data-ek="${k}" tabindex="-1"${tip}`);
+};
 
 let editing = null;       /* { td, o, k, f } while a cell is edited */
 let clickTimer = 0;       /* a click on a cell opens the device a moment later, unless a second one comes */
@@ -53,11 +58,29 @@ const cellOf = (id, k) => /** @type {HTMLElement|null} */ (document.querySelecto
 const cellsInRow = td => /** @type {HTMLElement[]} */ ([...td.closest('tr').querySelectorAll('td[data-ek]')]);
 const close = (focusId = null, focusK = null) => {
   editing = null;
+  /* Only while the Table is shown: one left meanwhile (a device opened, another view) is not drawn over. */
+  if (st.tab !== 'table') return;
   redraw();
   const c = focusId && cellOf(focusId, focusK); if (c) c.focus({ preventScroll: true });
 };
-const say = (td, msg) => { const m = td.querySelector('.te-msg'); if (m){ m.textContent = msg; m.hidden = !msg; } };
+const say = (td, msg) => {
+  const m = /** @type {HTMLElement|null} */ (td.querySelector('.te-msg'));
+  if (!m) return;
+  m.textContent = msg; m.hidden = !msg; m.classList.remove('up');
+  /* Under the cell, or above it when the table ends below it (the last rows). */
+  const wrap = td.closest('.gridwrap'), r = m.getBoundingClientRect();
+  if (msg && wrap && r.bottom > wrap.getBoundingClientRect().bottom) m.classList.add('up');
+};
 
+/* Scrolls the table so the cell is in full view: not under the pinned columns on the left, not past the right edge. */
+function intoView(td){
+  const wrap = /** @type {HTMLElement|null} */ (td.closest('.gridwrap'));
+  if (!wrap) return;
+  const r = td.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+  const pinned = Math.max(w.left, ...[...td.closest('tr').querySelectorAll('td.pinned, td.selcol, td[data-pinned]')].map(x => x.getBoundingClientRect().right), ...[...wrap.querySelectorAll('thead th[data-pin]')].map(x => x.getBoundingClientRect().right));
+  if (r.left < pinned) wrap.scrollLeft -= pinned - r.left + 4;
+  else if (r.right > w.right) wrap.scrollLeft += Math.min(r.right - w.right + 4, r.left - pinned - 4);
+}
 /* The editor in the cell. */
 function startEdit(td){
   const o = byId(td.closest('tr').dataset.open), k = td.dataset.ek, f = cellField(o, k);
@@ -66,6 +89,7 @@ function startEdit(td){
   clearTimeout(clickTimer);
   if (k === 'user'){ handOutModal([o.id]); return; }
   editing = { td, o, k, f };
+  intoView(td);
   const owner = ownerOf(o, k);
   /* A function as the replacement: a name with $` or $& in it is taken as written, not as a pattern. */
   const ctl = fieldCtl(o, f, 'te_').replace(/<(input|select) /, (_, tag) => `<${tag} aria-label="${esc(`${f[1]} of ${o.name}`)}" `);
@@ -98,7 +122,7 @@ function commit(then = ''){
   const { td, o, k, f } = editing;
   const c = /** @type {HTMLInputElement|HTMLSelectElement} */ (td.querySelector('input:not(.df-native):not([type="hidden"]), select'));
   const go = () => {
-    const cells = cellsInRow(td), i = cells.indexOf(td), to = then === 'next' ? cells[i + 1] : then === 'prev' ? cells[i - 1] : null, tk = to && to.dataset.ek;
+    const cells = cellsInRow(td).filter(x => x === td || x.dataset.ek !== 'user'), i = cells.indexOf(td), to = then === 'next' ? cells[i + 1] : then === 'prev' ? cells[i - 1] : null, tk = to && to.dataset.ek;
     close(o.id, tk || k);
     if (tk){ const again = cellOf(o.id, tk); if (again) startEdit(again); }
   };
@@ -127,11 +151,12 @@ function commit(then = ''){
 }
 /* As the device page saves a field: kept from the sync that fills it, one history line with both values, Undo. */
 function save(o, k, f, to, apply){
-  const snap = snapshot([o]), from = o[k], kept = !!ownerOf(o, k);
+  /* A rack moved takes its devices along (rackLocFollow): Undo puts them back too. */
+  const snap = snapshot(k === 'loc' && o.type === 'rack' ? [o, ...objs.filter(x => x.rack === o.id)] : [o]), from = o[k], kept = !!ownerOf(o, k);
   if (k !== 'status') setByHand(o, k, to);
   apply();
   o.handAt = new Date().toISOString();
-  const shown = v => k === 'status' && STATUS[v] ? STATUS[v].label : SHOWN_DAY(v);
+  const shown = v => k === 'status' && STATUS[v] ? STATUS[v].label : k === 'price' && typeof v === 'number' ? money(v).replace(/&nbsp;|&#160;/g, ' ') : SHOWN_DAY(v);
   const msg = editText(f[1], shown(from), shown(o[k]));
   hist(o, now(), `${msg} by ${who()} (Table)${kept ? ' · kept from the syncs' : ''}`, fieldNote(k, from, o[k]));
   queueServerSave();
@@ -141,6 +166,7 @@ function save(o, k, f, to, apply){
 /* Binds the Table drawn by draw (the Table's own render, which keeps the scroll). Called each time it is drawn. */
 export function bindTableEdit(draw){
   redraw = draw;
+  if (editing && !editing.td.isConnected) editing = null;
   const table = $('#view table.grid');
   if (!table || !isAdmin()) return;
   table.addEventListener('dblclick', e => {
@@ -150,11 +176,14 @@ export function bindTableEdit(draw){
   });
   table.addEventListener('keydown', e => {
     const t = /** @type {HTMLElement} */ (e.target), td = /** @type {HTMLElement|null} */ (t.closest('td[data-ek]'));
+    /* From a row's name (a stop of the Tab key), the arrow to the right goes into its cells. */
+    if (!td && e.key === 'ArrowRight' && t.matches('a.rowopen')){ const first = /** @type {HTMLElement|null} */ (t.closest('tr').querySelector('td[data-ek]')); if (first){ e.preventDefault(); first.focus(); } return; }
     if (!td) return;
     if (td.classList.contains('te-on')){
       /* In the editor: Enter saves (also from a list), Esc puts it back, Tab goes on. A date's or a combo's own popup
          keeps its keys while it is open. */
-      if (t.closest('[popover]:popover-open, .combo-list') || td.querySelector('.combo-list:not([hidden])')) return;
+      const list = td.querySelector('.combo-list:not([hidden])');
+      if (t.closest('[popover]:popover-open, .combo-list') || (list && (e.key === 'Escape' || (e.key === 'Enter' && list.querySelector('li.active'))))) return;
       if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); const o = editing && editing.o, k = editing && editing.k; close(o && o.id, k); }
       else if (e.key === 'Enter'){ e.preventDefault(); e.stopPropagation(); commit(); }
       else if (e.key === 'Tab'){ e.preventDefault(); commit(e.shiftKey ? 'prev' : 'next'); }
@@ -167,7 +196,7 @@ export function bindTableEdit(draw){
     e.preventDefault();
     const row = td.closest('tr'), cells = cellsInRow(td);
     /** @type {HTMLElement|null} */ let to = null;
-    if (move[1]) to = cells[cells.indexOf(td) + move[1]];
+    if (move[1]) to = cells[cells.indexOf(td) + move[1]] || (move[1] < 0 ? /** @type {HTMLElement|null} */ (row.querySelector('a.rowopen')) : null);
     else { let r = move[0] > 0 ? row.nextElementSibling : row.previousElementSibling; while (r && !to){ to = /** @type {HTMLElement|null} */ (r.querySelector(`td[data-ek="${td.dataset.ek}"]`)); if (!to) r = move[0] > 0 ? r.nextElementSibling : r.previousElementSibling; } }
     if (to) to.focus();
   });
@@ -178,6 +207,8 @@ export function bindTableEdit(draw){
     if (!td.contains(/** @type {Node} */ (e.target))) return;
     setTimeout(() => {
       if (!editing || editing.td !== td) return;
+      /* The cell was drawn away meanwhile (the Table drawn again, another view): the edit is dropped, not saved half typed. */
+      if (!td.isConnected){ editing = null; return; }
       const a = document.activeElement;
       if (a && (td.contains(a) || a.closest('[popover], .combo-list, .df-pop'))) return;
       commit();
@@ -186,6 +217,7 @@ export function bindTableEdit(draw){
   /* A long press on a touch screen edits the cell. */
   /** @type {number} */ let press = 0;
   table.addEventListener('pointerdown', e => {
+    pressed = false;
     if (e.pointerType !== 'touch') return;
     const td = /** @type {HTMLElement} */ (e.target).closest('td[data-ek]');
     if (!td || td.classList.contains('te-on')) return;
@@ -199,16 +231,17 @@ export function bindTableEdit(draw){
 document.addEventListener('click', e => {
   const t = /** @type {HTMLElement} */ (e.target), td = /** @type {HTMLElement|null} */ (t && t.closest && t.closest('#view table.grid td[data-ek]'));
   if (!td || !isAdmin()) return;
+  /* The click that ends a long press (which opened the editor) does nothing more. */
+  if (pressed){ pressed = false; return; }
   /* In the editor: its own controls (a list's entries, the date's calendar) take the click; the device is not opened
      (06-topbar.js leaves an open editor alone). */
   if (td.classList.contains('te-on')) return;
   /* What is in the cell besides its value keeps its own click: a link, a button, the source mark that opens its picker. */
   if (t.closest('a[href], a.link, button, input, select, .fsrc, [role="button"]')) return;
   e.stopImmediatePropagation();
-  if (pressed){ pressed = false; return; }
   td.focus({ preventScroll: true });
   clearTimeout(clickTimer);
   const id = td.closest('tr').dataset.open;
   if (e.detail > 1) return;
-  clickTimer = window.setTimeout(() => { if (!editing) openObj(id); }, 250);
+  clickTimer = window.setTimeout(() => { if (!editing) openObj(id); }, 450);
 }, true);

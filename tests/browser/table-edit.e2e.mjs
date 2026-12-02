@@ -131,12 +131,60 @@ try {
   await p.keyboard.press('Escape'); await until(p, () => !document.querySelector('#hoQ'));
 
   // 6. the keys: Enter on a cell edits it, the arrows go from cell to cell
+  assert.equal(await cell(p, 'a', 'invoice').getAttribute('title'), 'Double-click to edit', 'a cell says it can be edited');
+  //    from a row's name (a stop of the Tab key) the arrow to the right goes into its cells, and back to the left
+  await p.focus('table.grid tr[data-open="a"] a.rowopen');
+  await p.keyboard.press('ArrowRight');
+  assert.equal(await p.evaluate(() => document.activeElement.dataset.ek), await p.evaluate(() => document.querySelector('table.grid tr[data-open="a"] td[data-ek]').dataset.ek));
+  await p.keyboard.press('ArrowLeft');
+  assert.equal(await p.evaluate(() => document.activeElement.matches('a.rowopen')), true);
   await p.evaluate(() => document.querySelector('table.grid tr[data-open="a"] td[data-ek="model"]').focus());
   await p.keyboard.press('ArrowDown');
   assert.equal(await p.evaluate(() => [document.activeElement.closest('tr').dataset.open, document.activeElement.dataset.ek].join()), 'b,model');
   await p.keyboard.press('Enter');
   await cell(p, 'b', 'model').locator('input').waitFor();
   await p.keyboard.press('Escape');
+
+  //    Tab from the location goes on to the status, past the user (Hand out is a dialog)
+  await cell(p, 'a', 'loc').dblclick();
+  await cell(p, 'a', 'loc').locator('select').press('Tab');
+  await until(p, () => document.querySelector('td.te-on') && document.querySelector('td.te-on').dataset.ek === 'status');
+  assert.equal(await p.locator('#hoQ').count(), 0);
+  await p.keyboard.press('Escape'); await until(p, () => !document.querySelector('td.te-on'));
+  //    the model's suggestions open while typing: Enter with none chosen saves what is typed
+  await cell(p, 'b', 'model').dblclick();
+  await cell(p, 'b', 'model').locator('input').fill('');
+  await cell(p, 'b', 'model').locator('input').type('Opti');
+  await cell(p, 'b', 'model').locator('input').press('Enter');
+  await storedBy(() => loadState(db), st => st.objs.find(o => o.id === 'b').model === 'Opti');
+  await until(p, () => !document.querySelector('td.te-on'));
+  //    the Table drawn again from elsewhere while a cell is edited: the edit is dropped (not saved half typed), and the
+  //    next one works
+  await cell(p, 'b', 'invoice').dblclick();
+  await cell(p, 'b', 'invoice').locator('input').fill('HALF');
+  await p.evaluate(async () => (await import('/js/07-render.js')).render());
+  await p.waitForTimeout(300);
+  assert.notEqual(obj('b').invoice, 'HALF');
+  await cell(p, 'b', 'invoice').dblclick();
+  await cell(p, 'b', 'invoice').locator('input').waitFor();
+  await p.keyboard.press('Escape'); await until(p, () => !document.querySelector('td.te-on'));
+  //    a rack moved: Undo puts the devices in it back too
+  const rk = await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.objs.push({ id: 'rk', code: 'INV-9', type: 'rack', name: 'RACK-1', status: 'active', loc: 'Bern / IT', units: 42 }); const o = c.objs.find(x => x.id === 'b'); o.rack = 'rk'; o.u = 10; (await import('/js/07-render.js')).render(); return true; });
+  assert.ok(rk);
+  await cell(p, 'rk', 'loc').dblclick();
+  await cell(p, 'rk', 'loc').locator('select').selectOption('Bern / Lager');
+  await cell(p, 'rk', 'loc').locator('select').press('Enter');
+  await until(p, async () => (await import('/js/01-core.js')).objs.find(x => x.id === 'b').loc === 'Bern / Lager');
+  await p.click('#toast button');
+  await until(p, async () => { const c = await import('/js/01-core.js'); return c.objs.find(x => x.id === 'rk').loc === 'Bern / IT' && c.objs.find(x => x.id === 'b').loc === 'Bern / IT'; });
+  //    leaving an edit for a device's page: the page is shown, not the Table drawn over it
+  await cell(p, 'a', 'serial').dblclick();
+  await p.click('table.grid tr[data-open="c"] a.rowopen');
+  await until(p, async () => (await import('/js/01-core.js')).st.tab === 'c');
+  await p.waitForTimeout(400);
+  assert.equal(await p.locator('#view table.grid').count(), 0, 'the Table was drawn over the device');
+  await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.tab = 'table'; (await import('/js/07-render.js')).render(); });
+  await p.waitForSelector('table.grid tbody tr');
 
   // 7. a single click on a cell still opens the device (a moment later)
   await cell(p, 'b', 'invoice').click();
@@ -161,6 +209,10 @@ try {
   await t.evaluate(() => { const td = document.querySelector('table.grid tr[data-open="b"] td[data-ek="invoice"]'); const r = td.getBoundingClientRect();
     td.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true, clientX: r.left + 5, clientY: r.top + 5 })); });
   await t.waitForSelector('table.grid tr[data-open="b"] td.te-on input', { timeout: 3000 });
+  //    the tap after a long press is not lost: Esc, then a tap on a cell opens the device
+  await t.keyboard.press('Escape'); await until(t, () => !document.querySelector('td.te-on'));
+  await t.tap('table.grid tr[data-open="a"] td[data-ek="invoice"]');
+  await until(t, async () => (await import('/js/01-core.js')).st.tab === 'a');
 
   assert.deepEqual(errors, []);
   console.log('table edit: all checks passed');
