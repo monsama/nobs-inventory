@@ -3147,3 +3147,13 @@ body.dragging-devices #typeList [data-type]:not([data-type=""]){outline:1px dash
 .pv-list .chip.compl-ico{width:auto;padding:0 6px}
 .pv-list .chip.compl-ico .i{display:none}
 .pv-list .chip.compl-ico .st-txt{display:inline}
+/* The Table: a field edited in its cell (admins; table-edit.js). The cell with the keys' focus has a ring; open, it
+   shows the field's control at the cell's width, a note when a sync fills the field, and what is wrong under it. */
+table.grid td[data-ek]:focus{outline:2px solid var(--accent);outline-offset:-2px}
+table.grid td.te-on{padding:2px 4px;position:relative;overflow:visible;text-overflow:clip;white-space:normal;z-index:4;background:var(--card);outline:2px solid var(--accent);outline-offset:-2px}
+.te-box{display:flex;flex-direction:column;gap:2px;min-width:0}
+.te-box>input,.te-box>select,.te-box>.combo,.te-box>.datefield{width:100%;min-width:0;box-sizing:border-box}
+.te-box .combo>input,.te-box .datefield>input[data-date]{min-width:0;width:100%}
+.te-note{font-size:11px;line-height:1.3;color:var(--muted);white-space:normal}
+.te-msg{position:absolute;left:0;top:100%;z-index:6;min-width:200px;max-width:320px;white-space:normal;background:var(--danger-bg);color:#fff;font-size:12px;line-height:1.35;padding:5px 8px;border-radius:var(--r-s);box-shadow:var(--shadow,0 2px 8px rgba(0,0,0,.25))}
+.te-msg[hidden]{display:none}
