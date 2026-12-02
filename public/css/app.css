@@ -3139,3 +3139,11 @@ body.dragging-devices #typeList [data-type]:not([data-type=""]){outline:1px dash
 .prn-notice>summary.hdr>span:first-of-type{flex:1 1 240px;min-width:0}
 .prn-unlinked td{vertical-align:middle}
 .prn-pick{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}.prn-pick select{min-width:0;max-width:100%}
+/* Intune's compliance in a row as a shield icon (not compliant, grace period, conflict): the words in its tooltip, and
+   on paper. */
+.chip.compl-ico{display:inline-flex;align-items:center;justify-content:center;width:24px;height:22px;padding:0;flex:none}
+.chip.compl-ico .i{width:15px;height:15px}
+.chip.compl-ico .st-txt{display:none}
+.pv-list .chip.compl-ico{width:auto;padding:0 6px}
+.pv-list .chip.compl-ico .i{display:none}
+.pv-list .chip.compl-ico .st-txt{display:inline}

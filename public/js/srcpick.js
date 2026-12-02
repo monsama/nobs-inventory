@@ -92,6 +92,8 @@ export function applyPick(o, k, pick, list = choicesOf(o, k)){
     const auto = autoOrder(o, k).map(s => list.find(x => x.src === s)).find(Boolean);
     if (auto){ if (auto.value !== String(was ?? '')) keepCurrent(); o[k] = asKind(was, auto.value); o.src = { ...(o.src || {}), [k]: auto.src }; }
     hist(o, now(), `${label}: back to the automatic order of the sources${auto && was !== auto.value ? ` (${was || 'empty'} → ${auto.value})` : ''}, by ${who()}`);
+    /* Nothing left set by hand: the device is no longer "Edited" since the last sync. */
+    if (!Object.values(o.pick || {}).includes('hand') && !Object.values(o.src || {}).includes('hand')) delete o.handAt;
   } else {
     if (!c) return;
     if (c.value !== String(was ?? '')) keepCurrent();

@@ -9,14 +9,16 @@ import { until } from './until.mjs';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import assert from 'node:assert/strict';
 
+/* Warranty days ahead of today, so they never end while the test runs. */
+const inYears = n => { const d = new Date(); d.setFullYear(d.getFullYear() + n); return d.toISOString().slice(0, 10); };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ni-sort-'));
 const db = openDb(path.join(dir, 'inventory.db'));
 bootstrap(db, { NI_ADMIN_PASSWORD: 'adminpass123' }, () => {});
 const s0 = loadState(db);
 const dev = (id, name, added, more = {}) => ({ id, code: 'INV-' + id, type: 'pc', name, status: 'active', loc: '', ovr: {}, feed: null, added, ...more });
 saveState(db, { ...s0, objs: [
-  dev('3', 'PC-10', '2026-03-01T08:00:00.000Z', { purpose: 'Front desk', warranty: '2027-01-01', user: 'Alex Example', loc: 'HQ / Office' }),
-  dev('1', 'PC-2', '2026-05-01T08:00:00.000Z', { warranty: '2026-12-01' }),
+  dev('3', 'PC-10', '2026-03-01T08:00:00.000Z', { purpose: 'Front desk', warranty: inYears(2), user: 'Alex Example', loc: 'HQ / Office' }),
+  dev('1', 'PC-2', '2026-05-01T08:00:00.000Z', { warranty: inYears(1) }),
   dev('2', 'PC-1', '2026-01-01T08:00:00.000Z'),
   { id: 'm', code: 'INV-m', type: 'monitor', name: 'MON-1', status: 'active', loc: '', ovr: {}, feed: null, added: '2026-02-01T08:00:00.000Z' },
 ], rels: [{ id: 'r1', from: 'm', to: '3', kind: 'attached' }], history: {} });

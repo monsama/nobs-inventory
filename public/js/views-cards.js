@@ -74,10 +74,17 @@ let cardJoin = false;
 try { cardJoin = localStorage.getItem('ni-card-join') === '1'; } catch { /* Browser storage can be blocked (a private window): then the choice is simply not kept. */ }
 export const showJoin = () => cardJoin && joinCardsAvailable();
 /* Intune's word on the device only when something is wrong (not compliant, grace period, conflict). */
+/* As an icon in the row (a shield: crossed for not compliant or an error, a clock for the grace period, ! for a
+   conflict), the words in its tooltip, read out, and on paper. */
+const COMPL_ICON = { noncompliant: '<path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/>', error: '<path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/>',
+  inGracePeriod: '<path d="M12 8.5V12l2.2 1.6"/>', conflict: '<path d="M12 8v4.5M12 15.6v.01"/>' };
+const SHIELD = '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/>';
 const graphProblem = o => {
   if (!SYNC.graph || !o.graph || o.graph.gone) return '';
-  const c = COMPLIANCE[o.graph.compliance];
-  return c && c[0] !== 'ok' ? String(html`<span class="chip ${c[0]}" title="Intune: ${c[1]}">${c[1]}</span>`) : '';
+  const c = COMPLIANCE[o.graph.compliance], k = o.graph.compliance;
+  if (!c || c[0] === 'ok') return '';
+  if (!COMPL_ICON[k]) return String(html`<span class="chip ${c[0]}" title="Intune: ${c[1]}">${c[1]}</span>`);
+  return String(html`<span class="chip ${c[0]} chip-ico compl-ico" role="img" aria-label="Intune: ${c[1]}" title="Intune: ${c[1]}">${rawHtml(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${SHIELD}${COMPL_ICON[k]}</svg>`)}<span class="st-txt" aria-hidden="true">${c[1]}</span></span>`);
 };
 /* Last seen, as a few words: today, yesterday, 12 days ago, or the date; amber after 30 days, "Never" for a device a
    source knows but none has a date for. The title says when exactly and which source. */
