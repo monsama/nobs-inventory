@@ -105,3 +105,33 @@ test('a share is found by the port of its queue on the print server; the queues 
   assert.equal(home.d, null);
   assert.equal(home.server, '', 'set up on NB-8 alone');
 });
+
+/* Sweep 0.9.216: a share merged with AD's entry keeps the share's link; "(Copy 1)" is another queue; a queue at one
+   address on several computers is linked for each. */
+test('queue rows: link keys of every entry, exact names before names as compared, AD\'s port shown on a share', async () => {
+  const { printerMatch, queueRows, rowKeys, queueKey } = await import('../public/js/printers.js');
+  const nb = { id: 'n', type: 'notebook', name: 'NB-7', status: 'active', lsPrinters: realPrinters([{ name: '\\\\PRINTSRV\\Colour A3', port: '' }]) };
+  const ad = [{ name: 'Colour A3', server: 'PRINTSRV', port: '10.0.0.50' }];
+  let [r] = queueRows([nb], [], ad);
+  assert.equal(r.p.kind, 'share', 'the share stays what links it');
+  assert.equal(r.port, '10.0.0.50', 'AD\'s port is shown');
+  assert.deepEqual(rowKeys(r), ['printsrv\\coloura3'], 'one link, the share\'s and AD\'s alike, not NB-7\'s');
+  /* linked by hand with that key: the row has its printer */
+  const prn = { id: 'p', type: 'printer', name: 'Colour', status: 'active', queues: rowKeys(r) };
+  [r] = queueRows([nb, prn], [], ad);
+  assert.equal(r.d, prn); assert.equal(r.by, 'link');
+  /* two queues on one server, "Kyocera Floor 3" and its "(Copy 1)" at another address: the share of the copy is the copy */
+  const p31 = { id: 'a', type: 'printer', name: 'K31', ip: '10.0.0.31', status: 'active' }, p32 = { id: 'b', type: 'printer', name: 'K32', ip: '10.0.0.32', status: 'active' };
+  const srv = { id: 's', type: 'server', name: 'PRINTSRV', status: 'active', lsPrinters: realPrinters([{ name: 'Kyocera Floor 3', port: 'IP_10.0.0.31' }, { name: 'Kyocera Floor 3 (Copy 1)', port: 'IP_10.0.0.32' }]) };
+  const ws = { id: 'w', type: 'pc', name: 'PC-9', status: 'active', lsPrinters: realPrinters([{ name: '\\\\PRINTSRV\\Kyocera Floor 3 (Copy 1)', port: '' }]) };
+  const objs = [p31, p32, srv, ws];
+  assert.equal(printerMatch(ws.lsPrinters[0], ws, objs, []).d, p32);
+  const rows = queueRows(objs, []);
+  assert.equal(rows.length, 2, 'two queues, not one');
+  assert.equal(rows.find(x => x.name === 'Kyocera Floor 3 (Copy 1)').users[0].pc, ws);
+  /* one address on two computers, named differently: Link keeps a link for each */
+  const a = { id: 'x', type: 'pc', name: 'PC-A', status: 'active', lsPrinters: realPrinters([{ name: 'Office HP', port: 'IP_10.0.0.77' }]) };
+  const b = { id: 'y', type: 'pc', name: 'PC-B', status: 'active', lsPrinters: realPrinters([{ name: 'HP Office', port: '10.0.0.77' }]) };
+  const [ipRow] = queueRows([a, b], []);
+  assert.deepEqual(rowKeys(ipRow).sort(), [queueKey(a.lsPrinters[0], a), queueKey(b.lsPrinters[0], b)].sort());
+});

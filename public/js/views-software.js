@@ -124,7 +124,7 @@ export function renderSoftware(){
       const common = r.versions[0][0], mixed = r.versions.length > 1, odd = d => mixed && versionOf(d, r) !== common;
       const devs = [...r.devices].sort((x, y) => Number(odd(y)) - Number(odd(x)) || x.name.localeCompare(y.name));
       const tr = /** @type {HTMLElement|null} */ (b.closest('tr.sw-row')), isOpen = !!tr && tr.classList.contains('open');
-      return { title: `${r.name}: on ${r.devices.length} ${r.devices.length === 1 ? 'device' : 'devices'}`, sub: mixed ? `Most have ${common}; the others first` : `All have ${common}`,
+      return { title: `${r.name}: on ${r.devices.length} ${r.devices.length === 1 ? 'device' : 'devices'}`, sub: mixed ? `Most have ${common} - other versions listed first` : `All have ${common}`,
         items: devs.map(d => ({ o: d, how: `Version ${versionOf(d, r)}${odd(d) ? ` (most have ${common})` : ''}` })),
         foot: { label: isOpen ? 'Hide them in the list' : 'Show them in the list', run: () => { if (tr && tr.isConnected) toggle(tr); } } };
     }, { clickRuns: true });

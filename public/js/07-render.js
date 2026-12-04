@@ -52,6 +52,8 @@ const closeToastOnViewChange = () => {
 };
 function renderNow({ save = true } = {}){
   closeToastOnViewChange();
+  /* A card over a count (used-by.js) belongs to the view drawn before. */
+  document.dispatchEvent(new Event('ni:redraw'));
   /* Pending devices is no view of its own: it shows the waiting devices in Cards (or the Table) instead of the inventory. */
   /* A view this person does not get (My devices, or the others for someone who sees only their own devices). */
   if (!tabAllowed(st.tab)) st.tab = ownOnly() ? 'mine' : 'cards';

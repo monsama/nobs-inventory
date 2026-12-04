@@ -234,7 +234,8 @@ export function renderSetUsers(){
   const uv = $('#uDevs'); if (uv) uv.onchange = () => { st.userDevs = uv.checked; renderSetUsers(); };
   root.querySelectorAll('#uClear, [data-uclear]').forEach(b => b.onclick = () => { st.userQ = st.userDir = st.userSrc = st.userStatus = st.userRole = ''; st.userDevs = false; renderSetUsers(); });
   wireDupes();
-  root.querySelectorAll('[data-devs]').forEach(a => a.onclick = () => showDevicesOf(USERS[+a.dataset.devs].id));
+  /* A count with a card (bindUsedBy below) goes there from the card's own click: one action, also on a tap. */
+  root.querySelectorAll('[data-devs]:not([data-usedby])').forEach(a => a.onclick = () => showDevicesOf(USERS[+a.dataset.devs].id));
   /* A person's devices in a card (type, model, room); a click shows them in the list, as before. */
   bindUsedBy(root, b => personCard(USERS[+(/** @type {HTMLElement} */ (b).dataset.usedby)]), { clickRuns: true });
   { const hb = $('#uHelp'); if (hb) hb.onclick = usersHelpModal; }
