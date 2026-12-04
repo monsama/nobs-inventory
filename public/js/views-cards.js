@@ -5,7 +5,7 @@ import { linkKind } from './links.js';
 import { fold, registeredOnly, dirLocOf, vmsOn, GONE_FILTERS, goneFrom, typeText, REVIEW, addedTime, listCountShown, closeMoreOnPick, evEl, twinsOf, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, lastSeenOf, GRAPH_STALE_DAYS, GRAPH_TYPES, joinBadges, SYNC, scanOld, relIndex, rels, FIELD_LAYOUT, warrantyState, dayText, agoText, COMPLIANCE, isAttached, markHtml, handHtml, TYPE_FIELDS, hasPorts, $, LOCS, STATUS, TYPES, byId, esc, filtered, objs, relsOf, st, syncChip, tico, used, noMatchHtml } from './01-core.js';
 import { SERVER, render, view, viewSig } from './07-render.js';
 import { newObjModal } from './05-new-object.js';
-import { USERS, isAdmin, showDevicesOf } from './04-settings.js';
+import { USERS, isAdmin, personCard, showDevicesOf } from './04-settings.js';
 import { mergeTarget, resolveModal, reviewDo, reviewStale, waitReason } from './15-review.js';
 import { emptyHtml, hiddenHits, bindHiddenHits, resetFilters } from './02-views.js';
 import { pickBar, bindScopeActs, pickedInPool, bindPickBar } from './views-bulk.js';
@@ -343,7 +343,7 @@ export function renderCardsBody(){
       items: u.users.map(pc => { const p = (pc.lsPrinters || []).find(x => printerDevice(x, pc, objs, rels, ix) === d);
         return { pc, how: p && p.kind !== 'share' && isServerPc(pc) ? `The print server: its queue ${p.name}` : howText(p) }; }),
       foot: { label: 'Show them in the Table', run: () => { resetFilters(); st.ids = { label: `Computers using ${d.name}`, ids: u.users.map(pc => pc.id) }; st.scope = null; st.tab = 'table'; render(); } } };
-  });
+  }, { clickRuns: true });
   if (!pend) fitColumns();
   const b = $('#cardsAll'); if (b) b.onclick = () => { st.cardsAll = viewSig(); renderCards(); };
   $('#view').querySelectorAll('[data-csort]').forEach(h => h.addEventListener('click', e => { e.stopPropagation(); sortBy(h.dataset.csort); renderCards(); const again = $(`#view [data-csort="${h.dataset.csort}"]`); if (again) again.focus({ preventScroll: true }); }));
@@ -412,8 +412,9 @@ export function addSearchHits(){
   /* Counted in one pass over the devices: a search that matches many people must not go through them once per person. */
   const count = new Map();
   for (const o of objs) if (o.user) count.set(o.user, (count.get(o.user) || 0) + 1);
-  $('#view').insertAdjacentHTML('afterbegin', html`<div class="hits">${people.map(u => html`<button class="chip info" data-person="${u.name}">${u.name} · ${count.get(u.name) || 0} ${count.get(u.name) === 1 ? 'device' : 'devices'}</button>`)}${locs.map(l => html`<button class="chip ls" data-loc="${l}">${l}</button>`)}</div>`);
+  $('#view').insertAdjacentHTML('afterbegin', html`<div class="hits">${people.map(u => html`<button class="chip info" data-person="${u.name}" ${count.get(u.name) ? html`data-usedby="${u.id}"` : ''}>${u.name} · ${count.get(u.name) || 0} ${count.get(u.name) === 1 ? 'device' : 'devices'}</button>`)}${locs.map(l => html`<button class="chip ls" data-loc="${l}">${l}</button>`)}</div>`);
   $('#view').querySelectorAll('[data-person]').forEach(b => b.onclick = () => showDevicesOf(b.dataset.person));
+  bindUsedBy($('#view .hits'), b => personCard(USERS.find(u => u.id === /** @type {HTMLElement} */ (b).dataset.usedby)), { clickRuns: true });
   $('#view').querySelectorAll('[data-loc]').forEach(b => b.onclick = () => { st.loc = b.dataset.loc; st.q = ''; view(); });
 }
 

@@ -1,12 +1,13 @@
 /* Settings → Users: the people, where each comes from, their role, login, password and entry sheet; the company
    (name and logo for the entry sheets). */
 import { modal, closeModal } from './19-modal.js';
+import { bindUsedBy } from './used-by.js';
 import { resetFilters } from './02-views.js';
 import { sheetModal } from './08-sheets.js';
 import { SERVER, queueServerSave, render, flushSave, reloadFromServer } from './07-render.js';
 import { duplicateGroups, keepOf, pairKey } from './people-match.js';
 import { USERS, who, roleLabel, me, userId, openSettings, isAdmin } from './04-settings.js';
-import { $$, menuHtml, objs, st, $, PW_MIN, toast, toastUndo, hist, now, COMPANY, COSTS, SITES } from './01-core.js';
+import { $$, TYPES, menuHtml, objs, st, $, PW_MIN, toast, toastUndo, hist, now, COMPANY, COSTS, SITES } from './01-core.js';
 import { html, rawHtml } from './html.js';
 import { comboHtml } from './17-fields.js';
 /* People a sync brings in, and the name of that sync. */
@@ -207,7 +208,7 @@ export function renderSetUsers(){
       ${fromDirectory(u) ? html`<td title="From ${u.source === 'ldap' ? 'LDAP' : 'Entra'}: changed there${profileTip(u)}">${u.name}${profileLine(u)}</td>` : html`<td><input data-uname="${i}" maxlength="80" value="${u.name}" aria-label="Name of ${u.name}"></td>`}${u.login ? html`<td class="mono">${u.login}</td>` : html`<td class="muted" title="No login: this person cannot sign in to the app (Set password… or Give a login name… in ⋯)">No sign-in</td>`}
       ${fromDirectory(u) ? html`<td>${u.dept || ''}</td>` : html`<td><input data-udept="${i}" maxlength="80" value="${u.dept || ''}" placeholder="Department" aria-label="Department of ${u.name}"></td>`}<td>${(u.groups || []).join(', ')}</td>
       <td><span class="usrcs">${rawHtml(sourceChips(u))}</span></td>
-      <td class="n"><button type="button" class="link" data-devs="${i}" aria-label="${`Devices of ${u.name}: ${devicesOfUser(u.name)}`}">${devicesOfUser(u.name)}</button></td>
+      <td class="n"><button type="button" class="link" data-devs="${i}" ${devicesOfUser(u.name) ? html`data-usedby="${i}"` : ''} aria-label="${`Devices of ${u.name}: ${devicesOfUser(u.name)}`}">${devicesOfUser(u.name)}</button></td>
       <td><div class="urole"><select data-role="${i}" aria-label="Role of ${u.name}" title="${ROLE_TIPS[u.role] || ROLE_TIPS.viewer}"><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option><option value="viewer" ${roleOf(u) === 'viewer' ? 'selected' : ''}>Viewer</option><option value="none" ${roleOf(u) === 'none' ? 'selected' : ''}>No access</option></select>${u.roleBy ? html`<span class="chip kept ugrp" title="Given by the group ${u.roleBy} (Roles from groups below); the next sync gives it again while they are in it">group</span>` : ''}${roleOf(u) === 'viewer' || u.role === 'editor' ? html`<button type="button" class="link usees" data-sees="${i}" title="${u.role === 'editor' ? 'What this editor sees and changes' : 'What this viewer sees'}">${seesText(u)}</button>` : ''}</div></td>
       <td><input type="checkbox" data-act="${i}" ${u.active ? 'checked' : ''} aria-label="${`${u.name} active`}"></td>
       <td class="umenu-c">${rawHtml(menuHtml('⋯', html`
@@ -234,6 +235,8 @@ export function renderSetUsers(){
   root.querySelectorAll('#uClear, [data-uclear]').forEach(b => b.onclick = () => { st.userQ = st.userDir = st.userSrc = st.userStatus = st.userRole = ''; st.userDevs = false; renderSetUsers(); });
   wireDupes();
   root.querySelectorAll('[data-devs]').forEach(a => a.onclick = () => showDevicesOf(USERS[+a.dataset.devs].id));
+  /* A person's devices in a card (type, model, room); a click shows them in the list, as before. */
+  bindUsedBy(root, b => personCard(USERS[+(/** @type {HTMLElement} */ (b).dataset.usedby)]), { clickRuns: true });
   { const hb = $('#uHelp'); if (hb) hb.onclick = usersHelpModal; }
   /* Admins that are active: the inventory needs at least one of them, so the page refuses what the server would refuse. */
   const activeAdmins = () => USERS.filter(x => x.role === 'admin' && x.active !== false).length;
@@ -384,6 +387,14 @@ export function userLoginModal(u){
 }
 /* Shows one person's devices: the Table filtered by that person (by id, not by a search for the name), with the person's
    own bar on top: hand-back list, entry sheet, take all back. A name no person has is searched for instead. */
+/* The card of a person's devices: what they have, each with its type, model and room. */
+export function personCard(u){
+  if (!u) return null;
+  const list = objs.filter(o => o.user === u.name).sort((a, b) => a.name.localeCompare(b.name));
+  return { title: `${u.name}: ${list.length} ${list.length === 1 ? 'device' : 'devices'}`, sub: [u.dept, u.login].filter(Boolean).join(' · '),
+    items: list.map(o => ({ o, user: '', how: [TYPES[o.type] ? TYPES[o.type].label : o.type, o.model, (o.loc || '').replace(' / ', ' · ')].filter(Boolean).join(' · ') })),
+    none: 'No devices.', foot: { label: 'Show them in the list', run: () => showDevicesOf(u.id) } };
+}
 export function showDevicesOf(nameOrId){
   closeModal();
   const u = USERS.find(x => x.id === nameOrId) || USERS.find(x => x.name === nameOrId);

@@ -6,6 +6,7 @@ import { $, TYPES, byId, hist, now, st, tico, toast, noMatchHtml } from './01-co
 import { SW, ensureDeviceSoftware, ensurePackages, forgetPackages, knownSoftware, render } from './07-render.js';
 import { isAdmin } from './04-settings.js';
 import { html, rawHtml } from './html.js';
+import { bindUsedBy } from './used-by.js';
 import { bindViewSearch, markHtml, matchWords, qWords, viewSearchHtml } from './view-search.js';
 
 
@@ -113,9 +114,20 @@ export function renderSoftware(){
         <td class="sw-tgcol"><button class="sw-tg icon ghost" aria-expanded="${String(open)}" aria-label="${open ? 'Hide' : 'Show'} the devices with ${r.name}">${swChevron}</button></td>
         <td><b>${markHtml(r.name, words)}</b>${licencesFor(r.name).map(l => html` ${rawHtml(licenceMark(l))}`)}</td>
         <td class="sw-ver"><span class="vchips">${shown.map(([v, n]) => html`<span class="vchip">${v}${r.versions.length > 1 ? html`<i>${n}</i>` : ''}</span>`)}${r.versions.length > 4 ? html`<span class="muted">+${r.versions.length - 4} more</span>` : ''}</span></td>
-        <td class="n"><span class="sw-bar"><span style="width:${Math.max(4, Math.round(r.devices.length / max * 100))}%"></span></span>${r.devices.length}</td></tr>${open ? swDetailHtml(r) : ''}`;
+        <td class="n"><span class="sw-bar"><span style="width:${Math.max(4, Math.round(r.devices.length / max * 100))}%"></span></span><button type="button" class="link sw-cntbtn" data-usedby="${r.name}" aria-label="${`${r.devices.length} ${r.devices.length === 1 ? 'device has' : 'devices have'} ${r.name}`}">${r.devices.length}</button></td></tr>${open ? swDetailHtml(r) : ''}`;
     })}` : html`<tr><td colspan="4" class="muted" style="padding:14px">${rawHtml(noMatchHtml())}</td></tr>`;
     $('#swCollapse').hidden = !st.swOpen.length;
+    /* The count of a package: its devices in a card, with the version on each (one other than most have first); a
+       click opens the row, as a click on the row does. */
+    bindUsedBy($('#swBody'), b => {
+      const r = all.find(x => x.name === /** @type {HTMLElement} */ (b).dataset.usedby); if (!r) return null;
+      const common = r.versions[0][0], mixed = r.versions.length > 1, odd = d => mixed && versionOf(d, r) !== common;
+      const devs = [...r.devices].sort((x, y) => Number(odd(y)) - Number(odd(x)) || x.name.localeCompare(y.name));
+      const tr = /** @type {HTMLElement|null} */ (b.closest('tr.sw-row')), isOpen = !!tr && tr.classList.contains('open');
+      return { title: `${r.name}: on ${r.devices.length} ${r.devices.length === 1 ? 'device' : 'devices'}`, sub: mixed ? `Most have ${common}; the others first` : `All have ${common}`,
+        items: devs.map(d => ({ o: d, how: `Version ${versionOf(d, r)}${odd(d) ? ` (most have ${common})` : ''}` })),
+        foot: { label: isOpen ? 'Hide them in the list' : 'Show them in the list', run: () => { if (tr && tr.isConnected) toggle(tr); } } };
+    }, { clickRuns: true });
     /* Opened from a device's package: that package in sight, marked a moment. */
     if (st.swFocus){
       const row = /** @type {HTMLElement|null} */ ($('#swBody').querySelector(`[data-sw="${CSS.escape(st.swFocus)}"]`)); delete st.swFocus;

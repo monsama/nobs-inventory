@@ -302,3 +302,6 @@ export const closeModal = () => {
   if (wasSettings){ render(); checkForChanges(); }
   else if (backToSettings && settingsOpener){ backToSettings = false; render(); settingsOpener(); }
 };
+
+/* A device opened from a card over a dialog (used-by.js): the dialog closes first. */
+document.addEventListener('ni:closemodal', () => closeModal());

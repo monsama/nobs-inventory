@@ -3142,7 +3142,8 @@ table.q-table td.q-comment{max-width:280px;overflow-wrap:anywhere}
 table.q-table .q-dev{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%}
 @media (max-width:760px){ .q-page>.gridwrap{margin:8px;border:0} .q-page>.q-intro{margin:8px 8px 0} table.q-table td.q-comment{max-width:none} }
 /* The card over Used by: the computers that print to a printer or queue. */
-.usedby-pop{position:absolute;z-index:1000;min-width:240px;max-width:min(460px,calc(100vw - 16px));overflow:auto;border:1px solid var(--bd);border-radius:var(--r-m);background:var(--panel);color:var(--fg);box-shadow:var(--shadow);font:13px/1.35 system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+/* In the top layer (a popover): no inset or margin of the browser's own, placed by used-by.js. */
+.usedby-pop{position:fixed;inset:auto;margin:0;padding:0;z-index:1000;min-width:240px;max-width:min(460px,calc(100vw - 16px));overflow:auto;border:1px solid var(--bd);border-radius:var(--r-m);background:var(--panel);color:var(--fg);box-shadow:var(--shadow);font:13px/1.35 system-ui,"Segoe UI",Roboto,Arial,sans-serif}
 .usedby-pop .ub-hdr{position:sticky;top:0;padding:8px 12px;border-bottom:1px solid var(--bd);background:var(--panel);font-weight:600}
 .usedby-pop .ub-sub{font-weight:400;font-size:12px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
 .usedby-pop .ub-list{list-style:none;margin:0;padding:4px 0}
@@ -3152,7 +3153,8 @@ table.q-table .q-dev{display:inline-flex;align-items:center;gap:6px;min-width:0;
 .usedby-pop .ub-name{grid-area:name;color:var(--linktext);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .usedby-pop .ub-user{grid-area:user;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .usedby-pop .ub-how{grid-area:how;font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}
-.usedby-pop .ub-none{margin:0;padding:8px 12px;color:var(--muted)}
+.usedby-pop .ub-none,.usedby-pop .ub-more{margin:0;padding:8px 12px;color:var(--muted)}
+.usedby-pop .ub-more{padding-top:0;font-size:12px}
 .usedby-pop .ub-foot{position:sticky;bottom:0;padding:6px 12px;border-top:1px solid var(--bd);background:var(--panel)}
 .prn-pick{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}.prn-pick select{min-width:0;max-width:100%}
 /* Intune's compliance in a row as a shield icon (not compliant, grace period, conflict): the words in its tooltip, and

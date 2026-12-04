@@ -72,6 +72,7 @@ try {
   assert.deepEqual(await p.$$eval('#usedByPop .ub-name', l => l.map(x => x.textContent).sort()), ['NB-7', 'PC-1', 'PRINTSRV']);
   assert.match(await p.textContent('#usedByPop'), /\\\\printsrv\\Colour A3/, 'how NB-7 prints to it: the share');
   assert.match(await p.textContent('#usedByPop'), /Anna Muster/, 'with the user');
+  assert.match(await p.textContent('#usedByPop .ub-foot'), /Show them in the Table/);
   assert.match(await p.textContent('#usedByPop'), /PRINTSRV\s*The print server: its queue Colour A3/, 'the print server is said to be one');
   { const b = await p.$eval('#usedByPop', e => { const r = e.getBoundingClientRect(); return [r.left, r.right, innerWidth, r.top, r.bottom, innerHeight]; });
     assert.ok(b[0] >= 8 && b[1] <= b[2] - 8 && b[3] >= 0 && b[4] <= b[5], `the card is not in the window: ${b}`); }
@@ -168,10 +169,8 @@ try {
   await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.tab = 'cards'; c.st.type = 'printer'; (await import('/js/07-render.js')).render(); });
   await p.waitForSelector('#cards .lrow');
   assert.equal(await p.locator('#prnNotice').count(), 0);
-  //    the computers using a printer: from the card, in the Table
+  //    the computers using a printer: a click shows them in the Table, as before the card (its foot says so)
   await row('p2').locator('[data-prnusers]').click();
-  await p.waitForSelector('#usedByPop [data-ubfoot]');
-  await p.click('#usedByPop [data-ubfoot]');
   await until(p, async () => (await import('/js/01-core.js')).st.tab === 'table');
   assert.match(await p.textContent('#fbar'), /Computers using PRN-2OG/);
   assert.deepEqual(errors, [], 'page errors');
