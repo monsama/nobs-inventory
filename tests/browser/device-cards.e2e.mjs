@@ -106,6 +106,38 @@ try {
   await p.click('.hits [data-usedby="u1"]');
   await until(p, async () => { const c = await import('/js/01-core.js'); return c.st.person === 'u1' || /Anna Muster/.test(document.getElementById('fbar').textContent); });
   assert.ok(['cards', 'table'].includes(await tab()));
+  // the keyboard: the focus on a count shows its card, Down goes into it, Tab leaves it for what follows its button
+  await go('contacts'); await p.waitForSelector('[data-cndevs="k1"]');
+  await p.keyboard.press('Shift');   /* the last input is the keyboard: the focus that follows shows its ring */
+  await p.evaluate(() => document.querySelector('[data-cndevs="k1"]').focus());
+  await p.waitForSelector('#usedByPop');
+  assert.equal(await p.getAttribute('[data-cndevs="k1"]', 'aria-controls'), 'usedByPop');
+  await p.keyboard.press('ArrowDown');
+  assert.equal(await p.evaluate(() => !!document.activeElement.closest('#usedByPop')), true, 'Down goes into the card');
+  const after = await p.evaluate(() => { const all = [...document.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(x => !x.closest('#usedByPop') && !x.disabled && x.tabIndex >= 0 && x.offsetParent); return all[all.indexOf(document.querySelector('[data-cndevs="k1"]')) + 1].outerHTML.slice(0, 80); });
+  await p.keyboard.press('Tab');
+  await until(p, () => !document.getElementById('usedByPop'));
+  assert.equal(await p.evaluate(() => document.activeElement.outerHTML.slice(0, 80)), after, 'Tab goes on from the button, not to the end of the page');
+  // a card whose view is drawn again goes with it
+  await p.hover('[data-cndevs="k1"]'); await p.waitForSelector('#usedByPop');
+  await p.evaluate(async () => (await import('/js/07-render.js')).view());
+  await until(p, () => !document.getElementById('usedByPop'));
+  // a tap (touch screen) on a person's count in Settings shows the card; Settings stays open, nothing else happens
+  const tctx = await browser.newContext({ viewport: { width: 1000, height: 800 }, hasTouch: true });
+  await tctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); } catch { /* none */ } });
+  const t = await tctx.newPage(); t.on('pageerror', e => errors.push(e.message));
+  await t.goto(`http://127.0.0.1:${server.address().port}/`); await t.waitForSelector('#lgUser');
+  await t.fill('#lgUser', 'admin'); await t.fill('#lgPw', 'adminpass123'); await t.click('#lgOk');
+  await until(t, async () => (await import('/js/01-core.js')).objs.length > 0);
+  await t.click('#setBtn'); await openSetTab(t, 'users');
+  await t.waitForSelector('#setUsers [data-ukind="all"]'); await t.click('#setUsers [data-ukind="all"]');
+  await t.tap('#setUsers [aria-label="Devices of Anna Muster: 2"]');
+  await t.waitForSelector('#usedByPop');
+  assert.equal(await t.locator('#mdl[open] #setUsers').count(), 1, 'Settings stays open');
+  assert.match(await t.textContent('#usedByPop'), /Anna Muster: 2 devices/);
+  await t.tap('#usedByPop [data-ubfoot]');
+  await until(t, async () => !document.querySelector('#mdl[open]') && ['cards', 'table'].includes((await import('/js/01-core.js')).st.tab));
+  await tctx.close();
   assert.deepEqual(errors, [], 'page errors');
   console.log('device cards: all checks passed');
 } finally { await browser.close(); await new Promise(r => server.close(r)); db.close(); fs.rmSync(dir, { recursive: true, force: true }); }

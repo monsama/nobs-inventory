@@ -9,13 +9,15 @@ import { $, O, hist, now, objs, rels, st, tico, toastUndo, noMatchHtml } from '.
 import { queueServerSave, render } from './07-render.js';
 import { isAdmin, who } from './04-settings.js';
 import { deleteObject } from './03-object-modals.js';
-import { adQueueOf, linksQueue, printerUse, queueKey, queueRows } from './printers.js';
+import { adQueueOf, linksQueue, printerUse, queueRows, rowKeys } from './printers.js';
 import { addPrinterDevice } from './printers-panel.js';
 import { bindUsedBy, howText } from './used-by.js';
 import { html, rawHtml } from './html.js';
 
 const HOW = { usb: 'USB', ip: 'Network', share: 'Shared', net: 'Network' };
 const where = p => p.kind === 'ip' ? p.ip : p.kind === 'share' ? (p.port || `\\\\${p.host}\\${p.share}`) : p.port || '';
+/* A row's address or port: a share's as AD names it on the server, else its own. */
+const whereOf = r => r.port || where(r.p);
 const printers = () => objs.filter(o => o.type === 'printer' && o.status !== 'retired').sort((a, b) => a.name.localeCompare(b.name));
 const nComputers = n => `${n} ${n === 1 ? 'computer' : 'computers'}`;
 /* What found the printer of a queue, as the list says it. */
@@ -29,20 +31,21 @@ export const queuesKnown = () => objs.some(o => Array.isArray(o.lsPrinters) && o
 /* Devices → Print queues, showing those not linked to a printer (from the Overview, or the line above the printers). */
 export const openUnlinked = () => { st.qShow = 'open'; st.qWhere = ''; st.tab = 'queues'; render({ save: false }); };
 
-/* A queue linked to printer d by hand; pc: the computer it was seen on (its print server when not shared). */
-export function linkQueue(p, d, name, pc = null){
-  const k = queueKey(p, pc), before = d.queues ? [...d.queues] : undefined;
-  if (!k) return;
-  d.queues = [...new Set([...(d.queues || []), k])].slice(-50);
+/* A queue row linked to printer d by hand. */
+export function linkQueue(r, d){
+  const keys = rowKeys(r), name = r.name, before = d.queues ? [...d.queues] : undefined;
+  if (!keys.length) return;
+  d.queues = [...new Set([...(d.queues || []), ...keys])].slice(-50);
   hist(d, now(), `Linked by hand to the print queue ${name}: its location on the print server comes with the next sync`);
   queueServerSave(); render();
   toastUndo(`${name} is linked to ${d.name}`, () => { if (before) d.queues = before; else delete d.queues; queueServerSave(); render(); });
 }
-/* The link k on printer d undone. */
+/* The link k (or the links, a list) on printer d undone. */
 export function unlinkQueue(k, d, name){
-  if (!Array.isArray(d.queues) || !d.queues.includes(k)) return;
+  const ks = Array.isArray(k) ? k : [k];
+  if (!Array.isArray(d.queues) || !ks.some(x => d.queues.includes(x))) return;
   const before = [...d.queues];
-  d.queues = d.queues.filter(x => x !== k); if (!d.queues.length) delete d.queues;
+  d.queues = d.queues.filter(x => !ks.includes(x)); if (!d.queues.length) delete d.queues;
   hist(d, now(), `No longer linked to the print queue ${name}`);
   queueServerSave(); render();
   toastUndo(`${name} is no longer linked to ${d.name}`, () => { d.queues = before; queueServerSave(); render(); });
@@ -59,12 +62,13 @@ function addQueueDevice(p){
 function addFromQueue(r){
   const pc = r.users.length ? r.users[0].pc : r.serverPc || null;
   const d = pc && r.p.kind !== 'share' ? addPrinterDevice(r.p, pc) : addQueueDevice(r.p);
-  if (r.p.kind !== 'ip' && r.p.kind !== 'usb'){ const k = queueKey(r.p, r.pc); if (k) d.queues = [k]; }
+  if (r.name && d.name !== r.name) d.name = r.name;   /* the queue's name, never a share's path */
+  if (r.p.kind !== 'ip' && r.p.kind !== 'usb'){ const keys = rowKeys(r); if (keys.length) d.queues = keys; }
   queueServerSave(); render();
   toastUndo(r.p.kind === 'usb' && pc ? `${d.name} added, attached to ${pc.name}` : `${d.name} added`, () => { deleteObject(d.id); queueServerSave(); render(); });
 }
 /* Choose the printer, then Link: a closed choice changes with the arrow keys, and must not link on its own. */
-const linkPick = (i, label, list) => html`<span class="prn-pick"><select class="prn-link" data-qpick="${i}" aria-label="${label}"><option value="">Same printer as …</option>${list.map(d => html`<option value="${d.id}">${d.name}${d.ip ? ` · ${d.ip}` : ''}</option>`)}</select><button type="button" data-qlink="${i}" disabled>Link</button></span>`;
+const linkPick = (i, label, list) => html`<span class="prn-pick"><select class="prn-link" data-qpick="${i}" aria-label="${label}"><option value="">Choose printer …</option>${list.map(d => html`<option value="${d.id}">${d.name}${d.ip ? ` · ${d.ip}` : ''}</option>`)}</select><button type="button" data-qlink="${i}" disabled>Link</button></span>`;
 
 /* Above the list of printers: one line with how many queues are not linked to a printer, leading to them; '' when none. */
 export function printerNoticeHtml(){
@@ -77,7 +81,8 @@ export function bindPrinterNotice(){
 }
 
 /* The computers of a queue, for the card over its Used by. */
-const usedByCard = r => ({ title: r.users.length ? `${r.name}: used by ${nComputers(r.users.length)}` : `${r.name}: no computer uses it`, items: r.users.map(u => ({ pc: u.pc, how: howText(u.p) })) });
+const usedByCard = r => ({ title: r.users.length ? `${r.name}: used by ${nComputers(r.users.length)}` : `${r.name}: no computer uses it`, items: r.users.map(u => ({ pc: u.pc, how: howText(u.p) })),
+  foot: r.users.length ? { label: 'Show them in the Table', run: async () => { (await import('./02-views.js')).resetFilters(); st.ids = { label: `Computers using the print queue ${r.name}`, ids: r.users.map(u => u.pc.id) }; st.scope = null; st.tab = 'table'; render(); } } : undefined });
 
 /* Devices → Print queues. */
 export function renderQueues(){
@@ -99,6 +104,7 @@ export function renderQueues(){
   $('#qCount').textContent = `${rows.length} of ${all.length} print ${all.length === 1 ? 'queue' : 'queues'}`;
   const acts = edit && rows.some(r => !r.d || r.by === 'link');
   const empty = !all.length ? 'No print queues yet. They come from Lansweeper (the printers set up on each computer) and from AD (the printers a print server publishes).'
+    : st.qShow === 'linked' && before && !q && !st.qWhere ? 'No print queue is linked to a printer yet.'
     : st.qShow === 'open' && before && !q && !st.qWhere ? 'Every print queue is linked to a printer.' : '';
   const sv = r => r.server ? html`<div class="prn-sub muted">on ${r.server}</div>` : r.users.length === 1 ? html`<div class="prn-sub muted">on ${r.users[0].pc.name}</div>` : '';
   const head = html`<thead><tr><th>Print queue</th><th>Printer</th><th>Connection</th><th>Address or port</th><th>Location</th><th>Comment</th><th>Used by</th>${acts ? html`<th></th>` : ''}</tr></thead>`;
@@ -106,17 +112,17 @@ export function renderQueues(){
       <td data-label="Print queue"><div><span class="mono">${r.name}</span>${r.p.driver ? html`<div class="muted prn-sub">${r.p.driver}</div>` : ''}</div></td>
       <td data-label="Printer">${r.d ? html`<div><span class="q-dev">${rawHtml(tico(r.d.type, 'tico sm'))}<a class="link mono" data-open="${r.d.id}" title="${`Open ${r.d.name}`}">${r.d.name}</a></span><div class="prn-sub muted">${FOUND[r.by] || ''}</div></div>` : html`<span class="muted">Not linked</span>`}</td>
       <td data-label="Connection"><div><span class="chip prn-${r.p.kind}">${HOW[r.p.kind] || r.p.kind}</span>${sv(r)}</div></td>
-      <td data-label="Address or port" class="mono">${where(r.p)}</td>
+      <td data-label="Address or port" class="mono">${whereOf(r)}</td>
       <td data-label="Location">${r.p.location || html`<span class="muted">-</span>`}</td>
       <td data-label="Comment" class="q-comment">${r.p.comment || html`<span class="muted">-</span>`}</td>
-      <td data-label="Used by">${r.users.length ? html`<button type="button" class="chip chip-go" data-usedby="${i}">${nComputers(r.users.length)}</button>` : html`<span class="muted">${r.src.has('ad') ? 'In AD only' : 'No computer'}</span>`}</td>
-      ${acts ? html`<td data-label="">${!r.d ? html`<div class="prn-acts"><button type="button" class="link" data-qadd="${i}">Add as device</button>${prs.length ? linkPick(i, `The printer ${r.name} is`, prs) : ''}</div>` : r.by === 'link' ? html`<button type="button" class="link" data-qunlink="${i}">Unlink</button>` : ''}</td>` : ''}</tr>`)
+      <td data-label="Used by">${r.users.length ? html`<button type="button" class="chip chip-go" data-usedby="${i}">${nComputers(r.users.length)}</button>` : html`<span class="muted">${r.src.has('ad') ? 'No computer (AD only)' : 'No computer'}</span>`}</td>
+      ${acts ? html`<td data-label="">${!r.d ? html`<div class="prn-acts"><button type="button" class="link" data-qadd="${i}">Add as device</button>${prs.length && r.p.kind !== 'usb' ? linkPick(i, `The printer ${r.name} is`, prs) : ''}</div>` : r.by === 'link' ? html`<button type="button" class="link" data-qunlink="${i}">Unlink</button>` : ''}</td>` : ''}</tr>`)
     : html`<tr><td colspan="${acts ? 8 : 7}" class="muted" style="padding:14px">${empty || rawHtml(noMatchHtml())}</td></tr>`;
-  $('#view').innerHTML = html`<div class="q-page"><p class="note q-intro">${edit ? 'Each print queue the computers use, and each AD lists, with the printer it stands for. A queue no printer is found for by its address or name is linked to its printer here, or added as one: its location on the print server then becomes the printer\'s.' : 'Each print queue the computers use, and each AD lists, with the printer it stands for.'}</p>
+  $('#view').innerHTML = html`<div class="q-page"><p class="note q-intro">${edit ? 'All print queues from Lansweeper and AD, with the printer each one prints to. Where no printer was found, choose it and click Link, or click Add as device: the printer then takes the queue\'s location from the print server.' : 'All print queues from Lansweeper and AD, with the printer each one prints to.'}</p>
     <div class="gridwrap" style="height:auto"><table class="grid prn-qtable q-table stack" data-tb="own">${head}<tbody>${body}</tbody></table></div></div>`;
 
   const v = $('#view');
-  bindUsedBy(v, b => { const r = rows[+(/** @type {HTMLElement} */ (b).dataset.usedby)]; return r ? usedByCard(r) : null; });
+  bindUsedBy(v, b => { const r = rows[+(/** @type {HTMLElement} */ (b).dataset.usedby)]; return r ? usedByCard(r) : null; }, { clickRuns: true });
   v.querySelectorAll('[data-qpick]').forEach(sel => sel.addEventListener('change', () => {
     const b = /** @type {HTMLButtonElement} */ (v.querySelector(`[data-qlink="${/** @type {HTMLElement} */ (sel).dataset.qpick}"]`));
     if (b) b.disabled = !/** @type {HTMLSelectElement} */ (sel).value;
@@ -124,13 +130,13 @@ export function renderQueues(){
   v.querySelectorAll('[data-qlink]').forEach(b => b.addEventListener('click', () => {
     const i = /** @type {HTMLElement} */ (b).dataset.qlink, r = rows[+i];
     const sel = /** @type {HTMLSelectElement} */ (v.querySelector(`[data-qpick="${i}"]`)), d = sel && objs.find(o => o.id === sel.value);
-    if (r && d) linkQueue(r.p, d, r.name, r.pc);
+    if (r && d) linkQueue(r, d);
   }));
   v.querySelectorAll('[data-qadd]').forEach(b => b.addEventListener('click', () => { const r = rows[+(/** @type {HTMLElement} */ (b).dataset.qadd)]; if (r) addFromQueue(r); }));
   v.querySelectorAll('[data-qunlink]').forEach(b => b.addEventListener('click', () => {
     const r = rows[+(/** @type {HTMLElement} */ (b).dataset.qunlink)]; if (!r || !r.d) return;
-    const k = (r.d.queues || []).find(x => linksQueue([x], queueKey(r.p, r.pc)));
-    if (k) unlinkQueue(k, r.d, r.name);
+    const mine = rowKeys(r), ks = (r.d.queues || []).filter(x => mine.some(k => linksQueue([x], k)));
+    if (ks.length) unlinkQueue(ks, r.d, r.name);
   }));
   const set = (k, val) => { st[k] = val; renderQueues(); };
   $('#qShow').onchange = e => set('qShow', /** @type {HTMLSelectElement} */ (e.target).value);
@@ -145,7 +151,7 @@ export function printerQueuesPanel(o){
   const keys = o.queues || [], edit = isAdmin() && o.status !== 'retired' && !o.review;
   /* Links kept for a queue no computer and no AD lists now: still shown, to unlink. */
   const gone = keys.filter(k => !queues.some(q => q.key === k || linksQueue([k], q.key)));
-  const free = edit ? unlinked() : [];
+  const free = edit ? unlinked().filter(r => r.p.kind !== 'usb') : [];
   shownHere = free;
   const aq = adQueueOf(o, st.adPrintQueues);
   const from = [aq && aq.location && ['AD', aq], o.lsQueue && o.lsQueue.location && ['Lansweeper', o.lsQueue]].filter(Boolean);
@@ -171,5 +177,5 @@ export function bindPrinterQueues(o){
   const sel = /** @type {HTMLSelectElement} */ ($('#qLinkHere')), go = /** @type {HTMLButtonElement} */ ($('#qLinkHereGo')), free = shownHere;
   if (!sel || !go) return;
   sel.addEventListener('change', () => { go.disabled = sel.value === ''; });
-  go.addEventListener('click', () => { const r = free[+sel.value]; if (sel.value !== '' && r) linkQueue(r.p, o, r.name, r.pc); });
+  go.addEventListener('click', () => { const r = free[+sel.value]; if (sel.value !== '' && r) linkQueue(r, o); });
 }

@@ -73,7 +73,7 @@ try {
   assert.match(await p.textContent('#usedByPop'), /\\\\printsrv\\Colour A3/, 'how NB-7 prints to it: the share');
   assert.match(await p.textContent('#usedByPop'), /Anna Muster/, 'with the user');
   assert.match(await p.textContent('#usedByPop .ub-foot'), /Show them in the Table/);
-  assert.match(await p.textContent('#usedByPop'), /PRINTSRV\s*The print server: its queue Colour A3/, 'the print server is said to be one');
+  assert.match(await p.textContent('#usedByPop'), /PRINTSRV\s*Print server \(queue Colour A3\)/, 'the print server is said to be one');
   { const b = await p.$eval('#usedByPop', e => { const r = e.getBoundingClientRect(); return [r.left, r.right, innerWidth, r.top, r.bottom, innerHeight]; });
     assert.ok(b[0] >= 8 && b[1] <= b[2] - 8 && b[3] >= 0 && b[4] <= b[5], `the card is not in the window: ${b}`); }
   if (shots) await p.screenshot({ path: path.join(shots, 'printers-used-by.png') });
@@ -98,7 +98,7 @@ try {
   const qrow = t => p.locator('table.q-table tbody tr', { hasText: t });
   assert.deepEqual(await qrows(), ['Drucker Fuhr', 'Plotter']);
   assert.match(await qrow('Drucker Fuhr').textContent(), /Packmittel AP Fuhr/);
-  assert.match(await qrow('Drucker Fuhr').textContent(), /In AD only/, 'no computer uses it');
+  assert.match(await qrow('Drucker Fuhr').textContent(), /No computer \(AD only\)/, 'no computer uses it');
   assert.equal(await qrow('Drucker Fuhr').locator('[data-qadd]').count(), 1, 'no computer uses it: added from the queue all the same');
   assert.equal(await qrow('Drucker Fuhr').locator('button[data-qlink]').isDisabled(), true, 'Link waits for a printer to be chosen');
   { const g = await p.evaluate(() => { const tr = [...document.querySelectorAll('table.q-table tbody tr')].find(t => /Plotter/.test(t.cells[0].textContent));
@@ -131,15 +131,18 @@ try {
   await p.fill('#search', 'tray 2'); await until(p, () => document.querySelectorAll('table.q-table tbody tr').length === 1);
   await p.fill('#search', ''); await p.locator('#search').press('Escape');
   await until(p, () => document.querySelectorAll('table.q-table tbody tr').length === 5);
-  //    its computers in the card: a click keeps it open, a computer in it opens
-  await qrow('Colour A3').locator('[data-usedby]').click();
+  //    its computers in the card, beside the button (the rows under it stay free); a click shows them in the Table
+  await qrow('Colour A3').locator('[data-usedby]').hover();
   await p.waitForSelector('#usedByPop');
   assert.match(await p.textContent('#usedByPop'), /NB-7.*Anna Muster.*\\\\printsrv\\Colour A3/s);
+  { const [b, c] = await p.evaluate(() => [document.querySelector('table.q-table [data-usedby]').getBoundingClientRect(), document.getElementById('usedByPop').getBoundingClientRect()].map(r => [r.left, r.right]));
+    assert.ok(c[0] >= b[1] || c[1] <= b[0], `the card is beside its button: ${b} ${c}`); }
   if (shots) await p.screenshot({ path: path.join(shots, 'print-queues.png') });
-  await p.mouse.move(5, 5); await p.waitForTimeout(400);
-  assert.equal(await p.locator('#usedByPop').count(), 1, 'opened by a click: it stays');
   await p.keyboard.press('Escape');
   await until(p, () => !document.getElementById('usedByPop'));
+  await qrow('Colour A3').locator('[data-usedby]').click();
+  await until(p, async () => (await import('/js/01-core.js')).st.tab === 'table');
+  assert.match(await p.textContent('#fbar'), /Computers using the print queue Colour A3/);
   //    the printer's page: its queues (linked by hand, with Unlink), where its location comes from
   await p.evaluate(async () => (await import('/js/02-views.js')).openObj('p3'));
   await p.waitForSelector('#prnQueues');
@@ -166,7 +169,7 @@ try {
   assert.ok(!loadState(db).rels.some(x => x.from === pl.id), 'a network printer is attached to nobody');
   assert.deepEqual(pl.queues, ['pc-1\\plotter'], 'linked to its queue, so it is found for sure');
   await until(p, () => /Every print queue is linked to a printer/.test(document.querySelector('table.q-table tbody').textContent));
-  await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.tab = 'cards'; c.st.type = 'printer'; (await import('/js/07-render.js')).render(); });
+  await p.evaluate(async () => { (await import('/js/02-views.js')).resetFilters(); const c = await import('/js/01-core.js'); c.st.tab = 'cards'; c.st.type = 'printer'; (await import('/js/07-render.js')).render(); });
   await p.waitForSelector('#cards .lrow');
   assert.equal(await p.locator('#prnNotice').count(), 0);
   //    the computers using a printer: a click shows them in the Table, as before the card (its foot says so)

@@ -28,17 +28,20 @@ export function printerKind(name, port){
 
 /* The real printers of a list as Lansweeper sends them ({ name, port, driver, location, comment }), each with its kind,
    at most 50, no two the same. */
+/* A text a push sends: a string or a number, trimmed and cut; anything else (an object, a list) is none. */
+const txt = v => typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, 200) : '';
 export function realPrinters(list){
   const out = [], seen = new Set();
   for (const x of Array.isArray(list) ? list : []) {
     if (!x || typeof x !== 'object') continue;
-    const name = String(x.name ?? '').trim().slice(0, 200), port = String(x.port ?? '').trim().slice(0, 200);
+    const name = txt(x.name), port = txt(x.port);
     const k = printerKind(name, port);
     if (!k) continue;
     const key = (name + '|' + port).toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ name, port, ...k, ...(x.driver ? { driver: String(x.driver).trim().slice(0, 200) } : {}), ...(x.location ? { location: String(x.location).trim().slice(0, 200) } : {}), ...(x.comment && String(x.comment).trim() ? { comment: String(x.comment).trim().slice(0, 200) } : {}) });
+    const driver = txt(x.driver), location = txt(x.location), comment = txt(x.comment);
+    out.push({ name, port, ...k, ...(driver ? { driver } : {}), ...(location ? { location } : {}), ...(comment ? { comment } : {}) });
     if (out.length >= 50) break;
   }
   return out;
@@ -61,6 +64,17 @@ export const queueKey = (p, pc = null) => {
   const srv = shortOf(p.kind === 'share' ? p.host : (p.server || (pc && pc.name)));
   return srv ? `${srv}\\${name}` : name;
 };
+/* A queue by its server and exact name, as Windows has it ("printsrv\\kyocera floor 3 (copy 1)"): which queue on a
+   print server it is, for the list of queues and for a share's port. (queueKey compares names loosely, for links.) */
+export const exactQueueKey = (p, pc = null) => {
+  const name = low(p && (p.kind === 'share' ? p.share : p.name));
+  if (!name) return '';
+  const srv = shortOf(p.kind === 'share' ? p.host : (p.server || (pc && pc.name)));
+  return `${srv}\\${name}`;
+};
+/* The print server's queue a share (or a queue on the server) is: by its exact name, else by its name as compared
+   when that is one queue only. null when none. ix: printerIndex. */
+export const serverQueueOf = (p, pc, ix) => ix.srvExact.get(exactQueueKey(p, pc)) || ix.srvLoose.get(queueKey(p, pc)) || null;
 const nameOfKey = k => String(k).includes('\\') ? String(k).slice(String(k).indexOf('\\') + 1) : String(k);
 /* Whether a link kept on a printer (o.queues) is this queue's. */
 export const linksQueue = (keys, k) => !!k && Array.isArray(keys) && (keys.includes(k) || keys.some(x => !String(x).includes('\\') && x === nameOfKey(k)));
@@ -78,7 +92,7 @@ export function adQueueOf(o, adQueues = []){
    the queues linked to them), the other devices by name (a print server a share goes through) and what is attached
    to each computer. Built for each call of printerMatch otherwise, which for a list of thousands is slow. */
 export function printerIndex(objs, rels, adQueues = []){
-  const ix = { live: [], byIp: new Map(), byName: new Map(), byHost: new Map(), byModel: new Map(), links: new Map(), legacy: new Map(), hosts: new Map(), attached: new Map(), srvQueues: new Map() };
+  const ix = { live: [], byIp: new Map(), byName: new Map(), byHost: new Map(), byModel: new Map(), links: new Map(), legacy: new Map(), hosts: new Map(), attached: new Map(), srvExact: new Map(), srvLoose: new Map() };
   const add = (m, k, o) => { if (!k) return; const l = m.get(k); if (l) { if (!l.includes(o)) l.push(o); } else m.set(k, [o]); };
   for (const o of objs) {
     if (!o || o.status === 'retired') continue;
@@ -93,9 +107,20 @@ export function printerIndex(objs, rels, adQueues = []){
   for (const r of rels || []) if (r && r.kind === 'attached') { const s = ix.attached.get(r.to) || new Set(); s.add(r.from); ix.attached.set(r.to, s); }
   /* The print servers' queues by server and name, with the port they print to: a computer's share of one
      (\\server\name) is the printer at that port. From Lansweeper's scan of the server, else from AD. */
-  const srvQueue = (k, p) => { if (k && p && (p.kind === 'ip' || (p.kind === 'net' && p.host)) && !ix.srvQueues.has(k)) ix.srvQueues.set(k, p); };
-  for (const o of objs) if (o && o.status !== 'retired' && isServerPc(o) && Array.isArray(o.lsPrinters)) for (const p of o.lsPrinters) if (p && p.kind !== 'share') srvQueue(queueKey(p, o), p);
-  for (const q of Array.isArray(adQueues) ? adQueues : []) { const p = adQueueEntry(q); if (p) srvQueue(queueKey(p), p); }
+  /* By the exact name first ("Kyocera Floor 3 (Copy 1)" is another queue than "Kyocera Floor 3"); by the name as
+     compared (printerKey) only where that names one port, so a share written a little differently is found too. */
+  const portOf = p => p.kind === 'ip' ? p.ip : low(p.host);
+  const srvQueue = (p, pc) => {
+    if (!p || !(p.kind === 'ip' || (p.kind === 'net' && p.host))) return;
+    const exact = exactQueueKey(p, pc), loose = queueKey(p, pc);
+    if (!exact) return;
+    const e = { p, exact };
+    if (!ix.srvExact.has(exact)) ix.srvExact.set(exact, e);
+    if (!ix.srvLoose.has(loose)) ix.srvLoose.set(loose, e);
+    else { const had = ix.srvLoose.get(loose); if (had && had.exact !== exact && portOf(had.p) !== portOf(p)) ix.srvLoose.set(loose, null); }
+  };
+  for (const o of objs) if (o && o.status !== 'retired' && isServerPc(o) && Array.isArray(o.lsPrinters)) for (const p of o.lsPrinters) if (p && p.kind !== 'share' && p.kind !== 'usb') srvQueue(p, o);
+  for (const q of Array.isArray(adQueues) ? adQueues : []) srvQueue(adQueueEntry(q), null);
   return ix;
 }
 
@@ -121,7 +146,7 @@ export function printerMatch(p, pc, objs, rels, ix = printerIndex(objs, rels)){
   }
   /* A share of a print server's queue: the printer at the port of that queue on the server, for sure as well. */
   if (p.kind === 'share') {
-    const sq = ix.srvQueues.get(queueKey(p, pc));
+    const e = serverQueueOf(p, pc, ix), sq = e && e.p;
     const d = sq ? (sq.kind === 'ip' ? ix.byIp.get(sq.ip) : ix.byHost.get(low(sq.host)) || ix.byHost.get(shortOf(sq.host))) : null;
     if (d) return out(d, 'server', { via });
   }
@@ -159,7 +184,7 @@ export function queueRows(objs, rels, adQueues = [], ix = printerIndex(objs, rel
   const rows = new Map();
   const row = (key, p, m, src) => {
     let r = rows.get(key);
-    if (!r) rows.set(key, r = { key, name: p.kind === 'share' ? p.share : p.name, p: { ...p }, server: '', serverPc: null, d: null, by: '', via: null, users: [], src: new Set(), pc: null });
+    if (!r) rows.set(key, r = { key, name: p.kind === 'share' ? p.share : p.name, p: { ...p }, server: '', serverPc: null, d: null, by: '', via: null, users: [], src: new Set(), pc: null, members: [], port: '' });
     for (const f of ['location', 'comment', 'driver']) if (!r.p[f] && p[f]) r.p[f] = p[f];
     if (!r.d && m.d) { r.d = m.d; r.by = m.by; }
     if (!r.via && m.via) r.via = m.via;
@@ -173,8 +198,11 @@ export function queueRows(objs, rels, adQueues = [], ix = printerIndex(objs, rel
       if (!p) continue;
       const m = printerMatch(p, pc, objs, rels, ix);
       const own = srv && p.kind !== 'share' && p.kind !== 'usb';
-      const key = p.kind === 'usb' ? 'u:' + pc.id + ':' + printerKey(p.name) : own || p.kind === 'share' ? 'q:' + queueKey(p, pc) : p.kind === 'ip' ? 'ip:' + p.ip : 'q:' + queueKey(p, pc);
+      const sq = p.kind === 'share' ? serverQueueOf(p, pc, ix) : null;
+      const key = p.kind === 'usb' ? 'u:' + pc.id + ':' + printerKey(p.name) : own ? 'q:' + exactQueueKey(p, pc) : p.kind === 'share' ? 'q:' + (sq ? sq.exact : exactQueueKey(p, pc)) : p.kind === 'ip' ? 'ip:' + p.ip : 'q:' + exactQueueKey(p, pc);
       const r = row(key, p, m, 'ls');
+      /* Each entry of the row, so a link by hand is kept for all of them (a queue several computers reach). */
+      r.members.push({ p, pc });
       if (own) {
         /* The server's own entry says the most: its port (the printer's address), its name as set up there. */
         r.server = pc.name; r.serverPc = pc; r.pc = pc;
@@ -191,14 +219,18 @@ export function queueRows(objs, rels, adQueues = [], ix = printerIndex(objs, rel
     const p = adQueueEntry(q);
     if (!p) continue;
     const m = printerMatch(p, null, objs, rels, ix);
-    const r = row('q:' + queueKey(p), p, m, 'ad');
+    const r = row('q:' + exactQueueKey(p), p, m, 'ad');
+    r.members.push({ p, pc: null });
     if (!r.serverPc && q.server) { r.serverPc = ix.hosts.get(shortOf(q.server)) || null; r.server = r.serverPc ? r.serverPc.name : q.server; }
-    /* AD names the port as the server has it: better than a share's, which has none. */
-    if (!r.p.port && p.port) r.p = { ...r.p, port: p.port, kind: p.kind, ...(p.ip ? { ip: p.ip } : {}), ...(p.host ? { host: p.host } : {}) };
+    /* AD names the port as the server has it: shown for a share, which has none (the share stays what links it). */
+    if (r.p.kind === 'share' && !r.port && p.port) r.port = p.port;
   }
   return [...rows.values()];
 }
 
+/* The link keys of a queue row: one for each way it is seen (on the server, shared to each computer, in AD, or at one
+   address on several computers), so it is linked for every computer that prints to it. */
+export const rowKeys = r => [...new Set((r.members && r.members.length ? r.members : [{ p: r.p, pc: r.pc }]).filter(m => m.p.kind !== 'usb').map(m => queueKey(m.p, m.pc)).filter(Boolean))];
 /* A queue AD has, as a printer on a computer is: { name, port, kind…, server }, or null for a virtual one (PDF, XPS). */
 export function adQueueEntry(q){
   const kind = q && printerKind(q.name, q.port);

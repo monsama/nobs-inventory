@@ -26,6 +26,8 @@ test('a printQueue of AD is read by its name, server, port, driver, location and
   applyComputers(s, SRV, new Date(), [{ ...queue('MFP Spedition', 'IP_10.0.5.21', ''), comment: 'Colour, A3' }]);
   assert.equal(s.adPrintQueues[0].comment, 'Colour, A3');
   assert.equal(realPrinters([{ name: 'MFP', port: '10.0.5.21', comment: '  Colour  ' }, { name: 'Other', port: '10.0.5.22', comment: ' ' }]).map(p => p.comment).join('|'), 'Colour|');
+  /* a push with an object or a list where a text belongs: left out, the push goes on */
+  assert.deepEqual(realPrinters([{ name: 'MFP', port: '10.0.5.21', comment: { toString: 1 }, location: ['a', 'b'], driver: 5 }]).map(p => [p.comment, p.location, p.driver]), [[undefined, undefined, '5']]);
 });
 
 test('AD: a queue is matched to its printer by the port, else by the name; its location fills a room and is kept on the printer', () => {

@@ -205,7 +205,7 @@ $('#clearF').onclick = () => { resetFilters(); view(); };
 document.addEventListener('click', e => {
   if (!(evEl(e).closest && evEl(e).closest('#view [data-clearall]'))) return;
   e.preventDefault(); resetFilters();
-  st.ipSub = st.ipAssign = st.cnKind = ''; st.ipProblems = st.ctDue = false;
+  st.ipSub = st.ipAssign = st.cnKind = st.qShow = st.qWhere = ''; st.ipProblems = st.ctDue = false;
   view();
 });
 /* The filters in force, as chips over the list (Cards, Table, Relationships): what each is, and × to take it off, so a

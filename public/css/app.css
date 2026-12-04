@@ -3178,3 +3178,7 @@ table.grid td.te-on{max-width:none}
 .te-msg.up{top:auto;bottom:100%}
 .te-msg{position:absolute;left:0;top:100%;z-index:6;font-family:system-ui,"Segoe UI",Roboto,Arial,sans-serif;min-width:200px;max-width:320px;white-space:normal;background:var(--danger-bg);color:#fff;font-size:12px;line-height:1.35;padding:5px 8px;border-radius:var(--r-s);box-shadow:var(--shadow,0 2px 8px rgba(0,0,0,.25))}
 .te-msg[hidden]{display:none}
+/* A count that lists its devices (a chip with a card, used-by.js): in the link colour wherever it is, so it reads as
+   something to point at or click, not a label. Its focus ring inside, where a row's chips would cut it off. */
+button.chip.chip-go{color:var(--linktext);background:color-mix(in srgb,var(--accent) 10%,transparent);font-weight:600}
+button.chip.chip-go:focus-visible,.usedby-pop .ub-row:focus-visible,.usedby-pop .ub-foot .link:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
