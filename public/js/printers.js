@@ -28,17 +28,20 @@ export function printerKind(name, port){
 
 /* The real printers of a list as Lansweeper sends them ({ name, port, driver, location, comment }), each with its kind,
    at most 50, no two the same. */
+/* A text a push sends: a string or a number, trimmed and cut; anything else (an object, a list) is none. */
+const txt = v => typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, 200) : '';
 export function realPrinters(list){
   const out = [], seen = new Set();
   for (const x of Array.isArray(list) ? list : []) {
     if (!x || typeof x !== 'object') continue;
-    const name = String(x.name ?? '').trim().slice(0, 200), port = String(x.port ?? '').trim().slice(0, 200);
+    const name = txt(x.name), port = txt(x.port);
     const k = printerKind(name, port);
     if (!k) continue;
     const key = (name + '|' + port).toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ name, port, ...k, ...(x.driver ? { driver: String(x.driver).trim().slice(0, 200) } : {}), ...(x.location ? { location: String(x.location).trim().slice(0, 200) } : {}), ...(x.comment && String(x.comment).trim() ? { comment: String(x.comment).trim().slice(0, 200) } : {}) });
+    const driver = txt(x.driver), location = txt(x.location), comment = txt(x.comment);
+    out.push({ name, port, ...k, ...(driver ? { driver } : {}), ...(location ? { location } : {}), ...(comment ? { comment } : {}) });
     if (out.length >= 50) break;
   }
   return out;
