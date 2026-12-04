@@ -341,12 +341,12 @@ export async function ldapListComputers(config) {
 
 /* A print queue a print server published in AD (a printQueue under its computer account): its name, the server, its
    port (the printer's address or host name), driver and the location set on the server. Only these are read. */
-/* The Comment of a shared printer is published as its description. */
-export const PRINTER_ATTRS = ['printername', 'servername', 'shortservername', 'portname', 'drivername', 'location', 'description'];
+/* The Comment of a shared printer is published as its description; the name it is shared by as printShareName. */
+export const PRINTER_ATTRS = ['printername', 'servername', 'shortservername', 'portname', 'drivername', 'location', 'description', 'printsharename'];
 const cut = (v, n = 200) => String(v ?? '').trim().slice(0, n);
 export function printQueueOf(a) {
   return { name: cut(a.printername?.[0]), server: cut(a.shortservername?.[0] || String(a.servername?.[0] || '').split('.')[0]), port: cut(a.portname?.[0]),
-    driver: cut(a.drivername?.[0]), location: cut(a.location?.[0]), comment: cut(a.description?.[0]) };
+    driver: cut(a.drivername?.[0]), location: cut(a.location?.[0]), comment: cut(a.description?.[0]), share: cut(a.printsharename?.[0]) };
 }
 /* Every published print queue under the computer base (where the print servers' accounts are), at most 5000. */
 export async function ldapListPrinters(config) {

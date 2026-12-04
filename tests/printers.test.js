@@ -135,3 +135,26 @@ test('queue rows: link keys of every entry, exact names before names as compared
   const [ipRow] = queueRows([a, b], []);
   assert.deepEqual(rowKeys(ipRow).sort(), [queueKey(a.lsPrinters[0], a), queueKey(b.lsPrinters[0], b)].sort());
 });
+
+/* A queue shared by another name than its own (\\PRINTSRV\MFP-SPED for "MFP Spedition"): the computers' share is found
+   through it, from AD's printShareName or from Lansweeper's ShareName of the server's printer. */
+test('a share by another name than the queue\'s is found by the share name, from AD or from Lansweeper', async () => {
+  const { printerMatch, printerIndex, queueRows } = await import('../public/js/printers.js');
+  const prn = { id: 'p', type: 'printer', name: 'PRN-SPED', ip: '10.0.5.21', status: 'active' };
+  const nb = { id: 'n', type: 'notebook', name: 'NB-7', status: 'active', lsPrinters: realPrinters([{ name: '\\\\printsrv\\MFP-SPED', port: '' }]) };
+  /* from AD */
+  const ad = [{ name: 'MFP Spedition', server: 'PRINTSRV', port: 'IP_10.0.5.21', share: 'MFP-SPED', location: 'Büro Spedition' }];
+  const m = printerMatch(nb.lsPrinters[0], nb, [prn, nb], [], printerIndex([prn, nb], [], ad));
+  assert.equal(m.d, prn); assert.equal(m.by, 'server');
+  const rows = queueRows([prn, nb], [], ad);
+  assert.equal(rows.length, 1, 'the share and AD\'s queue are one row');
+  assert.deepEqual([rows[0].name, rows[0].users.map(u => u.pc.name), rows[0].p.location], ['MFP Spedition', ['NB-7'], 'Büro Spedition']);
+  /* from Lansweeper's scan of the server */
+  const srv = { id: 's', type: 'server', name: 'PRINTSRV', status: 'active', lsPrinters: realPrinters([{ name: 'MFP Spedition', port: 'IP_10.0.5.21', shareName: 'MFP-SPED' }]) };
+  assert.equal(srv.lsPrinters[0].shareName, 'MFP-SPED');
+  assert.equal(printerMatch(nb.lsPrinters[0], nb, [prn, srv, nb], []).d, prn);
+  assert.equal(queueRows([prn, srv, nb], []).length, 1);
+  /* without the share name: not found through the server (another name), its own row */
+  const bare = { ...srv, lsPrinters: realPrinters([{ name: 'MFP Spedition', port: 'IP_10.0.5.21' }]) };
+  assert.equal(printerMatch(nb.lsPrinters[0], nb, [prn, bare, nb], []).d, null);
+});

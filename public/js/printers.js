@@ -26,7 +26,7 @@ export function printerKind(name, port){
   return null;
 }
 
-/* The real printers of a list as Lansweeper sends them ({ name, port, driver, location, comment }), each with its kind,
+/* The real printers of a list as Lansweeper sends them ({ name, port, driver, location, comment, shareName }), each with its kind,
    at most 50, no two the same. */
 /* A text a push sends: a string or a number, trimmed and cut; anything else (an object, a list) is none. */
 const txt = v => typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, 200) : '';
@@ -40,8 +40,8 @@ export function realPrinters(list){
     const key = (name + '|' + port).toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    const driver = txt(x.driver), location = txt(x.location), comment = txt(x.comment);
-    out.push({ name, port, ...k, ...(driver ? { driver } : {}), ...(location ? { location } : {}), ...(comment ? { comment } : {}) });
+    const driver = txt(x.driver), location = txt(x.location), comment = txt(x.comment), shareName = txt(x.shareName);
+    out.push({ name, port, ...k, ...(driver ? { driver } : {}), ...(location ? { location } : {}), ...(comment ? { comment } : {}), ...(shareName && k.kind !== 'share' ? { shareName } : {}) });
     if (out.length >= 50) break;
   }
   return out;
@@ -115,9 +115,16 @@ export function printerIndex(objs, rels, adQueues = []){
     const exact = exactQueueKey(p, pc), loose = queueKey(p, pc);
     if (!exact) return;
     const e = { p, exact };
-    if (!ix.srvExact.has(exact)) ix.srvExact.set(exact, e);
-    if (!ix.srvLoose.has(loose)) ix.srvLoose.set(loose, e);
-    else { const had = ix.srvLoose.get(loose); if (had && had.exact !== exact && portOf(had.p) !== portOf(p)) ix.srvLoose.set(loose, null); }
+    /* Under its name, and under the name it is shared by when that is another (\\\\server\\share is how the computers
+       connect to it): AD's printShareName, Lansweeper's ShareName. */
+    const srv = p.server || (pc && pc.name) || '', share = String(p.shareName || '').trim();
+    const sp = share && srv ? { kind: 'share', host: srv, share } : null;
+    for (const [ex, lo] of [[exact, loose], ...(sp ? [[exactQueueKey(sp), queueKey(sp)]] : [])]) {
+      if (!ex) continue;
+      if (!ix.srvExact.has(ex)) ix.srvExact.set(ex, e);
+      if (!ix.srvLoose.has(lo)) ix.srvLoose.set(lo, e);
+      else { const had = ix.srvLoose.get(lo); if (had && had.exact !== exact && portOf(had.p) !== portOf(p)) ix.srvLoose.set(lo, null); }
+    }
   };
   for (const o of objs) if (o && o.status !== 'retired' && isServerPc(o) && Array.isArray(o.lsPrinters)) for (const p of o.lsPrinters) if (p && p.kind !== 'share' && p.kind !== 'usb') srvQueue(p, o);
   for (const q of Array.isArray(adQueues) ? adQueues : []) srvQueue(adQueueEntry(q), null);
@@ -224,6 +231,8 @@ export function queueRows(objs, rels, adQueues = [], ix = printerIndex(objs, rel
     if (!r.serverPc && q.server) { r.serverPc = ix.hosts.get(shortOf(q.server)) || null; r.server = r.serverPc ? r.serverPc.name : q.server; }
     /* AD names the port as the server has it: shown for a share, which has none (the share stays what links it). */
     if (r.p.kind === 'share' && !r.port && p.port) r.port = p.port;
+    /* The queue's own name, not the one it is shared by. */
+    if (r.p.kind === 'share') r.name = p.name;
   }
   return [...rows.values()];
 }
@@ -234,7 +243,7 @@ export const rowKeys = r => [...new Set((r.members && r.members.length ? r.membe
 /* A queue AD has, as a printer on a computer is: { name, port, kind…, server }, or null for a virtual one (PDF, XPS). */
 export function adQueueEntry(q){
   const kind = q && printerKind(q.name, q.port);
-  return kind ? { name: q.name, port: q.port, ...kind, ...(q.driver ? { driver: q.driver } : {}), ...(q.location ? { location: q.location } : {}), ...(q.comment ? { comment: q.comment } : {}), server: q.server || '' } : null;
+  return kind ? { name: q.name, port: q.port, ...kind, ...(q.driver ? { driver: q.driver } : {}), ...(q.location ? { location: q.location } : {}), ...(q.comment ? { comment: q.comment } : {}), ...(q.share ? { shareName: q.share } : {}), server: q.server || '' } : null;
 }
 
 /* For each printer device: the computers that use it, its print queues ({ name, key }: on the print server, or shared

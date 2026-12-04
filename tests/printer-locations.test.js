@@ -19,12 +19,15 @@ const SRV = [{ name: 'PRINTSRV', dns: 'printsrv.corp.example', os: 'Windows Serv
 const queue = (name, port, location) => ({ name, server: 'PRINTSRV', port, driver: '', location });
 
 test('a printQueue of AD is read by its name, server, port, driver, location and comment (its description)', () => {
-  const q = printQueueOf({ printername: ['MFP Spedition'], servername: ['printsrv.corp.example'], portname: ['IP_10.0.5.21'], drivername: ['KONICA'], location: ['Büro Spedition'], description: ['Colour, A3, tray 2 labels'] });
-  assert.deepEqual(q, { name: 'MFP Spedition', server: 'printsrv', port: 'IP_10.0.5.21', driver: 'KONICA', location: 'Büro Spedition', comment: 'Colour, A3, tray 2 labels' });
+  const q = printQueueOf({ printername: ['MFP Spedition'], servername: ['printsrv.corp.example'], portname: ['IP_10.0.5.21'], drivername: ['KONICA'], location: ['Büro Spedition'], description: ['Colour, A3, tray 2 labels'], printsharename: ['MFP-SPED'] });
+  assert.deepEqual(q, { name: 'MFP Spedition', server: 'printsrv', port: 'IP_10.0.5.21', driver: 'KONICA', location: 'Büro Spedition', comment: 'Colour, A3, tray 2 labels', share: 'MFP-SPED' });
   /* kept with the queues AD has; and from Lansweeper's push, with the printers of a computer */
   const s = state();
   applyComputers(s, SRV, new Date(), [{ ...queue('MFP Spedition', 'IP_10.0.5.21', ''), comment: 'Colour, A3' }]);
   assert.equal(s.adPrintQueues[0].comment, 'Colour, A3');
+  /* the name it is shared by, kept when it is another than the queue's */
+  applyComputers(s, SRV, new Date(), [{ ...queue('MFP Spedition', 'IP_10.0.5.21', ''), share: 'MFP-SPED' }, { ...queue('Plotter', 'IP_10.0.5.22', ''), share: 'Plotter' }]);
+  assert.deepEqual(s.adPrintQueues.map(x => x.share), ['MFP-SPED', undefined]);
   assert.equal(realPrinters([{ name: 'MFP', port: '10.0.5.21', comment: '  Colour  ' }, { name: 'Other', port: '10.0.5.22', comment: ' ' }]).map(p => p.comment).join('|'), 'Colour|');
   /* a push with an object or a list where a text belongs: left out, the push goes on */
   assert.deepEqual(realPrinters([{ name: 'MFP', port: '10.0.5.21', comment: { toString: 1 }, location: ['a', 'b'], driver: 5 }]).map(p => [p.comment, p.location, p.driver]), [[undefined, undefined, '5']]);

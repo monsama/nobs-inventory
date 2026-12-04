@@ -97,9 +97,11 @@ Check 'printers: two on a device' $pm['7'].Count 2
 Check 'printers: port' $pm['7'][0]['port'] '10.1.1.40'
 Check 'printers: driver' $pm['8'][0]['driver'] 'Example Label'
 Check 'printers: no location column' $pm['8'][0].Contains('location') 'False'
-$script:Cols = @{ tblPrinters = @{ assetid = 'AssetID'; caption = 'Caption'; portname = 'PortName'; comment = 'Comment' } }
-$prc = New-Table @('AssetID','Caption','PortName','Comment') @(,@('9', 'MFP Spedition', '10.1.1.41', 'Colour, A3'))
-Check 'printers: comment' (Get-PrintersByAsset (New-Conn $prc))['9'][0]['comment'] 'Colour, A3'
+$script:Cols = @{ tblPrinters = @{ assetid = 'AssetID'; caption = 'Caption'; portname = 'PortName'; comment = 'Comment'; sharename = 'ShareName' } }
+$prc = New-Table @('AssetID','Caption','PortName','Comment','ShareName') @(,@('9', 'MFP Spedition', '10.1.1.41', 'Colour, A3', 'MFP-SPED'))
+$pmc = Get-PrintersByAsset (New-Conn $prc)
+Check 'printers: comment' $pmc['9'][0]['comment'] 'Colour, A3'
+Check 'printers: share name' $pmc['9'][0]['shareName'] 'MFP-SPED'
 $script:Cols = @{ tblPrinters = @{ assetid = 'AssetID'; caption = 'Caption'; portname = 'PortName'; drivername = 'DriverName' } }
 Check 'printers: none without the table' (& { $script:Cols = @{}; function Write-PushLog { }; $null -eq (Get-PrintersByAsset (New-Conn $prn)) }) 'True'
 $script:Cols = $saveCols
