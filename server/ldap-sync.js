@@ -158,7 +158,7 @@ export function applyComputers(s, computers, now = new Date(), queues = null) {
   if (queues) queues = queues.filter(q => q && servers.has(low(q.server).split('.')[0]));
   const queueOf = queuesOnPrinters(s, queues);
   /* Every queue AD has, for Devices → Print queues (where one no printer was found for is linked to its printer by hand). */
-  if (queues) s.adPrintQueues = queues.map(q => ({ name: q.name, server: q.server, port: q.port, ...(q.driver ? { driver: q.driver } : {}), ...(q.location ? { location: q.location } : {}), ...(q.comment ? { comment: q.comment } : {}) }))
+  if (queues) s.adPrintQueues = queues.map(q => ({ name: q.name, server: q.server, port: q.port, ...(q.driver ? { driver: q.driver } : {}), ...(q.location ? { location: q.location } : {}), ...(q.comment ? { comment: q.comment } : {}), ...(q.share && q.share !== q.name ? { share: q.share } : {}) }))
     .sort((a, b) => a.name.localeCompare(b.name)).slice(0, 2000);
   const byName = new Map();
   for (const c of computers) {
