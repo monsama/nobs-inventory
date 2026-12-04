@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyComputers, queuesOnPrinters } from '../server/ldap-sync.js';
 import { printQueueOf } from '../server/ldap.js';
+import { realPrinters } from '../public/js/printers.js';
 import { mergeRecords, recordsFromJson } from '../server/feed.js';
 
 const printers = () => [
@@ -17,9 +18,14 @@ const state = more => ({ objs: printers(), rels: [], users: [], locs: ['Bern / B
 const SRV = [{ name: 'PRINTSRV', dns: 'printsrv.corp.example', os: 'Windows Server 2022 Standard', groups: [] }];
 const queue = (name, port, location) => ({ name, server: 'PRINTSRV', port, driver: '', location });
 
-test('a printQueue of AD is read by its name, server, port, driver and location', () => {
-  const q = printQueueOf({ printername: ['MFP Spedition'], servername: ['printsrv.corp.example'], portname: ['IP_10.0.5.21'], drivername: ['KONICA'], location: ['Büro Spedition'] });
-  assert.deepEqual(q, { name: 'MFP Spedition', server: 'printsrv', port: 'IP_10.0.5.21', driver: 'KONICA', location: 'Büro Spedition' });
+test('a printQueue of AD is read by its name, server, port, driver, location and comment (its description)', () => {
+  const q = printQueueOf({ printername: ['MFP Spedition'], servername: ['printsrv.corp.example'], portname: ['IP_10.0.5.21'], drivername: ['KONICA'], location: ['Büro Spedition'], description: ['Colour, A3, tray 2 labels'] });
+  assert.deepEqual(q, { name: 'MFP Spedition', server: 'printsrv', port: 'IP_10.0.5.21', driver: 'KONICA', location: 'Büro Spedition', comment: 'Colour, A3, tray 2 labels' });
+  /* kept with the queues AD has; and from Lansweeper's push, with the printers of a computer */
+  const s = state();
+  applyComputers(s, SRV, new Date(), [{ ...queue('MFP Spedition', 'IP_10.0.5.21', ''), comment: 'Colour, A3' }]);
+  assert.equal(s.adPrintQueues[0].comment, 'Colour, A3');
+  assert.equal(realPrinters([{ name: 'MFP', port: '10.0.5.21', comment: '  Colour  ' }, { name: 'Other', port: '10.0.5.22', comment: ' ' }]).map(p => p.comment).join('|'), 'Colour|');
 });
 
 test('AD: a queue is matched to its printer by the port, else by the name; its location fills a room and is kept on the printer', () => {

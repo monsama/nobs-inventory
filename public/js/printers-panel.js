@@ -2,7 +2,7 @@
    by USB, on the network, shared by a print server), each with the printer device it stands for where one is found.
    A USB printer not in the inventory yet can be added as a printer attached to the computer, in one click. On a
    printer: the computers that use it. */
-import { $, O, hist, now, objs, rels, rid, tico, toast } from './01-core.js';
+import { $, O, hist, now, objs, rels, rid, st, tico, toast } from './01-core.js';
 import { queueServerSave, render } from './07-render.js';
 import { isAdmin, who } from './04-settings.js';
 import { printerDevice, printerIndex, printerMatch } from './printers.js';
@@ -16,7 +16,7 @@ const where = p => p.kind === 'ip' ? p.ip : p.kind === 'share' ? `\\\\${p.host}\
 export function printersPanel(o){
   const list = o.lsPrinters || [];
   if (!list.length) return '';
-  const edit = isAdmin() && o.status !== 'retired' && !o.review, ix = printerIndex(objs, rels);
+  const edit = isAdmin() && o.status !== 'retired' && !o.review, ix = printerIndex(objs, rels, st.adPrintQueues);
   return String(html`<div class="panelbox"><div class="hdr">Printers <span class="cnt">${list.length} from Lansweeper</span></div>
     <div style="overflow-x:auto"><table class="grid mini prn-table" style="min-width:0"><thead><tr><th>Printer</th><th>Connection</th><th>Port or address</th><th>In the inventory</th></tr></thead><tbody>
     ${list.map((p, i) => { const m = printerMatch(p, o, objs, rels, ix), d = m.d; return html`<tr${m.stale ? html` class="prn-stale"` : ''}>
@@ -32,7 +32,7 @@ export function printersPanel(o){
 /* The computers that use printer o (by its address, its share, or attached by USB), as a panel, or ''. */
 export function printerUsersPanel(o){
   if (o.type !== 'printer') return '';
-  const users = [], ix = printerIndex(objs, rels);
+  const users = [], ix = printerIndex(objs, rels, st.adPrintQueues);
   for (const pc of objs) {
     if (pc === o || pc.status === 'retired' || !(pc.lsPrinters || []).length) continue;
     const p = pc.lsPrinters.find(x => printerDevice(x, pc, objs, rels, ix) === o);

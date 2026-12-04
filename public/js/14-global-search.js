@@ -44,6 +44,7 @@ const ACTIONS = [
   ['Start an inventory check', 'stocktake count audit verify', true, goTab('stocktake')],
   ['Go to the Overview', 'dashboard home summary', false, goTab('overview')],
   ['Go to IP addresses', 'ip list addresses static dhcp free', false, goTab('ips')],
+  ['Go to Print queues', 'print queues printers print server shared not linked', false, goTab('queues')],
   ['Go to Printers', 'printers print server print queue shared usb toner', false, () => { resetFilters(); st.scope = null; st.type = 'printer'; st.tab = 'cards'; render(); }],
   ['Go to Floor plans', 'plan map building floor', false, goTab('plans')],
   ['Go to Ports', 'switch ports patch network', false, goTab('net')],
@@ -160,7 +161,7 @@ box.setAttribute('role', 'combobox'); box.setAttribute('aria-controls', 'gsList'
 /* On a list (Cards, Table, Relationships, Floor plans, Software, Contracts, Contacts) the same field also narrows the list
    as one types (st.q): one search field in the whole app, not one per view. Escape closes the hits and keeps the filter;
    a second Escape clears both. */
-const LIST = ['cards', 'table', 'map', 'plans', 'ips', 'sw', 'contracts', 'contacts'];
+const LIST = ['cards', 'table', 'queues', 'map', 'plans', 'ips', 'sw', 'contracts', 'contacts'];
 const onList = () => LIST.includes(st.tab);
 /* The hits show at once; the list is drawn again once typing pauses (a big Table takes a moment to draw). */
 let redraw = 0;

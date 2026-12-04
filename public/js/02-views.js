@@ -223,7 +223,7 @@ export function renderFilterBar(){
   if (st.person && !person) st.person = null;
   /* The other lists the search filters (Floor plans, Software, Contracts, Contacts) show its chip too, so a list
      narrowed by text typed on another one is not read as everything. */
-  const qOnly = !list && ['plans', 'sw', 'contracts', 'contacts'].includes(st.tab) && st.q.trim();
+  const qOnly = !list && ['plans', 'queues', 'sw', 'contracts', 'contacts'].includes(st.tab) && st.q.trim();
   const chips = qOnly ? [['q', 'Filter', '“' + st.q.trim() + '”']] : !list ? [] : [
     typeSelLabel(st.type) && ['type', 'Type', typeSelLabel(st.type)],
     st.type === 'server' && st.srvKind && SRV_KINDS[st.srvKind] && ['srvKind', 'Kind', SRV_KINDS[st.srvKind]],
@@ -461,20 +461,23 @@ export function emptyHtml(){
 document.addEventListener('click', e => { const b = evEl(e).closest && evEl(e).closest('[data-tab-go]'); if (b){ st.tab = b.dataset.tabGo; view(); } });
 /* ---------- tabs ---------- */
 /* Tabs: the views and the open objects, in one row that can be reordered by dragging, as in NOBS SQL. */
-export const FIXED_TABS = {mine:'My devices', overview:'Overview', review:'Pending devices', cards:'List', table:'Table', map:'Relations', plans:'Floor plans', net:'Ports', ips:'IP addresses', rack:'Racks', sw:'Software', contracts:'Contracts', contacts:'Contacts', stocktake:'Inventory check'};
+export const FIXED_TABS = {mine:'My devices', overview:'Overview', review:'Pending devices', cards:'List', table:'Table', queues:'Print queues', map:'Relations', plans:'Floor plans', net:'Ports', ips:'IP addresses', rack:'Racks', sw:'Software', contracts:'Contracts', contacts:'Contacts', stocktake:'Inventory check'};
 /* The views someone gets: My devices only for a viewer who sees only their own devices, and for them only it and the
    lists (Cards, Table); the others show nothing they can use. */
 const OWN_TABS = ['mine', 'cards', 'table'];
 export const tabAllowed = id => !FIXED_TABS[id] || (ownOnly() ? OWN_TABS.includes(id) : id !== 'mine');
 /** @type {Record<string, [string, string[]]>} */
-export const TAB_GROUPS = { devices: ['Devices', ['cards', 'table']], network: ['Network', ['net', 'ips']], business: ['Contracts & software', ['contracts', 'sw', 'contacts']] };
+export const TAB_GROUPS = { devices: ['Devices', ['cards', 'table', 'queues']], network: ['Network', ['net', 'ips']], business: ['Contracts & software', ['contracts', 'sw', 'contacts']] };
 const TAB_GROUP_OF = Object.fromEntries(Object.entries(TAB_GROUPS).flatMap(([g, [, m]]) => m.map(id => [id, g])));
 const groupLast = g => { const m = TAB_GROUPS[g][1], l = (st.tabLast || {})[g]; return m.includes(l) && tabAllowed(l) ? l : m.find(tabAllowed) || m[0]; };
 /* The switch over a grouped view (Cards | Table, Contracts | Software | Contacts): put first in the toolbar. */
 export function viewSwitch(){
   const g = TAB_GROUP_OF[st.tab]; if (!g) return;
   (st.tabLast = st.tabLast || {})[g] = st.tab;
-  const m = TAB_GROUPS[g][1].filter(tabAllowed); if (m.length < 2) return;
+  /* Print queues only once some are known (Lansweeper's printers of the computers, or AD's), or while it is shown.
+     (printer-queues.js queuesKnown, here: that module is loaded after this one.) */
+  const queuesKnown = () => objs.some(o => Array.isArray(o.lsPrinters) && o.lsPrinters.length && o.status !== 'retired') || (Array.isArray(st.adPrintQueues) && st.adPrintQueues.length > 0);
+  const m = TAB_GROUPS[g][1].filter(id => tabAllowed(id) && (id !== 'queues' || st.tab === 'queues' || queuesKnown())); if (m.length < 2) return;
   const tb = $('#toolbar'); if (!tb || tb.querySelector('.vswitch')) return;
   tb.insertAdjacentHTML('afterbegin', html`<span class="vswitch" role="group" aria-label="${TAB_GROUPS[g][0]}">${m.map(id => html`<button type="button" class="${id === st.tab ? 'on' : ''}" aria-pressed="${String(id === st.tab)}" data-vsw="${id}">${FIXED_TABS[id]}</button>`)}</span>`);
   tb.querySelectorAll('[data-vsw]').forEach(b => b.onclick = () => { flushSearch(); if (b.dataset.vsw !== st.tab){ st.tab = b.dataset.vsw; view(); } });

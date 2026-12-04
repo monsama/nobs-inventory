@@ -1,7 +1,7 @@
 /* Contacts: the company's own IT people and the people at its IT partners who look after the devices. The Contacts tab
    lists them, the company's own first, then each partner company; a device names one internal and one external
    responsible, on its page or for many devices at once in the table. */
-import { REVIEW, $$, deleteButton, toastUndo, editButton, CONTACTS, COMPANY, COSTS, $, contactOf, hist, now, objs, st, toast , byId, menuHtml, noMatchHtml } from './01-core.js';
+import { REVIEW, TYPES, $$, deleteButton, toastUndo, editButton, CONTACTS, COMPANY, COSTS, $, contactOf, hist, now, objs, st, toast , byId, menuHtml, noMatchHtml } from './01-core.js';
 import { CONTACT_KINDS, CONTACT_MAX, contactLabel, contactProblem } from './contacts.js';
 import { COMBO_SOURCES, comboHtml } from './17-fields.js';
 import { closeModal, confirmModal, modal } from './19-modal.js';
@@ -10,6 +10,7 @@ import { queueServerSave, render, view } from './07-render.js';
 import { resetFilters } from './02-views.js';
 import { applyImport, contactsCsv, decodeText, IMPORT_FIELDS, planImport, readContactFile } from './contacts-import.js';
 import { html, rawHtml } from './html.js';
+import { bindUsedBy } from './used-by.js';
 import { bindListViews, listViewsMenuHtml } from './views-saved.js';
 import { bindViewSearch, markHtml, matchWords, qWords, viewSearchHtml } from './view-search.js';
 import { EXPORT_ICON } from './print-view.js';
@@ -62,7 +63,7 @@ function contactCard(c){
     ${c.area ? html`<div class="cn-area" title="Ask about">${c.area}</div>` : ''}
     <div class="cn-ways">${ways.length ? ways : html`<span class="muted">No e-mail or phone yet</span>`}</div>
     ${c.note ? html`<p class="cn-note">${c.note}</p>` : ''}
-    <div class="cn-foot">${n || !k ? html`<button class="link" data-cndevs="${c.id}" ${n ? '' : 'disabled'} title="Show the devices ${c.name} is responsible for">${n ? `Responsible for ${n} ${n === 1 ? 'device' : 'devices'}` : 'No devices yet'}</button>` : ''}${k ? html`<button class="link" data-cnctr="${c.id}" title="Open Contracts">Contact for ${k} ${k === 1 ? 'contract' : 'contracts'}</button>` : ''}</div>
+    <div class="cn-foot">${n || !k ? html`<button class="link" data-cndevs="${c.id}" ${n ? html`data-usedby="${c.id}"` : 'disabled'}>${n ? `Responsible for ${n} ${n === 1 ? 'device' : 'devices'}` : 'No devices yet'}</button>` : ''}${k ? html`<button class="link" data-cnctr="${c.id}" title="Open Contracts">Contact for ${k} ${k === 1 ? 'contract' : 'contracts'}</button>` : ''}</div>
   </div>`;
 }
 
@@ -113,7 +114,14 @@ export function renderContacts(){
   const v = $('#view');
   v.querySelectorAll('[data-cnedit]').forEach(b => b.onclick = () => contactModal(contactOf(b.dataset.cnedit)));
   v.querySelectorAll('[data-cndel]').forEach(b => b.onclick = () => { const c = contactOf(b.dataset.cndel); if (c) deleteContact(c); });
-  v.querySelectorAll('[data-cndevs]').forEach(b => b.onclick = () => showDevicesOfContact(b.dataset.cndevs));
+  /* Responsible for N devices: the devices in a card (with type and room); a click shows them in the Table, as before. */
+  bindUsedBy(v, b => {
+    const c = contactOf(/** @type {HTMLElement} */ (b).dataset.usedby); if (!c) return null;
+    const list = devicesOf(c).sort((a, x) => a.name.localeCompare(x.name));
+    return { title: `${c.name}: responsible for ${list.length} ${list.length === 1 ? 'device' : 'devices'}`,
+      items: list.map(o => ({ o, how: [TYPES[o.type] ? TYPES[o.type].label : o.type, (o.loc || '').replace(' / ', ' · ')].filter(Boolean).join(' · ') })),
+      foot: { label: 'Show them in the Table', run: () => showDevicesOfContact(c.id) } };
+  }, { clickRuns: true });
   v.querySelectorAll('[data-cnctr]').forEach(b => b.onclick = () => { st.tab = 'contracts'; view(); });
   v.querySelectorAll('[data-cnsel]').forEach(b => b.onchange = () => { const id = /** @type {HTMLElement} */ (b).dataset.cnsel; if (sel.has(id)) sel.delete(id); else sel.add(id); renderContacts(); /** @type {HTMLElement|null} */ ($(`#view [data-cnsel="${CSS.escape(id)}"]`))?.focus(); });
   v.querySelectorAll('[data-cnbulk]').forEach(b => b.onclick = () => {

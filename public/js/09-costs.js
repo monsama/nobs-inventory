@@ -13,6 +13,7 @@ COMBO_SOURCES.supplier = () => [...new Set([...contactCompanies(), ...COSTS.cont
 import { SW, ensurePackages, knownSoftware, queueServerSave, render } from './07-render.js';
 import { isAdmin } from './04-settings.js';
 import { html, rawHtml } from './html.js';
+import { bindUsedBy } from './used-by.js';
 import { bindListViews, listViewsMenuHtml } from './views-saved.js';
 import { bindViewSearch, markHtml, matchWords, qWords, viewSearchHtml } from './view-search.js';
 
@@ -268,6 +269,14 @@ function useOfLicenceNow(l){
   const used = (SW.licUse && SW.licUse[l.id]) || 0;
   return { used, free: l.seats - used, over: used > l.seats, devices: [] };
 }
+/* The devices a licence counts, each with the package that counts it (name and version); null until every device's
+   software is read. */
+export function licenceDevices(l){
+  const list = withKnown(), q = String(l.name || '').trim().toLowerCase();
+  if (!list || !q) return null;
+  return licenceUse(l, list).devices.map(d => { const p = d.software.find(x => String(x.name || '').toLowerCase().includes(q)); return { o: d.o, how: p ? `${p.name}${p.version ? ` ${p.version}` : ''}` : '' }; })
+    .sort((a, b) => a.o.name.localeCompare(b.o.name));
+}
 export function licenceMark(l){
   const u = useOfLicence(l);
   return String(html`<span class="lic-mark${u.over ? ' over' : ''}" title="Counted by the licence ${l.name}: ${u.used} of ${l.seats} ${l.seats === 1 ? 'seat' : 'seats'} used${u.over ? `, ${u.used - l.seats} over` : ''}">Licence</span>`);
@@ -305,7 +314,7 @@ export function licencesPanel(){
   const rows = COSTS.licences.map(l => {
     const u = useOf(l), pct = l.seats ? Math.min(100, Math.round(u.used / l.seats * 100)) : 100;
     return html`<tr${lsel.has(l.id) ? html` class="picked"` : ''}>${admin ? html`<td class="selcol" data-label=""><input type="checkbox" data-licsel="${l.id}" aria-label="${`Select ${l.name}`}" ${lsel.has(l.id) ? 'checked' : ''}></td>` : ''}<td data-label=""><button class="link" data-lic="${l.id}"><b>${l.name}</b></button></td>
-      <td class="num" data-label="Devices">${u.used} used / ${l.seats} ${l.seats === 1 ? 'seat' : 'seats'}</td><td data-label="Use"><span class="lic-use"><span class="lic-bar${u.over ? ' over' : ''}" aria-hidden="true"><span style="width:${pct}%"></span></span>${licenceChip(l)}</span></td>
+      <td class="num" data-label="Devices"><button type="button" class="link" data-usedby="${l.id}" aria-label="${`${u.used} used: the devices counted by ${l.name}`}">${u.used} used</button> / ${l.seats} ${l.seats === 1 ? 'seat' : 'seats'}</td><td data-label="Use"><span class="lic-use"><span class="lic-bar${u.over ? ' over' : ''}" aria-hidden="true"><span style="width:${pct}%"></span></span>${licenceChip(l)}</span></td>
       <td class="num" data-label="Cost">${l.cost > 0 ? html`<span>${rawHtml(money(l.cost))} <span class="muted">${PERIODS[l.per || 'year']}</span></span>` : ''}</td><td data-label="Ends">${l.end ? licEnd(l.end) : ''}</td><td class="num" data-label=""><span class="rowacts">${rawHtml(editButton(String(html`data-lic="${l.id}"`), l.name, isAdmin()))}${isAdmin() ? rawHtml(deleteButton(String(html`data-licdel="${l.id}"`), l.name)) : ''}</span></td></tr>`;
   });
   const over = licencesOver().length;
@@ -317,6 +326,14 @@ export function licencesPanel(){
 }
 export function bindLicences(){
   const nb = $('#licNew'); if (nb) nb.onclick = () => licenceModal(null);
+  /* The count of a licence: the devices it counts, with the package on each; from there, all of them in the Table. */
+  bindUsedBy($('#view .panelbox.lic'), b => {
+    const l = COSTS.licences.find(x => x.id === /** @type {HTMLElement} */ (b).dataset.usedby); if (!l) return null;
+    const list = licenceDevices(l), u = useOf(l);
+    return { title: `${l.name}: ${u.used} of ${l.seats} ${l.seats === 1 ? 'seat' : 'seats'} used${u.over ? `, ${u.used - l.seats} over` : ''}`,
+      items: list || [], none: list ? 'No device has software of that name.' : 'The devices show once every device\'s software is read (the Software tab).',
+      foot: list && list.length ? { label: 'Show them in the Table', run: async () => { (await import('./02-views.js')).resetFilters(); st.ids = { label: `Devices counted by the licence ${l.name}`, ids: list.map(x => x.o.id) }; st.scope = null; st.tab = 'table'; render(); } } : undefined };
+  });
   $('#view').querySelectorAll('[data-lic]').forEach(b => b.onclick = () => licenceModal(COSTS.licences.find(l => l.id === b.dataset.lic)));
   $('#view').querySelectorAll('[data-licdel]').forEach(b => b.onclick = () => { const l = COSTS.licences.find(x => x.id === b.dataset.licdel); if (l) deleteLicence(l); });
   $('#view').querySelectorAll('[data-licnew]').forEach(b => b.onclick = e => { e.stopPropagation(); licenceModal(null, b.dataset.licnew); });

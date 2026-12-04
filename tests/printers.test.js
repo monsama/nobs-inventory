@@ -74,3 +74,34 @@ test('a printer on a WSD port, a share named a little differently, a port with a
   assert.equal(of('p4').users.length, 0, 'a printer no computer uses is listed');
   assert.equal(rows.filter(r => !r.d).length, 1, 'the printer not in the inventory once');
 });
+
+/* A computer's share of a print server's queue (\\server\name) is the printer at the port of that queue on the server:
+   from Lansweeper's scan of the server, else from AD. Devices → Print queues lists each queue once. */
+test('a share is found by the port of its queue on the print server; the queues are one row each', async () => {
+  const { printerMatch, printerIndex, queueRows } = await import('../public/js/printers.js');
+  const prn = { id: 'p', type: 'printer', name: 'PRN-2OG', ip: '10.0.0.9', status: 'active' };
+  const srv = { id: 's', type: 'pc', name: 'PRINTSRV', os: 'Windows Server 2022 Standard', status: 'active',
+    lsPrinters: realPrinters([{ name: 'Colour A3', port: 'IP_10.0.0.9', location: 'Floor 2', comment: 'Colour, A3' }]) };
+  const nb = { id: 'n', type: 'notebook', name: 'NB-7', status: 'active', lsPrinters: realPrinters([{ name: '\\\\printsrv.corp.example\\Colour A3', port: '' }]) };
+  const nb2 = { id: 'n2', type: 'notebook', name: 'NB-8', status: 'active', lsPrinters: realPrinters([{ name: '\\\\PRINTSRV\\Colour A3', port: '' }, { name: 'Home printer', port: 'WSD-1' }]) };
+  const objs = [prn, srv, nb, nb2];
+  const m = printerMatch(nb.lsPrinters[0], nb, objs, []);
+  assert.equal(m.d, prn, 'by the port of the queue on PRINTSRV, though no printer has the queue\'s name');
+  assert.equal(m.by, 'server');
+  /* a workstation's own queue of that name is no print server's: its share elsewhere is not found by it */
+  const ws = { ...srv, id: 'w', name: 'WS-1', os: 'Windows 11 Pro' };
+  assert.equal(printerMatch(nb.lsPrinters[0], nb, [prn, ws, nb], []).d, null);
+  /* AD's queue, when Lansweeper has not scanned the server */
+  const ad = [{ name: 'Colour A3', server: 'PRINTSRV', port: 'IP_10.0.0.9' }];
+  assert.equal(printerMatch(nb.lsPrinters[0], nb, [prn, nb], [], printerIndex([prn, nb], [], ad)).d, prn);
+  const rows = queueRows(objs, [], ad).sort((a, b) => a.name.localeCompare(b.name));
+  assert.deepEqual(rows.map(r => r.name), ['Colour A3', 'Home printer'], 'the server\'s own entry, two shares and AD\'s: one queue');
+  const [a3, home] = rows;
+  assert.equal(a3.d, prn);
+  assert.equal(a3.server, 'PRINTSRV');
+  assert.deepEqual(a3.users.map(u => u.pc.name), ['NB-7', 'NB-8'], 'the computers printing to it, not the server');
+  assert.deepEqual([a3.p.ip, a3.p.location, a3.p.comment], ['10.0.0.9', 'Floor 2', 'Colour, A3']);
+  assert.deepEqual([...a3.src].sort(), ['ad', 'ls']);
+  assert.equal(home.d, null);
+  assert.equal(home.server, '', 'set up on NB-8 alone');
+});

@@ -157,8 +157,8 @@ export function applyComputers(s, computers, now = new Date(), queues = null) {
   const servers = new Set(computers.filter(c => c && /server/i.test(c.os || '')).flatMap(c => [low(c.name), low(String(c.dns || '').split('.')[0])]).filter(Boolean));
   if (queues) queues = queues.filter(q => q && servers.has(low(q.server).split('.')[0]));
   const queueOf = queuesOnPrinters(s, queues);
-  /* Every queue AD has, for Network → Printers (where one no printer was found for is linked to its printer by hand). */
-  if (queues) s.adPrintQueues = queues.map(q => ({ name: q.name, server: q.server, port: q.port, ...(q.driver ? { driver: q.driver } : {}), ...(q.location ? { location: q.location } : {}) }))
+  /* Every queue AD has, for Devices → Print queues (where one no printer was found for is linked to its printer by hand). */
+  if (queues) s.adPrintQueues = queues.map(q => ({ name: q.name, server: q.server, port: q.port, ...(q.driver ? { driver: q.driver } : {}), ...(q.location ? { location: q.location } : {}), ...(q.comment ? { comment: q.comment } : {}) }))
     .sort((a, b) => a.name.localeCompare(b.name)).slice(0, 2000);
   const byName = new Map();
   for (const c of computers) {
@@ -234,7 +234,7 @@ const low = v => String(v || '').trim().toLowerCase();
 /* The print queues of AD on the printer devices they stand for (printers.js: by the address or host name of the port,
    else by the name), one per printer, a queue with a location before one without. Virtual queues (PDF, XPS) are none. */
 export function queuesOnPrinters(s, queues) {
-  const out = new Map(), ix = printerIndex(s.objs, s.rels || []);
+  const out = new Map(), ix = printerIndex(s.objs, s.rels || [], queues);
   for (const q of queues || []) {
     const p = adQueueEntry(q);
     if (!p) continue;

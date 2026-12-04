@@ -115,7 +115,7 @@ $script:Wanted = [ordered]@{
     tblSoftware    = @('AssetID', 'softID', 'softwareVersion')
     tblSoftwareUni = @('SoftID', 'softwareName')
     # The printers set up on a Windows machine (also PDF, XPS, Fax: NOBS keeps only the real ones, by their port).
-    tblPrinters    = @('AssetID', 'Caption', 'PortName', 'DriverName', 'Location')
+    tblPrinters    = @('AssetID', 'Caption', 'PortName', 'DriverName', 'Location', 'Comment')
     tblBIOS        = @('AssetID', 'Version')
     tblUptime      = @('AssetId', 'EventTime')
     tblVolume      = @('AssetID', 'DriveLetter', 'Capacity', 'FreeSpace', 'DriveType')
@@ -406,7 +406,7 @@ function Get-SoftwareByAsset($conn) {
     return $map
 }
 
-# The printers set up on each Windows asset: name, port, driver, location. Null when the table is not there. Virtual
+# The printers set up on each Windows asset: name, port, driver, location, comment. Null when the table is not there. Virtual
 # ones (Print to PDF, XPS, OneNote, Fax) are sent too; NOBS tells them apart by their port and keeps only the real ones.
 function Get-PrintersByAsset($conn) {
     if (-not ((Test-Col 'tblPrinters' 'AssetID') -and (Test-Col 'tblPrinters' 'Caption') -and (Test-Col 'tblPrinters' 'PortName'))) {
@@ -414,7 +414,7 @@ function Get-PrintersByAsset($conn) {
         return $null
     }
     $cols = @('[AssetID]', '[Caption]', '[PortName]')
-    foreach ($c in @('DriverName', 'Location')) { if (Test-Col 'tblPrinters' $c) { $cols += "[$c]" } }
+    foreach ($c in @('DriverName', 'Location', 'Comment')) { if (Test-Col 'tblPrinters' $c) { $cols += "[$c]" } }
     $map = @{}
     $cmd = $conn.CreateCommand()
     $cmd.CommandText = "SELECT $($cols -join ', ') FROM [tblPrinters] WHERE [Caption] IS NOT NULL"
@@ -429,6 +429,7 @@ function Get-PrintersByAsset($conn) {
             $p = [ordered]@{ name = $name; port = Get-Clean $reader['PortName'] }
             if (Test-Col 'tblPrinters' 'DriverName') { $p['driver'] = Get-Clean $reader['DriverName'] }
             if (Test-Col 'tblPrinters' 'Location') { $p['location'] = Get-Clean $reader['Location'] }
+            if (Test-Col 'tblPrinters' 'Comment') { $p['comment'] = Get-Clean $reader['Comment'] }
             $map[$asset].Add($p)
         }
     } finally { $reader.Close() }
