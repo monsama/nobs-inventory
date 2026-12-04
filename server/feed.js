@@ -174,7 +174,7 @@ function applyDepartments(s, records) {
    location set there): kept on the printer (o.lsQueue) and offered in Settings → Locations. Its room is Lansweeper's
    location of the printer when Lansweeper's own location of it names none, and fills the location as that would. */
 function queueLocations(s, at) {
-  const found = new Map(), ix = printerIndex(s.objs, s.rels || []);
+  const found = new Map(), ix = printerIndex(s.objs, s.rels || [], s.adPrintQueues);
   for (const pc of s.objs) {
     if (pc.status === 'retired' || !Array.isArray(pc.lsPrinters)) continue;
     /* A print server's queues only (a server, or a server system): a workstation's printer, with whatever location it

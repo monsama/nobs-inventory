@@ -13,7 +13,8 @@ import { bindSaveView, saveViewBtn } from './views-saved.js';
 import { bindPrintMenu, printMenuHtml } from './print-view.js';
 import { html, rawHtml } from './html.js';
 import { quickEditBtn } from './quick-edit.js';
-import { printerIndex, printerUse } from './printers.js';
+import { isServerPc, printerDevice, printerIndex, printerUse } from './printers.js';
+import { bindUsedBy, howText } from './used-by.js';
 import { printerNoticeHtml, bindPrinterNotice } from './printer-queues.js';
 /* ---------- cards ---------- */
 /* Network and attached relations are counted apart: a PC with a monitor is not a PC with more network links. */
@@ -164,10 +165,10 @@ let prnUse = null;
 /* The chips of an inventory row, in order of what needs a look. */
 function rowChips(o, idx){
   const out = [];
-  /* A printer: how many computers use it (they open in the Table), its print queues in the tooltip; computers that
-     still print to an old address of it, in warning colours. */
+  /* A printer: how many computers use it (a card lists them, with its print queues; they open in the Table from there);
+     computers that still print to an old address of it, in warning colours. */
   const pu = o.type === 'printer' && prnUse && prnUse.get(o.id);
-  if (pu && pu.users.length) out.push(String(html`<button type="button" class="chip chip-go" data-prnusers="${o.id}" title="${`Used by ${pu.users.length} ${pu.users.length === 1 ? 'computer' : 'computers'}${pu.queues.length ? ` · print ${pu.queues.length === 1 ? 'queue' : 'queues'}: ${pu.queues.map(q => q.name).join(', ')}` : ''}. Click to list the computers.`}">Used by ${pu.users.length} ${pu.users.length === 1 ? 'computer' : 'computers'}</button>`));
+  if (pu && pu.users.length) out.push(String(html`<button type="button" class="chip chip-go" data-prnusers="${o.id}" data-usedby="${o.id}">Used by ${pu.users.length} ${pu.users.length === 1 ? 'computer' : 'computers'}</button>`));
   else if (pu && pu.queues.length) out.push(String(html`<span class="chip" title="${`Print ${pu.queues.length === 1 ? 'queue' : 'queues'}: ${pu.queues.map(q => q.name).join(', ')}`}">${pu.queues.length} ${pu.queues.length === 1 ? 'queue' : 'queues'}</span>`));
   if (pu && pu.stale.length) out.push(String(html`<span class="chip warn" title="${pu.stale.map(x => `${x.pc.name} prints to ${x.port}`).join(', ') + `: the printer is now at ${pu.stale[0].now}`}">Old address on ${pu.stale.length}</span>`));
   if (o.excluded || o.detached) out.push(syncChip(o));
@@ -300,7 +301,7 @@ export function renderCardsBody(){
     return;
   }
   const pend = !!st.scope, join = !pend && showJoin(), idx = relIndex(), card = o => cardHtml(o, idx, join);
-  prnUse = !pend && list.some(o => o.type === 'printer') ? printerUse(objs, rels, st.adPrintQueues, printerIndex(objs, rels)) : null;
+  prnUse = !pend && list.some(o => o.type === 'printer') ? printerUse(objs, rels, st.adPrintQueues, printerIndex(objs, rels, st.adPrintQueues)) : null;
   /* Printers shown: the print queues and printers the computers use that are no printer here yet, above the list. */
   const notice = !pend && st.type === 'printer' ? printerNoticeHtml() : '';
   /* Thousands of rows take long to draw: the first ones are drawn, the rest on request. A search or a filter narrows it. */
@@ -332,13 +333,17 @@ export function renderCardsBody(){
   }
   oneSite = ''; prnUse = null;
   if (notice) bindPrinterNotice();
-  /* Used by N on a printer: its computers in the Table. */
-  $('#view').querySelectorAll('[data-prnusers]').forEach(b => b.addEventListener('click', e => {
-    e.stopPropagation();
-    const d = objs.find(x => x.id === /** @type {HTMLElement} */ (b).dataset.prnusers), u = d && printerUse(objs, rels, st.adPrintQueues).get(d.id);
-    if (!u) return;
-    resetFilters(); st.ids = { label: `Computers using ${d.name}`, ids: u.users.map(pc => pc.id) }; st.scope = null; st.tab = 'table'; render();
-  }));
+  /* Used by N on a printer: a card with its computers (each opens), how each prints to it and its print queues; from
+     there, all of them in the Table. */
+  bindUsedBy($('#view'), b => {
+    const d = objs.find(x => x.id === /** @type {HTMLElement} */ (b).dataset.usedby), ix = d && printerIndex(objs, rels, st.adPrintQueues), u = d && printerUse(objs, rels, st.adPrintQueues, ix).get(d.id);
+    if (!u) return null;
+    const n = u.users.length;
+    return { title: `${d.name}: used by ${n} ${n === 1 ? 'computer' : 'computers'}`, sub: u.queues.length ? `Print ${u.queues.length === 1 ? 'queue' : 'queues'}: ${u.queues.map(q => q.name).join(', ')}` : '',
+      items: u.users.map(pc => { const p = (pc.lsPrinters || []).find(x => printerDevice(x, pc, objs, rels, ix) === d);
+        return { pc, how: p && p.kind !== 'share' && isServerPc(pc) ? `The print server: its queue ${p.name}` : howText(p) }; }),
+      foot: { label: 'Show them in the Table', run: () => { resetFilters(); st.ids = { label: `Computers using ${d.name}`, ids: u.users.map(pc => pc.id) }; st.scope = null; st.tab = 'table'; render(); } } };
+  });
   if (!pend) fitColumns();
   const b = $('#cardsAll'); if (b) b.onclick = () => { st.cardsAll = viewSig(); renderCards(); };
   $('#view').querySelectorAll('[data-csort]').forEach(h => h.addEventListener('click', e => { e.stopPropagation(); sortBy(h.dataset.csort); renderCards(); const again = $(`#view [data-csort="${h.dataset.csort}"]`); if (again) again.focus({ preventScroll: true }); }));

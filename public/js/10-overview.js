@@ -19,7 +19,7 @@ const SERVER_ON = () => !!SERVER.on;
 import { newObjModal } from './05-new-object.js';
 import { reportsModal } from './21-reports.js';
 import { html, rawHtml } from './html.js';
-import { openPrinterNotice, unlinked } from './printer-queues.js';
+import { openUnlinked, unlinked } from './printer-queues.js';
 
 const compact = n => n.toLocaleString(undefined, { maximumFractionDigits: 0 });
 /* A list of bars, longest first, each a button that opens the list behind it. One hue: the length is the message.
@@ -186,7 +186,7 @@ export function renderOverview(){
         <div class="ov-q"><div class="ov-qbar ${qPct >= 90 ? 'ok' : qPct >= 60 ? 'warn' : 'bad'}" role="img" aria-label="${qPct}% of the devices are complete"><span style="width:${qPct}%"></span></div><b>${qPct}%</b></div>
         ${qRows.length ? html`<div class="ov-att">${qRows.map(r => html`<button class="ov-row" data-ovq="${r.key}"><span class="chip ${r.tip ? 'info' : 'warn'}">${compact(r.n)}</span><span title="${r.hint}"><b>${r.label}${r.tip ? ' · a tip' : ''}</b><small>${r.tip ? 'Not counted in the score. ' : ''}${r.hint}</small></span></button>`)}</div>`
           : html`<div class="chain"><span class="muted">${live.length ? 'Every device has its location, serial number and people, and its sources agree.' : 'No devices yet.'}</span></div>`}
-        ${prnLoose ? html`<div class="ov-att"><button class="ov-row" data-ovprn="1"><span class="chip info">${compact(prnLoose)}</span><span title="Computers print to them, or AD lists them, and no printer here is found for them"><b>Print queues not linked to a printer · a tip</b><small>Not counted in the score. Link each to its printer in Devices, filtered to Printers: its location on the print server then becomes the printer's.</small></span></button></div>` : ''}</div>
+        ${prnLoose ? html`<div class="ov-att"><button class="ov-row" data-ovprn="1"><span class="chip info">${compact(prnLoose)}</span><span title="Computers print to them, or AD lists them, and no printer here is found for them"><b>Print queues not linked to a printer · a tip</b><small>Not counted in the score. Link each to its printer in Devices → Print queues: its location on the print server then becomes the printer's.</small></span></button></div>` : ''}</div>
     </div>
     <details class="ov-stats" id="ovStats" ${statsOpen() ? 'open' : ''}><summary>Statistics <span class="muted">by type, site, status, operating system${showJoin || intuneGroups.length ? ', Entra and Intune' : ''}</span></summary><div class="ov-cols">
       <div class="panelbox"><div class="hdr">Devices by type <span class="cnt">${compact(live.length)} not retired</span></div>${byType.length ? bars(byType, 'data-ovt') : html`<div class="chain"><span class="muted">No devices yet.</span></div>`}</div>
@@ -225,7 +225,7 @@ export function renderOverview(){
   v.querySelectorAll('[data-ovopen]').forEach(b => b.onclick = () => openObjs([b.dataset.ovopen]));
   v.querySelectorAll('[data-ovhb]').forEach(b => b.onclick = () => showDevicesOf(b.dataset.ovhb));
   v.querySelectorAll('[data-ovq]').forEach(b => b.onclick = () => go('table', { quality: b.dataset.ovq, live: true }));
-  v.querySelectorAll('[data-ovprn]').forEach(b => b.onclick = () => { openPrinterNotice(); go('cards', { type: 'printer' }); });
+  v.querySelectorAll('[data-ovprn]').forEach(b => b.onclick = () => openUnlinked());
   v.querySelectorAll('[data-ovscan]').forEach(b => b.onclick = () => go('table', { scanOld: true, live: true }));
   v.querySelectorAll('[data-ovgone]').forEach(b => b.onclick = () => go('cards', { gone: b.dataset.ovgone }));
   /* One sign only: its own filter (gone from all comes with Retire these); several: those devices, with when each was last
