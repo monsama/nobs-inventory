@@ -65,7 +65,8 @@ try {
   assert.deepEqual(await p.evaluate(async () => { const c = await import('/js/01-core.js'); return [c.st.tab, c.st.type]; }), ['cards', 'printer']);
   const row = id => p.locator(`#cards .lrow[data-open="${id}"]`);
   //    a printer's row: how many computers use it; resting on it shows them in a card, with how each prints and its queues
-  assert.match(await row('p2').locator('[data-prnusers]').textContent(), /Used by 3 computers/);
+  assert.match(await row('p2').locator('[data-prnusers]').textContent(), /^3 computers$/);
+  assert.equal(await row('p2').locator('[data-prnusers]').getAttribute('aria-label'), 'Used by 3 computers');
   await row('p2').locator('[data-prnusers]').hover();
   await p.waitForSelector('#usedByPop');
   assert.match(await p.textContent('#usedByPop .ub-hdr'), /PRN-2OG: used by 3 computers.*Print queues: Floor 2 MFP, Colour A3/s);
