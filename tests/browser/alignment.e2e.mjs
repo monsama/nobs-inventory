@@ -1,6 +1,7 @@
-/* Browser test of vertical alignment across the views and Settings, on a wide screen and a phone: tables of the same
-   kind in one view have their columns at the same places (the Software tab's open packages), the one-line contents of a
-   table row sit on one line, and the items of a toolbar or list row are centred on one line. */
+/* Browser test of alignment across the views, Settings and the dialogs, on a wide screen (light and dark), with touch
+   and on a phone: tables of the same kind in one view have their columns at the same places (the Software tab's open
+   packages), the one-line contents of a table row sit on one line, the items of a toolbar or list row are centred on
+   one line, and what a button, chip, tab or icon holds is centred in it (vertically; an icon alone, across too). */
 import { chromium } from 'playwright';
 import { createApp } from '../../server/app.js';
 import { openDb } from '../../server/db.js';
@@ -23,6 +24,13 @@ s.rels = [{ id: 'l1', from: 'o2', to: 'o1', kind: 'connected', port: 3, vlan: nu
 s.contracts = [{ id: 'c1', name: 'Support Firewall and Switches long name', kind: 'support', supplier: 'Netzwerk Partner AG', ref: 'SR-4711', cost: 1900, per: 'year', end: '2027-06-30', renew: 12, notice: 3, devices: ['o1'] }];
 s.contacts = [{ id: 'k1', kind: 'external', name: 'Petra Netz', company: 'Netzwerk Partner AG', role: 'Account manager', email: 'petra@example.com', phone: '+41 31 000 00 00' }, { id: 'k2', kind: 'internal', name: 'Jörg Intern', role: 'Workplace' }];
 s.licences = [{ id: 'li1', name: '7-Zip', seats: 1 }];
+/* Intune's compliance as a shield in a row; a printer used through a print server, and queues not linked (Print queues). */
+Object.assign(s.objs.find(o => o.id === 'o2'), { graph: { id: 'g2', intuneId: 'i2', join: 'Entra joined', managed: 'Intune', compliance: 'noncompliant', seen: '2026-12-01' },
+  lsPrinters: [{ name: '\\\\PRINTSRV\\Colour A3', port: '', kind: 'share', host: 'printsrv', share: 'Colour A3' }, { name: 'Label printer', port: 'USB001', kind: 'usb', driver: 'Label 4' }, { name: 'Plotter', port: 'WSD-1', kind: 'net' }] });
+s.objs.push({ id: 'prn1', code: 'INV-90', type: 'printer', name: 'PRN-2OG', ip: '10.10.1.90', status: 'active', loc: room, ovr: {}, feed: null },
+  { id: 'srv1', code: 'INV-91', type: 'server', name: 'PRINTSRV', os: 'Windows Server 2022 Standard', status: 'active', loc: room, ovr: {}, feed: null,
+    lsPrinters: [{ name: 'Colour A3', port: 'IP_10.10.1.90', kind: 'ip', ip: '10.10.1.90', location: 'Printer corner', comment: 'Colour, A3' }] });
+s.adPrintQueues = [{ name: 'Drucker Fuhr', server: 'PRINTSRV', port: 'Fuhr_Port', location: 'Packmittel' }];
 saveState(db, s);
 
 const server = await new Promise(r => { const x = createApp({ db }).listen(0, '127.0.0.1', () => r(x)); });
@@ -56,23 +64,67 @@ const CHECK = () => {
     if (kids.length < 2) continue;
     const ys = kids.map(([, r]) => (r.top + r.bottom) / 2), d = Math.max(...ys) - Math.min(...ys);
     if (d > 3) { const lo = kids[ys.indexOf(Math.max(...ys))][0], hi = kids[ys.indexOf(Math.min(...ys))][0]; out.push(`flex off by ${Math.round(d)}px: ${path(box)} (${sig(hi)} vs ${sig(lo)} "${lo.textContent.trim().slice(0, 16)}")`); }
+    // E. the items of a row do not run into each other
+    for (let i = 1; i < kids.length; i++) { const [pa, a] = kids[i - 1], [pb, b2] = kids[i]; const ov = Math.min(a.right, b2.right) - Math.max(a.left, b2.left); if (ov > 1 && Math.min(a.bottom, b2.bottom) - Math.max(a.top, b2.top) > 1) out.push(`overlap ${Math.round(ov)}px: ${path(box)} (${sig(pa)} and ${sig(pb)})`); }
+  }
+  // F. a button or chip shows all its text, or says it is cut off (an ellipsis)
+  for (const el of root.querySelectorAll('button, .chip, .tab')) {
+    if (!vis(el) || el.closest('#usedByPop')) continue;
+    const cs = getComputedStyle(el); if (cs.textOverflow === 'ellipsis') continue;
+    if (el.scrollWidth > el.clientWidth + 1 && cs.overflowX !== 'visible' && el.innerText.trim()) out.push(`text cut off: ${path(el)} "${el.innerText.trim().slice(0, 20)}"`);
+  }
+  // D. what a small box holds is centred in it: a button, chip, tab or icon (vertically; an icon alone, across too)
+  for (const el of root.querySelectorAll('button, .chip, .tab, .tico, .cnt, .tab-cnt, [role=button], a.btn')) {
+    if (!vis(el) || el.closest('#usedByPop .ub-row, .sp-pick, svg')) continue;
+    const r = el.getBoundingClientRect(); if (r.height > 48 || r.height < 8) continue;
+    const cs = getComputedStyle(el);
+    if (cs.overflow !== 'visible' && el.scrollHeight > el.clientHeight + 1) continue;   /* cut off on purpose (an ellipsis) */
+    /* What is drawn in it: its text and icons, not text kept for screen readers only (clipped), hidden, or a badge placed on it. */
+    const hiddenIn = n => { for (let e = n.nodeType === 1 ? n : n.parentElement; e && e !== el.parentElement; e = e.parentElement) { const c = getComputedStyle(e), q = e.getBoundingClientRect(); if (c.display === 'none' || c.visibility === 'hidden' || c.clip !== 'auto' || (e !== el && (c.position === 'absolute' || c.position === 'fixed'))) return true;   /* a badge on its corner is no content */ } return false; };
+    const rs = [];
+    const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: n => n.nodeType === 3 ? (n.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) : (['svg', 'img'].includes(n.tagName.toLowerCase()) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      if (n.nodeType === 1 && n.closest('svg') !== n) continue;
+      if (hiddenIn(n)) continue;
+      if (n.nodeType === 3) { const rg = document.createRange(); rg.selectNodeContents(n); rs.push(...rg.getClientRects()); } else rs.push(n.getBoundingClientRect());
+    }
+    for (let i = rs.length - 1; i >= 0; i--) if (!(rs[i].width > 0.5 && rs[i].height > 0.5 && rs[i].bottom > r.top && rs[i].top < r.bottom)) rs.splice(i, 1);
+    if (!rs.length) continue;
+    const top = Math.min(...rs.map(x => x.top)), bot = Math.max(...rs.map(x => x.bottom)), left = Math.min(...rs.map(x => x.left)), right = Math.max(...rs.map(x => x.right));
+    if (bot - top > 30) continue;   /* two lines or more: not a one-line box */
+    const pt = parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth), pb = parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth);
+    const inner = r.height - pt - pb; if (bot - top >= inner - 0.5) continue;   /* fills its box */
+    const dy = (top + bot) / 2 - (r.top + pt + r.bottom - pb) / 2;
+    if (Math.abs(dy) > 1.5) out.push(`not centred in its box by ${dy.toFixed(1)}px: ${path(el)} "${el.textContent.trim().slice(0, 16)}"`);
+    if ((!el.innerText || !el.innerText.trim()) && r.width <= 64) {
+      const pl = parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), pr = parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth);
+      const dx = (left + right) / 2 - (r.left + pl + r.right - pr) / 2;
+      if (right - left < r.width - pl - pr - 0.5 && Math.abs(dx) > 1.5) out.push(`icon not centred across by ${dx.toFixed(1)}px: ${path(el)}`);
+    }
   }
   return [...new Set(out)];
 };
-const views = [['overview'], ['cards'], ['table'], ['plans'], ['net', { portsDevice: 'o1', portNo: 3 }], ['ips'], ['prn'], ['rack', { rackId: 'R-SRV' }], ['sw', { swOpen: ['7-Zip 24.08 (x64)', 'Mozilla Firefox (x64 de)'] }], ['contracts'], ['contacts'], ['o2'], ['o1']];
+const views = [['overview'], ['cards'], ['table'], ['plans'], ['net', { portsDevice: 'o1', portNo: 3 }], ['ips'], ['queues', { qShow: '' }], ['cards', { type: 'printer' }], ['rack', { rackId: 'R-SRV' }], ['sw', { swOpen: ['7-Zip 24.08 (x64)', 'Mozilla Firefox (x64 de)'] }], ['contracts'], ['contacts'], ['o2'], ['o1']];
 try {
-  for (const [vp, tag, scheme] of [[{ width: 1440, height: 900 }, 'wide', 'light'], [{ width: 1440, height: 900 }, 'wide dark', 'dark'], [{ width: 390, height: 844 }, 'phone', 'light']]) {
+  for (const [vp, tag, scheme] of [[{ width: 1440, height: 900 }, 'wide', 'light'], [{ width: 1440, height: 900 }, 'wide dark', 'dark'], [{ width: 1280, height: 800 }, 'touch', 'light'], [{ width: 390, height: 844 }, 'phone', 'light']]) {
     const ctx = await browser.newContext({ viewport: vp, colorScheme: scheme, ...(tag === 'phone' ? { isMobile: true, hasTouch: true } : {}) });
-    await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-card-join', '1'); } catch { /* none */ } });
+    await ctx.addInitScript(t => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-card-join', '1'); if (t === 'touch' || t === 'phone') localStorage.setItem('ni-touch', '1'); } catch { /* none */ } }, tag);
     const p = await ctx.newPage(); p.on('pageerror', e => report.push(`${tag} page error ${e.message}`));
     await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForSelector('#lgUser');
     await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk');
     await p.waitForSelector('#cards .lrow');
     for (const [tab, extra] of views) {
-      await p.evaluate(async ([t, ex]) => { const c = await import('/js/01-core.js'); if (c.byId(t)) { (await import('/js/02-views.js')).openObj(t); return; } c.st.tab = t; if (ex) Object.assign(c.st, ex); (await import('/js/07-render.js')).render(); }, [tab, extra || null]);
+      await p.evaluate(async ([t, ex]) => { const c = await import('/js/01-core.js'); c.SYNC.graph = true; if (c.byId(t)) { (await import('/js/02-views.js')).openObj(t); return; } (await import('/js/02-views.js')).resetFilters(); c.st.tab = t; if (ex) Object.assign(c.st, ex); (await import('/js/07-render.js')).render(); }, [tab, extra || null]);
       await p.waitForTimeout(250);
       const bad = await p.evaluate(CHECK);
-      if (bad.length) report.push(`${tag} ${tab}: ` + bad.join(' || '));
+      if (bad.length) report.push(`${tag} ${tab}${extra && extra.type ? '/' + extra.type : ''}: ` + bad.join(' || '));
+      /* The card over a count, where the view has one. */
+      if (tag !== 'phone' && await p.locator('#view [data-usedby]').count()) {
+        await p.locator('#view [data-usedby]').first().hover(); await p.waitForTimeout(450);
+        const cb = await p.evaluate(CHECK);
+        if (cb.length) report.push(`${tag} ${tab} card: ` + cb.join(' || '));
+        await p.keyboard.press('Escape'); await p.mouse.move(2, 2);
+      }
     }
     for (const st of ['locations', 'users', 'types', 'sources', 'feed', 'directory', 'entra', 'health', 'backups', 'log']) {
       await p.evaluate(async t => { const c = await import('/js/01-core.js'); c.st.setTab = t; (await import('/js/04-settings.js')).openSettings(); }, st);
@@ -103,5 +155,5 @@ try {
     await ctx.close();
   }
   assert.deepEqual(report, [], 'alignment');
-  console.log('vertical alignment: all checks passed');
+  console.log('alignment: all checks passed');
 } finally { await browser.close(); server.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); }

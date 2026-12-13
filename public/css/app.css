@@ -2345,7 +2345,7 @@ table.grid.prns td{white-space:normal;vertical-align:top}
 @media (max-width:760px){ #barMoreBtn{width:32px;padding:0} #barMoreBtn>svg{display:inline} .bar-who{display:none} }
 /* ---------- the device list (List view): one row per device, headings that sort, groups as bands ---------- */
 #cards.lst{display:block;gap:0;margin:12px 16px 16px;padding:0;background:var(--card);border:1px solid var(--card-bd);border-radius:var(--r-m);overflow:clip;
-  --cols:16px 18px minmax(150px,1.15fr) var(--w-user,minmax(110px,.9fr)) var(--w-loc,minmax(150px,1.35fr)) var(--w-ip,104px) var(--w-det,minmax(100px,1fr)) var(--w-chips,minmax(0,170px)) var(--w-seen,84px)}
+  --cols:16px 18px minmax(150px,1.15fr) var(--w-user,minmax(110px,.9fr)) var(--w-loc,minmax(150px,1.35fr)) var(--w-ip,104px) var(--w-det,minmax(100px,1fr)) var(--w-chips,minmax(64px,170px)) var(--w-seen,84px)}
 #cards.lst.pend{--cols:16px 18px minmax(150px,1.1fr) minmax(100px,.8fr) minmax(130px,1.1fr) 104px 104px minmax(150px,1.6fr) 84px 168px}
 #view:has(#cards.lst){background:var(--canvas)}
 .lst .lhead,.lst .lrow{display:grid;grid-template-columns:var(--cols);gap:12px;align-items:center;padding:0 14px}
@@ -2419,7 +2419,7 @@ table.grid.prns td{white-space:normal;vertical-align:top}
   .lst .cardtick{opacity:.6}
 }
 /* The list's chips are quiet (grey) unless they need a look; the name wins over the inventory number for room. */
-.lrow .c-chips .chip:not(.warn):not(.bad):not(.err):not(.danger){background:var(--hover);color:var(--muted);border-color:transparent;font-weight:500}
+.lrow .c-chips .chip:not(.warn):not(.bad):not(.err):not(.danger):not(.chip-go){background:var(--hover);color:var(--muted);border-color:transparent;font-weight:500}
 .lrow .c-name .code{flex:0 100 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .lst button.cardtick{position:relative;top:auto;right:auto;width:16px;height:16px;padding:0;margin:0;min-height:0}
 .lst button.cardtick::before{content:none}
@@ -2433,7 +2433,7 @@ table.grid.prns td{white-space:normal;vertical-align:top}
 }
 .lrow .c-chips,.lrow .c-chips.rv-chips{flex-wrap:nowrap;padding:0;overflow:hidden}
 .lrow .rv-acts{justify-content:flex-end}
-#cards.lst.join{--cols:16px 18px minmax(150px,1.15fr) var(--w-user,minmax(110px,.9fr)) var(--w-loc,minmax(150px,1.3fr)) var(--w-ip,104px) var(--w-det,minmax(100px,1fr)) var(--w-dir,118px) var(--w-chips,minmax(0,130px)) var(--w-seen,84px)}
+#cards.lst.join{--cols:16px 18px minmax(150px,1.15fr) var(--w-user,minmax(110px,.9fr)) var(--w-loc,minmax(150px,1.3fr)) var(--w-ip,104px) var(--w-det,minmax(100px,1fr)) var(--w-dir,118px) var(--w-chips,minmax(64px,130px)) var(--w-seen,84px)}
 /* A column with nothing in it on any row shown (renderCardsBody takes it out of the grid): its heading and cells go too. */
 #cards.lst.no-user .c-user,#cards.lst.no-loc .c-loc,#cards.lst.no-ip .c-ip,#cards.lst.no-det .c-det,#cards.lst.no-dir .c-dir,#cards.lst.no-chips .c-chips,#cards.lst.no-seen .seen{display:none}
 /* The Directory column of the List: the dot and a short label each, no boxes, so the four (AD, Entra, Intune, Defender)
@@ -2470,14 +2470,19 @@ table.grid.prns td{white-space:normal;vertical-align:top}
 .lst .lhead>.c-chips,.lst .lhead>.seen{display:block}
 .lst .lhead>.seen{text-align:right}
 @media (min-width:761px){ @container devlist (max-width:980px){
-  .lst:not(.pend) .lhead,.lst:not(.pend) .lrow{grid-template-columns:16px 18px minmax(120px,1.2fr) var(--w-user,minmax(90px,.9fr)) var(--w-loc,minmax(110px,1.3fr)) var(--w-det,minmax(80px,.9fr)) var(--w-chips,minmax(0,150px)) var(--w-seen,76px)}
-  .lst.join:not(.pend) .lhead,.lst.join:not(.pend) .lrow{grid-template-columns:16px 18px minmax(120px,1.2fr) var(--w-user,minmax(90px,.9fr)) var(--w-loc,minmax(110px,1.3fr)) var(--w-det,minmax(80px,.9fr)) var(--w-dir,118px) var(--w-chips,minmax(0,110px)) var(--w-seen,76px)}
+  .lst:not(.pend) .lhead,.lst:not(.pend) .lrow{grid-template-columns:16px 18px minmax(120px,1.2fr) var(--w-user,minmax(90px,.9fr)) var(--w-loc,minmax(110px,1.3fr)) var(--w-det,minmax(80px,.9fr)) var(--w-chips,minmax(64px,150px)) var(--w-seen,76px)}
+  .lst.join:not(.pend) .lhead,.lst.join:not(.pend) .lrow{grid-template-columns:16px 18px minmax(120px,1.2fr) var(--w-user,minmax(90px,.9fr)) var(--w-loc,minmax(110px,1.3fr)) var(--w-det,minmax(80px,.9fr)) var(--w-dir,118px) var(--w-chips,minmax(64px,110px)) var(--w-seen,76px)}
   .lst:not(.pend) .c-ip{display:none}
   .lst.pend .lhead,.lst.pend .lrow{grid-template-columns:16px 18px minmax(120px,1.1fr) minmax(90px,.8fr) minmax(110px,1fr) minmax(140px,1.5fr) 76px 168px}
   .lst.pend .c-ip,.lst.pend .c-src{display:none}
 } }
+/* With the Directory column, the narrower layout from a little wider on: the chips (compliance, Used by) keep their room. */
+@media (min-width:761px){ @container devlist (min-width:981px) and (max-width:1120px){
+  .lst.join:not(.pend) .lhead,.lst.join:not(.pend) .lrow{grid-template-columns:16px 18px minmax(120px,1.2fr) var(--w-user,minmax(90px,.9fr)) var(--w-loc,minmax(110px,1.3fr)) var(--w-det,minmax(80px,.9fr)) var(--w-dir,118px) var(--w-chips,minmax(64px,110px)) var(--w-seen,76px)}
+  .lst.join:not(.pend) .c-ip{display:none}
+} }
 @media (min-width:761px){ @container devlist (max-width:760px){
-  .lst:not(.pend) .lhead,.lst:not(.pend) .lrow,.lst.join:not(.pend) .lhead,.lst.join:not(.pend) .lrow{grid-template-columns:16px 18px minmax(110px,1.2fr) var(--w-user,minmax(80px,.9fr)) var(--w-loc,minmax(100px,1.2fr)) var(--w-chips,minmax(0,130px)) var(--w-seen,76px)}
+  .lst:not(.pend) .lhead,.lst:not(.pend) .lrow,.lst.join:not(.pend) .lhead,.lst.join:not(.pend) .lrow{grid-template-columns:16px 18px minmax(110px,1.2fr) var(--w-user,minmax(80px,.9fr)) var(--w-loc,minmax(100px,1.2fr)) var(--w-chips,minmax(64px,130px)) var(--w-seen,76px)}
   .lst:not(.pend) .c-det,.lst .c-dir{display:none}
   .lst.pend .lhead,.lst.pend .lrow{grid-template-columns:16px 18px minmax(110px,1.1fr) minmax(90px,1fr) minmax(120px,1.4fr) 76px 168px}
   .lst.pend .c-loc{display:none}
@@ -3091,7 +3096,7 @@ table.ips th:last-child, table.ips td:last-child{padding-right:12px}
    as a link and is never cut; the bar inside a switch does not wrap; a patch panel's ports with the gutter. */
 .sw-foot{margin-top:auto}
 .sw-card.is-retired{opacity:.7}
-.lrow .c-chips .chip.chip-go{flex:none;max-width:none;color:var(--linktext);background:color-mix(in srgb,var(--accent) 10%,transparent);font-weight:600}
+.lrow .c-chips .chip.chip-go{flex:0 1 auto;max-width:100%;color:var(--linktext);background:color-mix(in srgb,var(--accent) 10%,transparent);font-weight:600}
 .sw-info{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sw-acts{display:inline-flex;align-items:center;gap:6px;flex:none;margin-left:auto}
 .ports-patch{padding:var(--gutter)}
@@ -3159,7 +3164,8 @@ table.q-table .q-dev{display:inline-flex;align-items:center;gap:6px;min-width:0;
 .prn-pick{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}.prn-pick select{min-width:0;max-width:100%}
 /* Intune's compliance in a row as a shield icon (not compliant, grace period, conflict): the words in its tooltip, and
    on paper. */
-.chip.compl-ico{display:inline-flex;align-items:center;justify-content:center;width:24px;height:22px;padding:0;flex:none}
+/* In a list row's chips too, where every chip is an inline block: the shield centred in its chip. */
+.chip.compl-ico,.lrow .c-chips .chip.compl-ico{display:inline-flex;align-items:center;justify-content:center;width:24px;height:22px;padding:0;flex:none}
 .chip.compl-ico .i{width:15px;height:15px}
 .chip.compl-ico .st-txt{display:none}
 .pv-list .chip.compl-ico{width:auto;padding:0 6px}

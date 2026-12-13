@@ -168,7 +168,7 @@ function rowChips(o, idx){
   /* A printer: how many computers use it (a card lists them, with its print queues; they open in the Table from there);
      computers that still print to an old address of it, in warning colours. */
   const pu = o.type === 'printer' && prnUse && prnUse.get(o.id);
-  if (pu && pu.users.length) out.push(String(html`<button type="button" class="chip chip-go" data-prnusers="${o.id}" data-usedby="${o.id}">Used by ${pu.users.length} ${pu.users.length === 1 ? 'computer' : 'computers'}</button>`));
+  if (pu && pu.users.length) out.push(String(html`<button type="button" class="chip chip-go" data-prnusers="${o.id}" data-usedby="${o.id}" aria-label="${`Used by ${pu.users.length} ${pu.users.length === 1 ? 'computer' : 'computers'}`}">${pu.users.length} ${pu.users.length === 1 ? 'computer' : 'computers'}</button>`));
   else if (pu && pu.queues.length) out.push(String(html`<span class="chip" title="${`Print ${pu.queues.length === 1 ? 'queue' : 'queues'}: ${pu.queues.map(q => q.name).join(', ')}`}">${pu.queues.length} ${pu.queues.length === 1 ? 'queue' : 'queues'}</span>`));
   if (pu && pu.stale.length) out.push(String(html`<span class="chip warn" title="${pu.stale.map(x => `${x.pc.name} prints to ${x.port}`).join(', ') + `: the printer is now at ${pu.stale[0].now}`}">Old address on ${pu.stale.length}</span>`));
   if (o.excluded || o.detached) out.push(syncChip(o));
