@@ -162,21 +162,33 @@ function stateIcons(o){
 }
 /* A print queue: a page in a tray, as the chip of a printer's queues and in their card. */
 const QUEUE_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="1.5"/><path d="M8 14h8v6H8z"/></svg>';
-/* What found the printer of a queue, as the card says it. */
-const QFOUND = { address: 'by its address', server: 'by its queue on the print server', host: 'by its host name', cable: 'by cable', link: 'linked by hand', share: 'by the shared name', name: 'by its name', model: 'by its driver' };
-/* The printers' use while the List is drawn (printers.js printerUse): computers, queues, old addresses. */
-let prnUse = null;
+/* How a queue was matched to its printer, as the card says it. */
+const QFOUND = { address: 'Matched by IP address', server: 'Matched through the print server', host: 'Matched by host name', cable: 'Attached by cable', link: 'Linked by hand', share: 'Matched by the shared name', name: 'Matched by name', model: 'Matched by driver (model)' };
+/* The printers' use while the List is drawn (printers.js printerUse): computers, queues, old addresses; and each
+   printer's print queues (printers.js queueRows), the same the chip counts and its card lists. */
+let prnUse = null, prnQueues = null;
+/* Each printer's queue rows, by its id, sorted by name. */
+function queuesByPrinter(ix){
+  const by = new Map();
+  for (const r of queueRows(objs, rels, st.adPrintQueues, ix)) if (r.d) { if (!by.has(r.d.id)) by.set(r.d.id, []); by.get(r.d.id).push(r); }
+  for (const l of by.values()) l.sort((a, b) => a.name.localeCompare(b.name));
+  return by;
+}
+/* Print queues with just these queues (a printer's, or one), from a card. The list's search is put aside there and comes
+   back on the way back to it, with its filters. */
+const toQueues = (label, keys) => () => { st.qBack ??= { q: st.q }; st.q = ''; st.scope = null; st.qShow = ''; st.qWhere = ''; st.qOnly = { label, keys }; st.tab = 'queues'; render(); };
 /* The card of a printer's print queues: each with its server, where the print server says it is, its comment, what
    found the printer and how many computers print to it; a queue opens in Print queues, and so do all of them. */
 function queuesCard(d, ix){
-  const list = queueRows(objs, rels, st.adPrintQueues, ix).filter(r => r.d === d).sort((a, b) => a.name.localeCompare(b.name));
-  const n = list.length, go = q => () => { resetFilters(); st.scope = null; st.qShow = ''; st.qWhere = ''; st.q = q; st.tab = 'queues'; render(); };
-  return { title: `${d.name}: ${n} print ${n === 1 ? 'queue' : 'queues'}`,
-    items: list.map(r => ({ name: r.name, icon: QUEUE_ICON, user: r.server ? `on ${r.server}` : r.users.length === 1 ? `on ${r.users[0].pc.name}` : '',
-      lines: [r.p.location && { text: `Location: ${r.p.location}`, cls: 'ub-loc' }, r.p.comment && { text: r.p.comment, cls: 'ub-cmt' },
-        { text: [QFOUND[r.by] && `Found ${QFOUND[r.by]}`, r.users.length ? `${r.users.length} ${r.users.length === 1 ? 'computer prints' : 'computers print'} to it` : 'No computer prints to it'].filter(Boolean).join(' · '), cls: 'ub-meta' }].filter(Boolean), run: go(r.name) })),
+  const list = (prnQueues && prnQueues.get(d.id)) || queuesByPrinter(ix).get(d.id) || [];
+  const n = list.length, one = new Set(list.map(r => r.by)).size === 1 ? QFOUND[list[0] && list[0].by] || '' : '';
+  return { title: `${d.name}: ${n} print ${n === 1 ? 'queue' : 'queues'}`, sub: n > 1 && one ? `All ${one.charAt(0).toLowerCase() + one.slice(1)}${list[0].by === 'address' && d.ip ? ` ${d.ip}` : ''}` : '',
+    items: list.map(r => { const where = r.server ? `on ${r.server}` : r.users.length === 1 ? `on ${r.users[0].pc.name}` : '';
+      return { name: r.name, icon: QUEUE_ICON, user: where, label: `${r.name}${where ? ' ' + where : ''} - show in Print queues`,
+        lines: [r.p.location && { text: `Location: ${r.p.location}`, cls: 'ub-loc' }, r.p.comment && { text: r.p.comment, cls: 'ub-cmt' },
+          { text: [n > 1 && one ? '' : QFOUND[r.by], r.users.length ? `${r.users.length} ${r.users.length === 1 ? 'computer prints' : 'computers print'} to it` : 'No computer seen using it'].filter(Boolean).join(' · '), cls: 'ub-meta' }].filter(Boolean), run: toQueues(r.name, [r.key]) }; }),
     none: 'No print queue stands for this printer now.',
-    foot: { label: 'Show them in Print queues', run: go(d.name) } };
+    foot: { label: 'Show them in Print queues', run: toQueues(`Queues of ${d.name}`, list.map(r => r.key)) } };
 }
 /* The chips of an inventory row, in order of what needs a look. */
 function rowChips(o, idx){
@@ -185,7 +197,8 @@ function rowChips(o, idx){
      many computers use it (a card lists them; the Table from there); computers that still print to an old address of
      it, in warning colours. */
   const pu = o.type === 'printer' && prnUse && prnUse.get(o.id);
-  if (pu && pu.queues.length) out.push(String(html`<button type="button" class="chip chip-go chip-q" data-usedby="${o.id}" data-ubq="1" aria-label="${`${pu.queues.length} print ${pu.queues.length === 1 ? 'queue' : 'queues'}`}">${rawHtml(QUEUE_ICON)}${pu.queues.length}</button>`));
+  const qs = o.type === 'printer' && prnQueues ? prnQueues.get(o.id) || [] : [];
+  if (qs.length) out.push(String(html`<button type="button" class="chip chip-go chip-q" data-usedby="${o.id}" data-ubq="1" aria-label="${`${qs.length} ${qs.length === 1 ? 'queue' : 'queues'}: show the print ${qs.length === 1 ? 'queue' : 'queues'} in Print queues`}">${qs.length} ${qs.length === 1 ? 'queue' : 'queues'}</button>`));
   if (pu && pu.users.length) out.push(String(html`<button type="button" class="chip chip-go" data-prnusers="${o.id}" data-usedby="${o.id}" aria-label="${`Used by ${pu.users.length} ${pu.users.length === 1 ? 'computer' : 'computers'}`}">${pu.users.length} ${pu.users.length === 1 ? 'computer' : 'computers'}</button>`));
   if (pu && pu.stale.length) out.push(String(html`<span class="chip warn" title="${pu.stale.map(x => `${x.pc.name} prints to ${x.port}`).join(', ') + `: the printer is now at ${pu.stale[0].now}`}">Old address on ${pu.stale.length}</span>`));
   if (o.excluded || o.detached) out.push(syncChip(o));
@@ -318,7 +331,8 @@ export function renderCardsBody(){
     return;
   }
   const pend = !!st.scope, join = !pend && showJoin(), idx = relIndex(), card = o => cardHtml(o, idx, join);
-  prnUse = !pend && list.some(o => o.type === 'printer') ? printerUse(objs, rels, st.adPrintQueues, printerIndex(objs, rels, st.adPrintQueues)) : null;
+  { const ix = !pend && list.some(o => o.type === 'printer') ? printerIndex(objs, rels, st.adPrintQueues) : null;
+    prnUse = ix ? printerUse(objs, rels, st.adPrintQueues, ix) : null; prnQueues = ix ? queuesByPrinter(ix) : null; }
   /* Printers shown: the print queues and printers the computers use that are no printer here yet, above the list. */
   const notice = !pend && st.type === 'printer' ? printerNoticeHtml() : '';
   /* Thousands of rows take long to draw: the first ones are drawn, the rest on request. A search or a filter narrows it. */
@@ -348,7 +362,7 @@ export function renderCardsBody(){
     /* The name read out starts with what is shown, then what the button does. */
     lh.setAttribute('aria-label', `Room in ${oneSite}: ${lh.getAttribute('aria-label') || 'sort by location'}`);
   }
-  oneSite = ''; prnUse = null;
+  oneSite = ''; prnUse = null;   /* prnQueues stays for the cards over the chips */
   if (notice) bindPrinterNotice();
   /* Used by N on a printer: a card with its computers (each opens), how each prints to it and its print queues; from
      there, all of them in the Table. */
@@ -358,7 +372,7 @@ export function renderCardsBody(){
     const u = d && printerUse(objs, rels, st.adPrintQueues, ix).get(d.id);
     if (!u) return null;
     const n = u.users.length;
-    return { title: `${d.name}: used by ${n} ${n === 1 ? 'computer' : 'computers'}`, sub: u.queues.length ? `Print ${u.queues.length === 1 ? 'queue' : 'queues'}: ${u.queues.map(q => q.name).join(', ')}` : '',
+    return { title: `${d.name}: used by ${n} ${n === 1 ? 'computer' : 'computers'}`, sub: u.queues.length > 3 ? `Prints through ${u.queues.length} print queues` : u.queues.length ? `Print ${u.queues.length === 1 ? 'queue' : 'queues'}: ${u.queues.map(q => q.name).join(', ')}` : '',
       items: u.users.map(pc => { const p = (pc.lsPrinters || []).find(x => printerDevice(x, pc, objs, rels, ix) === d);
         return { pc, how: p && p.kind !== 'share' && isServerPc(pc) ? `Print server (queue ${p.name})` : howText(p) }; }),
       foot: { label: 'Show them in the Table', run: () => { resetFilters(); st.ids = { label: `Computers using ${d.name}`, ids: u.users.map(pc => pc.id) }; st.scope = null; st.tab = 'table'; render(); } } };
@@ -414,6 +428,8 @@ document.addEventListener('click', e => {
 /* Up and down arrows move between the rows of the list (to each row's name, which Enter opens). */
 document.addEventListener('keydown', e => {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  /* Not when the key went into a card over a chip (used-by.js takes Down there). */
+  if (e.defaultPrevented) return;
   const row = evEl(e).closest && evEl(e).closest('#view .lrow'); if (!row || e.altKey || e.ctrlKey || e.metaKey) return;
   const rows = [...$('#view').querySelectorAll('.lrow')], i = rows.indexOf(row), next = rows[i + (e.key === 'ArrowDown' ? 1 : -1)];
   if (!next) return;

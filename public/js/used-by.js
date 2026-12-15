@@ -8,7 +8,8 @@
 import { tico } from './01-core.js';
 import { html, rawHtml } from './html.js';
 
-/** @typedef {{ o?: any, pc?: any, how?: string, lines?: { text: string, cls?: string }[], user?: string, name?: string, icon?: string, run?: () => void }} UsedByItem */
+/** @typedef {{ o?: any, pc?: any, how?: string, lines?: { text: string, cls?: string }[], user?: string, name?: string, label?: string, icon?: string, run?: () => void }} UsedByItem */
+/* icon: an svg of the app's own (it goes in as it is), never data. label: what a click on the entry does, read out and in its tooltip. */
 /* An item is a device (o, or pc: opens it), or an entry of another kind (name, icon: an svg, run: what a click on it does). */
 /** @typedef {{ title: string, sub?: string, items: UsedByItem[], none?: string, more?: number, foot?: { label: string, run: () => void } }} UsedByCard */
 
@@ -66,7 +67,7 @@ function open(btn, data, pin){
     ${items.length ? html`<ul class="ub-list">${items.map((it, i) => { const o = it.o || it.pc, user = 'user' in it ? it.user : (o && o.user) || '';
       const how = it.lines && it.lines.length ? html`<span class="ub-how ub-lines">${it.lines.map(l => html`<span class="${l.cls || ''}">${l.text}</span>`)}</span>` : it.how ? html`<span class="ub-how${/^(\\\\|Port )/.test(it.how) ? ' mono' : ''}">${it.how}</span>` : '';
       return o ? html`<li><button type="button" class="ub-row" data-open="${o.id}" title="${`Open ${o.name}`}">${rawHtml(tico(o.type, 'tico sm'))}<span class="ub-name mono">${o.name}</span><span class="ub-user">${user || ''}</span>${how}</button></li>`
-        : html`<li><button type="button" class="ub-row" data-ubi="${i}"${it.run ? '' : ' disabled'}><span class="tico sm ub-ico" aria-hidden="true">${rawHtml(it.icon || '')}</span><span class="ub-name mono">${it.name || ''}</span><span class="ub-user">${user || ''}</span>${how}</button></li>`; })}</ul>
+        : html`<li><button type="button" class="ub-row" data-ubi="${i}" ${it.label ? html`title="${it.label}" aria-label="${it.label}"` : ''}${it.run ? '' : ' disabled'}><span class="tico sm ub-ico" aria-hidden="true">${rawHtml(it.icon || '')}</span><span class="ub-name mono">${it.name || ''}</span><span class="ub-user">${user || ''}</span>${how}</button></li>`; })}</ul>
       ${more > 0 ? html`<p class="ub-more">and ${more} more</p>` : ''}` : html`<p class="ub-none">${data.none || 'No devices.'}</p>`}
     ${data.foot ? html`<div class="ub-foot"><button type="button" class="link" data-ubfoot="1">${data.foot.label}</button></div>` : ''}`);
   /* Inside a dialog it was opened from: outside it, a modal dialog leaves nothing to click. */
@@ -133,7 +134,7 @@ export function bindUsedBy(root, dataOf, { clickRuns = false } = {}){
       /* Down arrow goes into the card, to its first device (opened first when it is not). */
       if (e.key !== 'ArrowDown') return;
       if (owner !== b || !card) { const d = get(); if (d) open(b, d, true); }
-      const first = card && /** @type {HTMLElement|null} */ (card.querySelector('button'));
+      const first = card && /** @type {HTMLElement|null} */ (card.querySelector('button:not([disabled])'));
       if (first) { e.preventDefault(); pinned = true; first.focus(); }
     });
   });
@@ -148,7 +149,7 @@ if (typeof document !== 'undefined'){
     /* Tab leaves the card to where it would have gone from its button: the card is not where the page goes on. */
     if (e.key === 'Tab'){ e.preventDefault(); const from = owner, to = from && nextFocusable(from, e.shiftKey); closeUsedBy(); (e.shiftKey ? from : to || from)?.focus(); return; }
     if (['ArrowDown', 'ArrowUp'].includes(e.key)){
-      const items = [.../** @type {NodeListOf<HTMLElement>} */ (card.querySelectorAll('button'))], i = items.indexOf(t);
+      const items = [.../** @type {NodeListOf<HTMLElement>} */ (card.querySelectorAll('button:not([disabled])'))], i = items.indexOf(t);
       e.preventDefault();
       if (e.key === 'ArrowUp' && i <= 0) { if (owner) { refocusing = true; try { owner.focus(); } finally { refocusing = false; } } return; }
       items[Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))].focus();

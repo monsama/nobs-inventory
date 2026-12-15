@@ -158,3 +158,18 @@ test('a share by another name than the queue\'s is found by the share name, from
   const bare = { ...srv, lsPrinters: realPrinters([{ name: 'MFP Spedition', port: 'IP_10.0.5.21' }]) };
   assert.equal(printerMatch(nb.lsPrinters[0], nb, [prn, bare, nb], []).d, null);
 });
+
+/* Sweep 0.9.220: \\server\F2 is the queue shared as F2, also where another queue is named F2 (in either order); a share
+   of a queue counts once with the queue (not under its share name as well). */
+test('a share name before another queue\'s name; a shared queue counted once', async () => {
+  const { printerMatch, printerUse } = await import('../public/js/printers.js');
+  const a = { id: 'a', type: 'printer', name: 'PRN-A', ip: '10.0.0.21', status: 'active' }, b = { id: 'b', type: 'printer', name: 'PRN-B', ip: '10.0.0.22', status: 'active' };
+  const q = [{ name: 'F2', server: 'PRINTSRV', port: 'IP_10.0.0.22', share: 'F2B' }, { name: 'Floor2', server: 'PRINTSRV', port: 'IP_10.0.0.21', share: 'F2' }];
+  const pc = { id: 'w', type: 'pc', name: 'PC-1', status: 'active', lsPrinters: realPrinters([{ name: '\\\\printsrv\\F2', port: '' }]) };
+  for (const order of [q, [...q].reverse()]) assert.equal(printerMatch(pc.lsPrinters[0], pc, [a, b, pc], [], (await import('../public/js/printers.js')).printerIndex([a, b, pc], [], order)).d, a, 'the queue shared as F2');
+  const nb = { id: 'n', type: 'notebook', name: 'NB-7', status: 'active', lsPrinters: realPrinters([{ name: '\\\\printsrv\\MFP-SPED', port: '' }]) };
+  const prn = { id: 'p', type: 'printer', name: 'PRN-SPED', ip: '10.0.5.21', status: 'active' };
+  const u = printerUse([prn, nb], [], [{ name: 'MFP Spedition', server: 'PRINTSRV', port: 'IP_10.0.5.21', share: 'MFP-SPED' }]).get('p');
+  assert.deepEqual(u.queues.map(x => x.name), ['MFP Spedition'], 'one queue, by its name on the server');
+  assert.deepEqual(u.queues[0].keys.sort(), ['printsrv\\mfpsped', 'printsrv\\mfpspedition'], 'known by both keys, for a link by hand');
+});

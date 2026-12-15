@@ -2345,7 +2345,7 @@ table.grid.prns td{white-space:normal;vertical-align:top}
 @media (max-width:760px){ #barMoreBtn{width:32px;padding:0} #barMoreBtn>svg{display:inline} .bar-who{display:none} }
 /* ---------- the device list (List view): one row per device, headings that sort, groups as bands ---------- */
 #cards.lst{display:block;gap:0;margin:12px 16px 16px;padding:0;background:var(--card);border:1px solid var(--card-bd);border-radius:var(--r-m);overflow:clip;
-  --cols:16px 18px minmax(150px,1.15fr) var(--w-user,minmax(110px,.9fr)) var(--w-loc,minmax(150px,1.35fr)) var(--w-ip,104px) var(--w-det,minmax(100px,1fr)) var(--w-chips,minmax(64px,170px)) var(--w-seen,84px)}
+  --cols:16px 18px minmax(150px,1.15fr) var(--w-user,minmax(110px,.9fr)) var(--w-loc,minmax(150px,1.35fr)) var(--w-ip,104px) var(--w-det,minmax(100px,1fr)) var(--w-chips,minmax(110px,170px)) var(--w-seen,84px)}
 #cards.lst.pend{--cols:16px 18px minmax(150px,1.1fr) minmax(100px,.8fr) minmax(130px,1.1fr) 104px 104px minmax(150px,1.6fr) 84px 168px}
 #view:has(#cards.lst){background:var(--canvas)}
 .lst .lhead,.lst .lrow{display:grid;grid-template-columns:var(--cols);gap:12px;align-items:center;padding:0 14px}
@@ -2383,7 +2383,8 @@ table.grid.prns td{white-space:normal;vertical-align:top}
 .lrow .c-name .code{flex:none;font-family:var(--mono);font-size:11px;color:var(--muted);font-weight:400}
 .lrow .c-ip{font-size:12px}
 .lrow .c-user.resp,.lrow .c-det,.lrow .c-src,.lrow .sub{color:var(--muted)}
-.lrow .c-chips{display:flex;gap:6px;align-items:center}
+/* Wrapping onto a second line rather than squeezing a count (2 queues, 2 computers) to an ellipsis. */
+.lrow .c-chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;row-gap:4px}
 .lrow .c-chips .chip{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lrow .c-chips .chip.more{flex:none}
 /* The status and warranty icons of a row: two fixed places, the same on every row. */
@@ -2433,9 +2434,9 @@ table.grid.prns td{white-space:normal;vertical-align:top}
   .lst .lrow.picked button.cardtick::after{left:4px;top:1px}
   .card.lrow{min-height:0}
 }
-.lrow .c-chips,.lrow .c-chips.rv-chips{flex-wrap:nowrap;padding:0;overflow:hidden}
+.lrow .c-chips{padding:0;overflow:hidden}.lrow .c-chips.rv-chips{flex-wrap:nowrap}
 .lrow .rv-acts{justify-content:flex-end}
-#cards.lst.join{--cols:16px 18px minmax(150px,1.15fr) var(--w-user,minmax(110px,.9fr)) var(--w-loc,minmax(150px,1.3fr)) var(--w-ip,104px) var(--w-det,minmax(100px,1fr)) var(--w-dir,118px) var(--w-chips,minmax(64px,130px)) var(--w-seen,84px)}
+#cards.lst.join{--cols:16px 18px minmax(150px,1.15fr) var(--w-user,minmax(110px,.9fr)) var(--w-loc,minmax(150px,1.3fr)) var(--w-ip,104px) var(--w-det,minmax(100px,1fr)) var(--w-dir,118px) var(--w-chips,minmax(110px,130px)) var(--w-seen,84px)}
 /* A column with nothing in it on any row shown (renderCardsBody takes it out of the grid): its heading and cells go too. */
 #cards.lst.no-user .c-user,#cards.lst.no-loc .c-loc,#cards.lst.no-ip .c-ip,#cards.lst.no-det .c-det,#cards.lst.no-dir .c-dir,#cards.lst.no-chips .c-chips,#cards.lst.no-seen .seen{display:none}
 /* The Directory column of the List: the dot and a short label each, no boxes, so the four (AD, Entra, Intune, Defender)
@@ -2472,19 +2473,21 @@ table.grid.prns td{white-space:normal;vertical-align:top}
 .lst .lhead>.c-chips,.lst .lhead>.seen{display:block}
 .lst .lhead>.seen{text-align:right}
 @media (min-width:761px){ @container devlist (max-width:980px){
-  .lst:not(.pend) .lhead,.lst:not(.pend) .lrow{grid-template-columns:16px 18px minmax(120px,1.2fr) var(--w-user,minmax(90px,.9fr)) var(--w-loc,minmax(110px,1.3fr)) var(--w-det,minmax(80px,.9fr)) var(--w-chips,minmax(64px,150px)) var(--w-seen,76px)}
-  .lst.join:not(.pend) .lhead,.lst.join:not(.pend) .lrow{grid-template-columns:16px 18px minmax(120px,1.2fr) var(--w-user,minmax(90px,.9fr)) var(--w-loc,minmax(110px,1.3fr)) var(--w-det,minmax(80px,.9fr)) var(--w-dir,118px) var(--w-chips,minmax(64px,110px)) var(--w-seen,76px)}
+  .lst:not(.pend) .lhead,.lst:not(.pend) .lrow{grid-template-columns:16px 18px minmax(120px,1.2fr) var(--w-user,minmax(90px,.9fr)) var(--w-loc,minmax(110px,1.3fr)) var(--w-det,minmax(80px,.9fr)) var(--w-chips,minmax(110px,150px)) var(--w-seen,76px)}
+  /* With the Directory column: Detail goes (its column with it), so the directory marks and the chips keep their room. */
+  .lst.join:not(.pend) .lhead,.lst.join:not(.pend) .lrow{grid-template-columns:16px 18px minmax(120px,1.2fr) var(--w-user,minmax(90px,.9fr)) var(--w-loc,minmax(110px,1.3fr)) var(--w-dir,118px) var(--w-chips,minmax(110px,110px)) var(--w-seen,76px)}
+  .lst.join:not(.pend) .c-det{display:none}
   .lst:not(.pend) .c-ip{display:none}
   .lst.pend .lhead,.lst.pend .lrow{grid-template-columns:16px 18px minmax(120px,1.1fr) minmax(90px,.8fr) minmax(110px,1fr) minmax(140px,1.5fr) 76px 168px}
   .lst.pend .c-ip,.lst.pend .c-src{display:none}
 } }
 /* With the Directory column, the narrower layout from a little wider on: the chips (compliance, Used by) keep their room. */
 @media (min-width:761px){ @container devlist (min-width:981px) and (max-width:1120px){
-  .lst.join:not(.pend) .lhead,.lst.join:not(.pend) .lrow{grid-template-columns:16px 18px minmax(120px,1.2fr) var(--w-user,minmax(90px,.9fr)) var(--w-loc,minmax(110px,1.3fr)) var(--w-det,minmax(80px,.9fr)) var(--w-dir,118px) var(--w-chips,minmax(64px,110px)) var(--w-seen,76px)}
+  .lst.join:not(.pend) .lhead,.lst.join:not(.pend) .lrow{grid-template-columns:16px 18px minmax(120px,1.2fr) var(--w-user,minmax(90px,.9fr)) var(--w-loc,minmax(110px,1.3fr)) var(--w-det,minmax(80px,.9fr)) var(--w-dir,118px) var(--w-chips,minmax(110px,110px)) var(--w-seen,76px)}
   .lst.join:not(.pend) .c-ip{display:none}
 } }
 @media (min-width:761px){ @container devlist (max-width:760px){
-  .lst:not(.pend) .lhead,.lst:not(.pend) .lrow,.lst.join:not(.pend) .lhead,.lst.join:not(.pend) .lrow{grid-template-columns:16px 18px minmax(110px,1.2fr) var(--w-user,minmax(80px,.9fr)) var(--w-loc,minmax(100px,1.2fr)) var(--w-chips,minmax(64px,130px)) var(--w-seen,76px)}
+  .lst:not(.pend) .lhead,.lst:not(.pend) .lrow,.lst.join:not(.pend) .lhead,.lst.join:not(.pend) .lrow{grid-template-columns:16px 18px minmax(110px,1.2fr) var(--w-user,minmax(80px,.9fr)) var(--w-loc,minmax(100px,1.2fr)) var(--w-chips,minmax(110px,130px)) var(--w-seen,76px)}
   .lst:not(.pend) .c-det,.lst .c-dir{display:none}
   .lst.pend .lhead,.lst.pend .lrow{grid-template-columns:16px 18px minmax(110px,1.1fr) minmax(90px,1fr) minmax(120px,1.4fr) 76px 168px}
   .lst.pend .c-loc{display:none}
@@ -3041,6 +3044,8 @@ dialog.modal:has([data-cmpdlg]){align-items:flex-start;padding-top:max(16px,6vh)
 .ct-ref{white-space:nowrap}
 /* On a phone the row's icons take a line of their own: an empty slot does not push them in. */
 @media (max-width:760px){ .lrow .c-st .st-ico:empty{display:none} }
+/* A narrower list: empty state slots take no room, so the chips after them (compliance, queues, computers) stay in sight. */
+@media (min-width:761px){ @container devlist (max-width:980px){ .lrow .c-st .st-ico:empty{display:none} } }
 /* The views bar starts where the bars under it start: at the gutter, past the folded filters' rail when they are folded
    (a view without filters then keeps the rail's room too, so the tabs stay put). */
 #tabsbar{padding-left:var(--gutter)}
@@ -3098,7 +3103,7 @@ table.ips th:last-child, table.ips td:last-child{padding-right:12px}
    as a link and is never cut; the bar inside a switch does not wrap; a patch panel's ports with the gutter. */
 .sw-foot{margin-top:auto}
 .sw-card.is-retired{opacity:.7}
-.lrow .c-chips .chip.chip-go{flex:0 1 auto;max-width:100%;color:var(--linktext);background:color-mix(in srgb,var(--accent) 10%,transparent);font-weight:600}
+.lrow .c-chips .chip.chip-go{flex:none;max-width:100%;color:var(--linktext);background:color-mix(in srgb,var(--accent) 10%,transparent);font-weight:600}
 .sw-info{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sw-acts{display:inline-flex;align-items:center;gap:6px;flex:none;margin-left:auto}
 .ports-patch{padding:var(--gutter)}
@@ -3200,3 +3205,7 @@ button.chip.chip-q .i{width:14px;height:14px;flex:none}
 .usedby-pop .ub-lines{display:flex;flex-direction:column;gap:1px;min-width:0}
 .usedby-pop .ub-lines>.ub-loc,.usedby-pop .ub-lines>.ub-cmt{color:var(--fg)}
 .usedby-pop .ub-lines>.ub-cmt{font-style:italic}
+/* With touch, the chips of a row that do something are big enough to tap, apart from each other. */
+:where(html.touch) .lrow .c-chips button.chip{min-height:36px;padding:0 10px;display:inline-flex;align-items:center}
+:where(html.touch) .lrow .c-chips{gap:8px}
+.chip.q-only{display:inline-flex;align-items:center;gap:4px;padding-right:2px}.chip.q-only>button{min-height:0;height:20px;width:20px;padding:0}
