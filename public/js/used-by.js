@@ -8,7 +8,8 @@
 import { tico } from './01-core.js';
 import { html, rawHtml } from './html.js';
 
-/** @typedef {{ o?: any, pc?: any, how?: string, user?: string }} UsedByItem */
+/** @typedef {{ o?: any, pc?: any, how?: string, lines?: { text: string, cls?: string }[], user?: string, name?: string, icon?: string, run?: () => void }} UsedByItem */
+/* An item is a device (o, or pc: opens it), or an entry of another kind (name, icon: an svg, run: what a click on it does). */
 /** @typedef {{ title: string, sub?: string, items: UsedByItem[], none?: string, more?: number, foot?: { label: string, run: () => void } }} UsedByCard */
 
 /** @type {HTMLElement|null} */ let card = null;
@@ -62,8 +63,10 @@ function open(btn, data, pin){
   card.setAttribute('popover', 'manual');
   const items = data.items.slice(0, CARD_MAX), more = data.items.length - items.length + (data.more || 0);
   card.innerHTML = String(html`<div class="ub-hdr">${data.title}${data.sub ? html`<div class="ub-sub">${data.sub}</div>` : ''}</div>
-    ${items.length ? html`<ul class="ub-list">${items.map(it => { const o = it.o || it.pc, user = 'user' in it ? it.user : o.user || '';
-      return html`<li><button type="button" class="ub-row" data-open="${o.id}" title="${`Open ${o.name}`}">${rawHtml(tico(o.type, 'tico sm'))}<span class="ub-name mono">${o.name}</span><span class="ub-user">${user || ''}</span>${it.how ? html`<span class="ub-how${/^(\\\\|Port )/.test(it.how) ? ' mono' : ''}">${it.how}</span>` : ''}</button></li>`; })}</ul>
+    ${items.length ? html`<ul class="ub-list">${items.map((it, i) => { const o = it.o || it.pc, user = 'user' in it ? it.user : (o && o.user) || '';
+      const how = it.lines && it.lines.length ? html`<span class="ub-how ub-lines">${it.lines.map(l => html`<span class="${l.cls || ''}">${l.text}</span>`)}</span>` : it.how ? html`<span class="ub-how${/^(\\\\|Port )/.test(it.how) ? ' mono' : ''}">${it.how}</span>` : '';
+      return o ? html`<li><button type="button" class="ub-row" data-open="${o.id}" title="${`Open ${o.name}`}">${rawHtml(tico(o.type, 'tico sm'))}<span class="ub-name mono">${o.name}</span><span class="ub-user">${user || ''}</span>${how}</button></li>`
+        : html`<li><button type="button" class="ub-row" data-ubi="${i}"${it.run ? '' : ' disabled'}><span class="tico sm ub-ico" aria-hidden="true">${rawHtml(it.icon || '')}</span><span class="ub-name mono">${it.name || ''}</span><span class="ub-user">${user || ''}</span>${how}</button></li>`; })}</ul>
       ${more > 0 ? html`<p class="ub-more">and ${more} more</p>` : ''}` : html`<p class="ub-none">${data.none || 'No devices.'}</p>`}
     ${data.foot ? html`<div class="ub-foot"><button type="button" class="link" data-ubfoot="1">${data.foot.label}</button></div>` : ''}`);
   /* Inside a dialog it was opened from: outside it, a modal dialog leaves nothing to click. */
@@ -79,6 +82,7 @@ function open(btn, data, pin){
   if (f && data.foot) f.addEventListener('click', () => { const run = data.foot.run; closeUsedBy(); run(); });
   /* A device opened from the card: a dialog it was over (Settings) closes first, the card goes with the view. */
   const inDialog = !!btn.closest('dialog');
+  card.querySelectorAll('[data-ubi]').forEach(b => b.addEventListener('click', () => { const it = items[+(/** @type {HTMLElement} */ (b).dataset.ubi)]; closeUsedBy(); if (it && it.run) it.run(); }));
   card.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => {
     if (inDialog) document.dispatchEvent(new CustomEvent('ni:closemodal'));
     setTimeout(() => closeUsedBy(), 0);

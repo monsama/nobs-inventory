@@ -1,7 +1,9 @@
 /* Browser test of alignment across the views, Settings and the dialogs, on a wide screen (light and dark), with touch
    and on a phone: tables of the same kind in one view have their columns at the same places (the Software tab's open
    packages), the one-line contents of a table row sit on one line, the items of a toolbar or list row are centred on
-   one line, and what a button, chip, tab or icon holds is centred in it (vertically; an icon alone, across too). */
+   one line, and what a button, chip, tab or icon holds is centred in it (vertically; an icon alone, across too), keeps off
+   its edges, and framed neighbours keep a gap; a list's cells start where their heading does, a form's labels at one place;
+   nothing runs into its neighbour or is cut off without an ellipsis. */
 import { chromium } from 'playwright';
 import { createApp } from '../../server/app.js';
 import { openDb } from '../../server/db.js';
@@ -64,8 +66,28 @@ const CHECK = () => {
     if (kids.length < 2) continue;
     const ys = kids.map(([, r]) => (r.top + r.bottom) / 2), d = Math.max(...ys) - Math.min(...ys);
     if (d > 3) { const lo = kids[ys.indexOf(Math.max(...ys))][0], hi = kids[ys.indexOf(Math.min(...ys))][0]; out.push(`flex off by ${Math.round(d)}px: ${path(box)} (${sig(hi)} vs ${sig(lo)} "${lo.textContent.trim().slice(0, 16)}")`); }
+    // H2. framed neighbours (buttons, chips) keep a gap, unless they are one group on purpose (a switch, a segmented control)
+    if (!box.matches('.vswitch, .seg, .segmented, .btngroup, .tabsbar, #tabsbar, .ofacts > *')) for (let i = 1; i < kids.length; i++) {
+      const [pa, a] = kids[i - 1], [pb, b2] = kids[i], fr = e => { const c = getComputedStyle(e); return parseFloat(c.borderLeftWidth) > 0 || !/rgba\(0, 0, 0, 0\)|transparent/.test(c.backgroundColor); };
+      const gap = b2.left - a.right;
+      if (gap >= -1 && gap < 2 && fr(pa) && fr(pb) && Math.min(a.bottom, b2.bottom) - Math.max(a.top, b2.top) > 4) out.push(`touching ${gap.toFixed(1)}px apart: ${path(box)} (${sig(pa)} and ${sig(pb)})`);
+    }
     // E. the items of a row do not run into each other
     for (let i = 1; i < kids.length; i++) { const [pa, a] = kids[i - 1], [pb, b2] = kids[i]; const ov = Math.min(a.right, b2.right) - Math.max(a.left, b2.left); if (ov > 1 && Math.min(a.bottom, b2.bottom) - Math.max(a.top, b2.top) > 1) out.push(`overlap ${Math.round(ov)}px: ${path(box)} (${sig(pa)} and ${sig(pb)})`); }
+  }
+  // G. a list's columns: each cell of a column starts where its heading does, in every row
+  for (const lst of innerWidth > 760 ? root.querySelectorAll('#cards.lst') : []) {   /* on a phone the rows are stacked, not columns */
+    const rows = [...lst.querySelectorAll(':scope > .lhead, :scope > .lrow')].filter(vis);
+    if (rows.length < 2) continue;
+    /* every cell, also one hidden until hovered (a tick): it holds its column */
+    const cols = rows.map(r => [...r.children].filter(c => getComputedStyle(c).display !== 'none' && getComputedStyle(c).position !== 'absolute').map(c => Math.round(c.getBoundingClientRect().left)));
+    const n = Math.min(...cols.map(c => c.length));
+    for (let i = 0; i < n; i++) { const xs = cols.map(c => c[i]); const d = Math.max(...xs) - Math.min(...xs); if (d > 1) { out.push(`list column ${i + 1} starts at ${Math.min(...xs)} to ${Math.max(...xs)}px: ${path(lst)}`); break; } }
+  }
+  for (const f of root.querySelectorAll('.form')) {
+    if (!vis(f) || !/grid/.test(getComputedStyle(f).display)) continue;
+    const labels = [...f.querySelectorAll(':scope > label:not(.pchk)')].filter(vis).map(l => Math.round(l.getBoundingClientRect().left));
+    if (labels.length > 1 && Math.max(...labels) - Math.min(...labels) > 1 && innerWidth > 760) out.push(`form labels start at ${Math.min(...labels)} to ${Math.max(...labels)}px: ${path(f)}`);
   }
   // F. a button or chip shows all its text, or says it is cut off (an ellipsis)
   for (const el of root.querySelectorAll('button, .chip, .tab')) {
@@ -80,7 +102,7 @@ const CHECK = () => {
     const cs = getComputedStyle(el);
     if (cs.overflow !== 'visible' && el.scrollHeight > el.clientHeight + 1) continue;   /* cut off on purpose (an ellipsis) */
     /* What is drawn in it: its text and icons, not text kept for screen readers only (clipped), hidden, or a badge placed on it. */
-    const hiddenIn = n => { for (let e = n.nodeType === 1 ? n : n.parentElement; e && e !== el.parentElement; e = e.parentElement) { const c = getComputedStyle(e), q = e.getBoundingClientRect(); if (c.display === 'none' || c.visibility === 'hidden' || c.clip !== 'auto' || (e !== el && (c.position === 'absolute' || c.position === 'fixed'))) return true;   /* a badge on its corner is no content */ } return false; };
+    const hiddenIn = n => { for (let e = n.nodeType === 1 ? n : n.parentElement; e && e !== el.parentElement; e = e.parentElement) { const c = getComputedStyle(e); if (c.display === 'none' || c.visibility === 'hidden' || c.clip !== 'auto' || (e !== el && (c.position === 'absolute' || c.position === 'fixed'))) return true;   /* a badge on its corner is no content */ } return false; };
     const rs = [];
     const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, { acceptNode: n => n.nodeType === 3 ? (n.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) : (['svg', 'img'].includes(n.tagName.toLowerCase()) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
     for (let n = tw.nextNode(); n; n = tw.nextNode()) {
@@ -94,6 +116,9 @@ const CHECK = () => {
     if (bot - top > 30) continue;   /* two lines or more: not a one-line box */
     const pt = parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth), pb = parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth);
     const inner = r.height - pt - pb; if (bot - top >= inner - 0.5) continue;   /* fills its box */
+    const bl = parseFloat(cs.borderLeftWidth), br = parseFloat(cs.borderRightWidth), framed = bl > 0 || br > 0 || !/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor);
+    /* H1. a framed box (a border or a background) keeps its text and icons off its edges */
+    if (framed && r.width < 400 && (left - (r.left + bl) < 2 || (r.right - br) - right < 2) && cs.textOverflow !== 'ellipsis') out.push(`touches its edge: ${path(el)} "${el.textContent.trim().slice(0, 16)}" (${Math.round(left - r.left - bl)}px / ${Math.round(r.right - br - right)}px)`);
     const dy = (top + bot) / 2 - (r.top + pt + r.bottom - pb) / 2;
     if (Math.abs(dy) > 1.5) out.push(`not centred in its box by ${dy.toFixed(1)}px: ${path(el)} "${el.textContent.trim().slice(0, 16)}"`);
     if ((!el.innerText || !el.innerText.trim()) && r.width <= 64) {

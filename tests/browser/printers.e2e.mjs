@@ -80,6 +80,22 @@ try {
   if (shots) await p.screenshot({ path: path.join(shots, 'printers-used-by.png') });
   await p.mouse.move(5, 5);
   await until(p, () => !document.getElementById('usedByPop'));
+  //    its print queues: a chip with how many, a card with each (server, location, comment, how it was found); a click
+  //    opens Print queues with the printer's queues
+  assert.equal(await row('p2').locator('.chip-q').getAttribute('aria-label'), '2 print queues');
+  await row('p2').locator('.chip-q').hover(); await p.waitForSelector('#usedByPop');
+  assert.match(await p.textContent('#usedByPop .ub-hdr'), /PRN-2OG: 2 print queues/);
+  assert.deepEqual(await p.$$eval('#usedByPop .ub-name', l => l.map(x => x.textContent)), ['Colour A3', 'Floor 2 MFP']);
+  const qc = await p.textContent('#usedByPop');
+  for (const t of ['on PRINTSRV', 'Location: Printer corner 2nd floor', 'Colour, A3, tray 2 labels', 'Found by its address', '1 computer prints to it']) assert.ok(qc.includes(t), `the queue card lacks ${t}: ${qc}`);
+  await p.keyboard.press('Escape'); await p.mouse.move(5, 5);
+  await until(p, () => !document.getElementById('usedByPop'));
+  await row('p2').locator('.chip-q').click();
+  await until(p, async () => { const c = await import('/js/01-core.js'); return c.st.tab === 'queues' && c.st.q === 'PRN-2OG'; });
+  await p.waitForSelector('table.q-table');
+  assert.equal(await p.locator('table.q-table tbody tr').count(), 2, 'its two queues');
+  await p.evaluate(async () => { (await import('/js/02-views.js')).resetFilters(); const c = await import('/js/01-core.js'); c.st.q = ''; c.st.tab = 'cards'; c.st.type = 'printer'; (await import('/js/07-render.js')).render(); });
+  await p.waitForSelector('#cards .lrow');
   assert.match(await row('p2').locator('.c-lsrc').textContent(), /Queue location: Printer corner 2nd floor/);
   //    the text is offered in Settings → Locations, as AD's are
   await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.setTab = 'locations'; (await import('/js/04-settings.js')).openSettings(); });
