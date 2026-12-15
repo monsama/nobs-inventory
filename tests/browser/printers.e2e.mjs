@@ -82,20 +82,24 @@ try {
   await until(p, () => !document.getElementById('usedByPop'));
   //    its print queues: a chip with how many, a card with each (server, location, comment, how it was found); a click
   //    opens Print queues with the printer's queues
-  assert.equal(await row('p2').locator('.chip-q').getAttribute('aria-label'), '2 print queues');
+  assert.equal(await row('p2').locator('.chip-q').textContent(), '2 queues');
+  assert.equal(await row('p2').locator('.chip-q').getAttribute('aria-label'), '2 queues: show the print queues in Print queues');
   await row('p2').locator('.chip-q').hover(); await p.waitForSelector('#usedByPop');
   assert.match(await p.textContent('#usedByPop .ub-hdr'), /PRN-2OG: 2 print queues/);
   assert.deepEqual(await p.$$eval('#usedByPop .ub-name', l => l.map(x => x.textContent)), ['Colour A3', 'Floor 2 MFP']);
   const qc = await p.textContent('#usedByPop');
-  for (const t of ['on PRINTSRV', 'Location: Printer corner 2nd floor', 'Colour, A3, tray 2 labels', 'Found by its address', '1 computer prints to it']) assert.ok(qc.includes(t), `the queue card lacks ${t}: ${qc}`);
+  for (const t of ['All matched by IP address 10.0.0.9', 'on PRINTSRV', 'Location: Printer corner 2nd floor', 'Colour, A3, tray 2 labels', '1 computer prints to it']) assert.ok(qc.includes(t), `the queue card lacks ${t}: ${qc}`);
+  assert.equal(await p.locator('#usedByPop [data-ubi="0"]').getAttribute('aria-label'), 'Colour A3 on PRINTSRV - show in Print queues');
   await p.keyboard.press('Escape'); await p.mouse.move(5, 5);
   await until(p, () => !document.getElementById('usedByPop'));
   await row('p2').locator('.chip-q').click();
   await until(p, async () => { const c = await import('/js/01-core.js'); return c.st.tab === 'queues' && c.st.q === 'PRN-2OG'; });
   await p.waitForSelector('table.q-table');
   assert.equal(await p.locator('table.q-table tbody tr').count(), 2, 'its two queues');
-  await p.evaluate(async () => { (await import('/js/02-views.js')).resetFilters(); const c = await import('/js/01-core.js'); c.st.q = ''; c.st.tab = 'cards'; c.st.type = 'printer'; (await import('/js/07-render.js')).render(); });
+  //    back to the List: its own search (none) and the Printer filter are as they were
+  await p.click('#toolbar [data-vsw="cards"]');
   await p.waitForSelector('#cards .lrow');
+  assert.deepEqual(await p.evaluate(async () => { const c = await import('/js/01-core.js'); return [c.st.q, c.st.type]; }), ['', 'printer']);
   assert.match(await row('p2').locator('.c-lsrc').textContent(), /Queue location: Printer corner 2nd floor/);
   //    the text is offered in Settings → Locations, as AD's are
   await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.setTab = 'locations'; (await import('/js/04-settings.js')).openSettings(); });
