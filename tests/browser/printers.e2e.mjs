@@ -93,7 +93,8 @@ try {
   await p.keyboard.press('Escape'); await p.mouse.move(5, 5);
   await until(p, () => !document.getElementById('usedByPop'));
   await row('p2').locator('.chip-q').click();
-  await until(p, async () => { const c = await import('/js/01-core.js'); return c.st.tab === 'queues' && c.st.q === 'PRN-2OG'; });
+  await until(p, async () => { const c = await import('/js/01-core.js'); return c.st.tab === 'queues' && c.st.qOnly && c.st.qOnly.label === 'Queues of PRN-2OG' && c.st.q === ''; });
+  assert.match(await p.textContent('#toolbar .q-only'), /Queues of PRN-2OG/);
   await p.waitForSelector('table.q-table');
   assert.equal(await p.locator('table.q-table tbody tr').count(), 2, 'its two queues');
   //    back to the List: its own search (none) and the Printer filter are as they were

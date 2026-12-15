@@ -134,7 +134,7 @@ export function bindUsedBy(root, dataOf, { clickRuns = false } = {}){
       /* Down arrow goes into the card, to its first device (opened first when it is not). */
       if (e.key !== 'ArrowDown') return;
       if (owner !== b || !card) { const d = get(); if (d) open(b, d, true); }
-      const first = card && /** @type {HTMLElement|null} */ (card.querySelector('button'));
+      const first = card && /** @type {HTMLElement|null} */ (card.querySelector('button:not([disabled])'));
       if (first) { e.preventDefault(); pinned = true; first.focus(); }
     });
   });
@@ -149,7 +149,7 @@ if (typeof document !== 'undefined'){
     /* Tab leaves the card to where it would have gone from its button: the card is not where the page goes on. */
     if (e.key === 'Tab'){ e.preventDefault(); const from = owner, to = from && nextFocusable(from, e.shiftKey); closeUsedBy(); (e.shiftKey ? from : to || from)?.focus(); return; }
     if (['ArrowDown', 'ArrowUp'].includes(e.key)){
-      const items = [.../** @type {NodeListOf<HTMLElement>} */ (card.querySelectorAll('button'))], i = items.indexOf(t);
+      const items = [.../** @type {NodeListOf<HTMLElement>} */ (card.querySelectorAll('button:not([disabled])'))], i = items.indexOf(t);
       e.preventDefault();
       if (e.key === 'ArrowUp' && i <= 0) { if (owner) { refocusing = true; try { owner.focus(); } finally { refocusing = false; } } return; }
       items[Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))].focus();

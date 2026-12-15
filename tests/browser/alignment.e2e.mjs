@@ -89,6 +89,13 @@ const CHECK = () => {
     const labels = [...f.querySelectorAll(':scope > label:not(.pchk)')].filter(vis).map(l => Math.round(l.getBoundingClientRect().left));
     if (labels.length > 1 && Math.max(...labels) - Math.min(...labels) > 1 && innerWidth > 760) out.push(`form labels start at ${Math.min(...labels)} to ${Math.max(...labels)}px: ${path(f)}`);
   }
+  // F2. the chips of a list row are in sight: none is cut off, or hidden, by its column
+  for (const cell of root.querySelectorAll('#cards .lrow > .c-chips, #cards .lrow > .c-dir')) {
+    if (!vis(cell)) continue; const cr = cell.getBoundingClientRect();
+    for (const ch of cell.querySelectorAll('.chip, .st-ico:not(:empty), .jb')) { const q = ch.getBoundingClientRect(); if (q.width && (q.right > cr.right + 0.5 || q.left < cr.left - 0.5)) { out.push(`chip cut off by its column: ${path(ch)} "${ch.textContent.trim().slice(0, 16)}" (${Math.round(q.right - cr.right)}px past)`); break; } }
+    /* a count is read whole: "2 comp…" says nothing */
+    for (const ch of cell.querySelectorAll('.chip-go, .chip-q')) if (ch.scrollWidth > ch.clientWidth + 1) out.push(`count squeezed: ${path(ch)} "${ch.textContent.trim()}"`);
+  }
   // F. a button or chip shows all its text, or says it is cut off (an ellipsis)
   for (const el of root.querySelectorAll('button, .chip, .tab')) {
     if (!vis(el) || el.closest('#usedByPop')) continue;
@@ -115,10 +122,14 @@ const CHECK = () => {
     const top = Math.min(...rs.map(x => x.top)), bot = Math.max(...rs.map(x => x.bottom)), left = Math.min(...rs.map(x => x.left)), right = Math.max(...rs.map(x => x.right));
     if (bot - top > 30) continue;   /* two lines or more: not a one-line box */
     const pt = parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth), pb = parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth);
-    const inner = r.height - pt - pb; if (bot - top >= inner - 0.5) continue;   /* fills its box */
+    const inner = r.height - pt - pb;
     const bl = parseFloat(cs.borderLeftWidth), br = parseFloat(cs.borderRightWidth), framed = bl > 0 || br > 0 || !/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor);
-    /* H1. a framed box (a border or a background) keeps its text and icons off its edges */
+    /* H1. a framed box (a border or a background) keeps its text and icons off its edges, also when they fill it */
     if (framed && r.width < 400 && (left - (r.left + bl) < 2 || (r.right - br) - right < 2) && cs.textOverflow !== 'ellipsis') out.push(`touches its edge: ${path(el)} "${el.textContent.trim().slice(0, 16)}" (${Math.round(left - r.left - bl)}px / ${Math.round(r.right - br - right)}px)`);
+    /* an icon as tall as a framed box, or taller: no room above and below it */
+    const icons = [...el.querySelectorAll('svg')].filter(s => !hiddenIn(s)).map(s => s.getBoundingClientRect()).filter(x => x.height > 0);
+    if (framed && icons.some(x => x.height >= inner - 1)) out.push(`icon fills its box: ${path(el)} (${Math.round(Math.max(...icons.map(x => x.height)))}px in ${Math.round(inner)}px)`);
+    if (bot - top >= inner - 0.5) continue;   /* text as tall as its line: nothing to centre */
     const dy = (top + bot) / 2 - (r.top + pt + r.bottom - pb) / 2;
     if (Math.abs(dy) > 1.5) out.push(`not centred in its box by ${dy.toFixed(1)}px: ${path(el)} "${el.textContent.trim().slice(0, 16)}"`);
     if ((!el.innerText || !el.innerText.trim()) && r.width <= 64) {
@@ -131,9 +142,9 @@ const CHECK = () => {
 };
 const views = [['overview'], ['cards'], ['table'], ['plans'], ['net', { portsDevice: 'o1', portNo: 3 }], ['ips'], ['queues', { qShow: '' }], ['cards', { type: 'printer' }], ['rack', { rackId: 'R-SRV' }], ['sw', { swOpen: ['7-Zip 24.08 (x64)', 'Mozilla Firefox (x64 de)'] }], ['contracts'], ['contacts'], ['o2'], ['o1']];
 try {
-  for (const [vp, tag, scheme] of [[{ width: 1440, height: 900 }, 'wide', 'light'], [{ width: 1440, height: 900 }, 'wide dark', 'dark'], [{ width: 1280, height: 800 }, 'touch', 'light'], [{ width: 390, height: 844 }, 'phone', 'light']]) {
+  for (const [vp, tag, scheme] of [[{ width: 1440, height: 900 }, 'wide', 'light'], [{ width: 1440, height: 900 }, 'wide dark', 'dark'], [{ width: 1280, height: 800 }, 'touch', 'light'], [{ width: 1100, height: 800 }, 'narrow', 'light'], [{ width: 1180, height: 800 }, 'narrow side', 'light'], [{ width: 390, height: 844 }, 'phone', 'light']]) {
     const ctx = await browser.newContext({ viewport: vp, colorScheme: scheme, ...(tag === 'phone' ? { isMobile: true, hasTouch: true } : {}) });
-    await ctx.addInitScript(t => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-card-join', '1'); if (t === 'touch' || t === 'phone') localStorage.setItem('ni-touch', '1'); } catch { /* none */ } }, tag);
+    await ctx.addInitScript(t => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-card-join', '1'); if (t === 'touch' || t === 'phone') localStorage.setItem('ni-touch', '1'); if (t === 'narrow side') localStorage.setItem('ni-side-pin', '1'); } catch { /* none */ } }, tag);
     const p = await ctx.newPage(); p.on('pageerror', e => report.push(`${tag} page error ${e.message}`));
     await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForSelector('#lgUser');
     await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk');
@@ -144,11 +155,13 @@ try {
       const bad = await p.evaluate(CHECK);
       if (bad.length) report.push(`${tag} ${tab}${extra && extra.type ? '/' + extra.type : ''}: ` + bad.join(' || '));
       /* The card over a count, where the view has one. */
-      if (tag !== 'phone' && await p.locator('#view [data-usedby]').count()) {
-        await p.locator('#view [data-usedby]').first().hover(); await p.waitForTimeout(450);
+      /* The cards over counts, where the view has them: each kind once (a printer's queues, the computers using it, ...). */
+      for (const sel of tag === 'phone' ? [] : ['#view [data-usedby][data-ubq]', '#view [data-usedby]:not([data-ubq])']) {
+        if (!await p.locator(sel).count()) continue;
+        await p.locator(sel).first().hover(); await p.waitForTimeout(450);
         const cb = await p.evaluate(CHECK);
-        if (cb.length) report.push(`${tag} ${tab} card: ` + cb.join(' || '));
-        await p.keyboard.press('Escape'); await p.mouse.move(2, 2);
+        if (cb.length) report.push(`${tag} ${tab} card ${sel.includes('ubq]') && !sel.includes('not') ? 'queues' : 'count'}: ` + cb.join(' || '));
+        await p.keyboard.press('Escape'); await p.mouse.move(2, 2); await p.waitForTimeout(250);
       }
     }
     for (const st of ['locations', 'users', 'types', 'sources', 'feed', 'directory', 'entra', 'health', 'backups', 'log']) {

@@ -174,8 +174,9 @@ function queuesByPrinter(ix){
   for (const l of by.values()) l.sort((a, b) => a.name.localeCompare(b.name));
   return by;
 }
-/* Print queues searched for a queue or a printer, from a card: the list's own search comes back on the way back to it. */
-const toQueues = q => () => { st.qBack ??= { q: st.q }; st.scope = null; st.qShow = ''; st.qWhere = ''; st.q = q; st.tab = 'queues'; render(); };
+/* Print queues with just these queues (a printer's, or one), from a card. The list's search is put aside there and comes
+   back on the way back to it, with its filters. */
+const toQueues = (label, keys) => () => { st.qBack ??= { q: st.q }; st.q = ''; st.scope = null; st.qShow = ''; st.qWhere = ''; st.qOnly = { label, keys }; st.tab = 'queues'; render(); };
 /* The card of a printer's print queues: each with its server, where the print server says it is, its comment, what
    found the printer and how many computers print to it; a queue opens in Print queues, and so do all of them. */
 function queuesCard(d, ix){
@@ -185,9 +186,9 @@ function queuesCard(d, ix){
     items: list.map(r => { const where = r.server ? `on ${r.server}` : r.users.length === 1 ? `on ${r.users[0].pc.name}` : '';
       return { name: r.name, icon: QUEUE_ICON, user: where, label: `${r.name}${where ? ' ' + where : ''} - show in Print queues`,
         lines: [r.p.location && { text: `Location: ${r.p.location}`, cls: 'ub-loc' }, r.p.comment && { text: r.p.comment, cls: 'ub-cmt' },
-          { text: [n > 1 && one ? '' : QFOUND[r.by], r.users.length ? `${r.users.length} ${r.users.length === 1 ? 'computer prints' : 'computers print'} to it` : 'No computer seen using it'].filter(Boolean).join(' · '), cls: 'ub-meta' }].filter(Boolean), run: toQueues(r.name) }; }),
+          { text: [n > 1 && one ? '' : QFOUND[r.by], r.users.length ? `${r.users.length} ${r.users.length === 1 ? 'computer prints' : 'computers print'} to it` : 'No computer seen using it'].filter(Boolean).join(' · '), cls: 'ub-meta' }].filter(Boolean), run: toQueues(r.name, [r.key]) }; }),
     none: 'No print queue stands for this printer now.',
-    foot: { label: 'Show them in Print queues', run: toQueues(d.name) } };
+    foot: { label: 'Show them in Print queues', run: toQueues(`Queues of ${d.name}`, list.map(r => r.key)) } };
 }
 /* The chips of an inventory row, in order of what needs a look. */
 function rowChips(o, idx){

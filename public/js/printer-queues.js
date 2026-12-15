@@ -94,9 +94,12 @@ export function renderQueues(){
   $('#toolbar').innerHTML = html`<span class="muted" id="qCount"></span><span class="tbsep"></span>
     <label class="muted" for="qShow">Show</label><select id="qShow"><option value="open" ${st.qShow === 'open' ? 'selected' : ''}>Not linked to a printer (${nOpen})</option><option value="linked" ${st.qShow === 'linked' ? 'selected' : ''}>Linked to a printer (${nLinked})</option><option value="" ${st.qShow === '' ? 'selected' : ''}>All queues (${all.length})</option></select>
     <label class="muted" for="qWhere">Where</label><select id="qWhere"><option value="">Anywhere</option><option value="server" ${st.qWhere === 'server' ? 'selected' : ''}>On a print server</option><option value="pc" ${st.qWhere === 'pc' ? 'selected' : ''}>Set up on a computer</option></select>
+    ${st.qOnly && Array.isArray(st.qOnly.keys) ? html`<span class="tbsep"></span><span class="chip info q-only">${st.qOnly.label}<button type="button" class="icon ghost" id="qOnlyClear" aria-label="${`Show every print queue, not only ${st.qOnly.label}`}" title="Show every print queue">×</button></span>` : ''}
     <div class="grow"></div>`;
   const text = r => [r.name, r.p.driver, where(r.p), r.p.location, r.p.comment, r.server, r.d && r.d.name, ...r.users.map(u => u.pc.name)].filter(Boolean).join(' ').toLowerCase();
   let rows = all;
+  /* Opened from a printer's card: just the queues it listed (by their keys, not a search, which finds more). */
+  if (st.qOnly && Array.isArray(st.qOnly.keys)) { const ks = new Set(st.qOnly.keys); rows = rows.filter(r => ks.has(r.key)); }
   if (st.qWhere) rows = rows.filter(r => st.qWhere === 'server' ? !!r.server : !r.server);
   if (q) rows = rows.filter(r => text(r).includes(q));
   const before = rows.length;
@@ -141,6 +144,7 @@ export function renderQueues(){
   const set = (k, val) => { st[k] = val; renderQueues(); };
   $('#qShow').onchange = e => set('qShow', /** @type {HTMLSelectElement} */ (e.target).value);
   $('#qWhere').onchange = e => set('qWhere', /** @type {HTMLSelectElement} */ (e.target).value);
+  const oc = $('#qOnlyClear'); if (oc) oc.onclick = () => { delete st.qOnly; renderQueues(); const s = $('#qShow'); if (s) s.focus(); };
 }
 
 /* On a printer's page: its print queues (on the print server, or shared to the computers), each matched by its address
@@ -150,13 +154,14 @@ export function printerQueuesPanel(o){
   const u = printerUse(objs, rels, st.adPrintQueues).get(o.id), queues = u ? u.queues : [];
   const keys = o.queues || [], edit = isAdmin() && o.status !== 'retired' && !o.review;
   /* Links kept for a queue no computer and no AD lists now: still shown, to unlink. */
-  const gone = keys.filter(k => !queues.some(q => q.key === k || linksQueue([k], q.key)));
+  const qkeys = q => q.keys || [q.key];
+  const gone = keys.filter(k => !queues.some(q => qkeys(q).some(x => x === k || linksQueue([k], x))));
   const free = edit ? unlinked().filter(r => r.p.kind !== 'usb') : [];
   shownHere = free;
   const aq = adQueueOf(o, st.adPrintQueues);
   const from = [aq && aq.location && ['AD', aq], o.lsQueue && o.lsQueue.location && ['Lansweeper', o.lsQueue]].filter(Boolean);
   if (!queues.length && !gone.length && !from.length && !free.length) return '';
-  const linkOf = q => keys.find(k => k === q.key || linksQueue([k], q.key));
+  const linkOf = q => keys.find(k => qkeys(q).some(x => x === k || linksQueue([k], x)));
   const anyLink = edit && (gone.length || queues.some(linkOf));
   const anyComment = queues.some(q => q.comment);
   return String(html`<div class="panelbox" id="prnQueues"><div class="hdr">Print queues <span class="cnt">${queues.length ? `${queues.length} ${queues.length === 1 ? 'queue' : 'queues'}` : 'none found'}</span></div>

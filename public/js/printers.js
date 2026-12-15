@@ -110,24 +110,24 @@ export function printerIndex(objs, rels, adQueues = []){
   /* By the exact name first ("Kyocera Floor 3 (Copy 1)" is another queue than "Kyocera Floor 3"); by the name as
      compared (printerKey) only where that names one port, so a share written a little differently is found too. */
   const portOf = p => p.kind === 'ip' ? p.ip : low(p.host);
-  const srvQueue = (p, pc) => {
-    if (!p || !(p.kind === 'ip' || (p.kind === 'net' && p.host))) return;
-    const exact = exactQueueKey(p, pc), loose = queueKey(p, pc);
-    if (!exact) return;
-    const e = { p, exact };
-    /* Under its name, and under the name it is shared by when that is another (\\\\server\\share is how the computers
-       connect to it): AD's printShareName, Lansweeper's ShareName. */
-    const srv = p.server || (pc && pc.name) || '', share = String(p.shareName || '').trim();
-    const sp = share && srv ? { kind: 'share', host: srv, share } : null;
-    for (const [ex, lo] of [[exact, loose], ...(sp ? [[exactQueueKey(sp), queueKey(sp)]] : [])]) {
-      if (!ex) continue;
-      if (!ix.srvExact.has(ex)) ix.srvExact.set(ex, e);
-      if (!ix.srvLoose.has(lo)) ix.srvLoose.set(lo, e);
-      else { const had = ix.srvLoose.get(lo); if (had && had.exact !== exact && portOf(had.p) !== portOf(p)) ix.srvLoose.set(lo, null); }
-    }
+  /* Under its name, and under the name it is shared by when that is another (\\\\server\\share is how the computers
+     connect to it): AD's printShareName, Lansweeper's ShareName. The share names first: \\\\server\\F2 is the queue
+     shared as F2, also where another queue is named F2 (Windows finds a share by its share name). */
+  const all = [];
+  for (const o of objs) if (o && o.status !== 'retired' && isServerPc(o) && Array.isArray(o.lsPrinters)) for (const p of o.lsPrinters) if (p && p.kind !== 'share' && p.kind !== 'usb') all.push([p, o]);
+  for (const q of Array.isArray(adQueues) ? adQueues : []) { const p = adQueueEntry(q); if (p) all.push([p, null]); }
+  const entries = all.filter(([p]) => p.kind === 'ip' || (p.kind === 'net' && p.host)).map(([p, pc]) => ({ p, pc, exact: exactQueueKey(p, pc) })).filter(e => e.exact);
+  const put = (ex, lo, e) => {
+    if (!ex) return;
+    if (!ix.srvExact.has(ex)) ix.srvExact.set(ex, e);
+    if (!ix.srvLoose.has(lo)) ix.srvLoose.set(lo, e);
+    else { const had = ix.srvLoose.get(lo); if (had && had.exact !== e.exact && portOf(had.p) !== portOf(e.p)) ix.srvLoose.set(lo, null); }
   };
-  for (const o of objs) if (o && o.status !== 'retired' && isServerPc(o) && Array.isArray(o.lsPrinters)) for (const p of o.lsPrinters) if (p && p.kind !== 'share' && p.kind !== 'usb') srvQueue(p, o);
-  for (const q of Array.isArray(adQueues) ? adQueues : []) srvQueue(adQueueEntry(q), null);
+  for (const e of entries) {
+    const srv = e.p.server || (e.pc && e.pc.name) || '', share = String(e.p.shareName || '').trim();
+    if (share && srv) { const sp = { kind: 'share', host: srv, share }; put(exactQueueKey(sp), queueKey(sp), e); }
+  }
+  for (const e of entries) put(e.exact, queueKey(e.p, e.pc), e);
   return ix;
 }
 
@@ -251,10 +251,12 @@ export function adQueueEntry(q){
 export function printerUse(objs, rels, adQueues = [], ix = printerIndex(objs, rels, adQueues)){
   const out = new Map();
   const of = d => { if (!out.has(d.id)) out.set(d.id, { users: [], queues: [], stale: [] }); return out.get(d.id); };
-  const addQueue = (u, name, key, comment = '') => {
+  /* A queue once, by its key; keys: every key it is known by (a share's own, and its queue's on the server). */
+  const addQueue = (u, name, key, comment = '', alt = '') => {
     if (!name || !key) return;
     const had = u.queues.find(x => x.key === key);
-    if (!had) u.queues.push({ name, key, ...(comment ? { comment } : {}) }); else if (comment && !had.comment) had.comment = comment;
+    if (!had) u.queues.push({ name, key, keys: [...new Set([key, alt].filter(Boolean))], ...(comment ? { comment } : {}) });
+    else { if (comment && !had.comment) had.comment = comment; if (alt && !had.keys.includes(alt)) had.keys.push(alt); }
   };
   for (const pc of objs) {
     if (pc.status === 'retired' || !Array.isArray(pc.lsPrinters)) continue;
@@ -263,7 +265,10 @@ export function printerUse(objs, rels, adQueues = [], ix = printerIndex(objs, re
       if (!m.d) continue;
       const u = of(m.d);
       if (!u.users.includes(pc)) u.users.push(pc);
-      if (p.kind !== 'usb') addQueue(u, p.kind === 'share' ? p.share : p.name, queueKey(p, pc), p.comment);
+      /* A share of a print server's queue is that queue: counted once, by its name on the server. */
+      const sq = p.kind === 'share' ? serverQueueOf(p, pc, ix) : null;
+      if (sq) addQueue(u, sq.p.name, queueKey(sq.p, sq.pc), p.comment || sq.p.comment, queueKey(p, pc));
+      else if (p.kind !== 'usb') addQueue(u, p.kind === 'share' ? p.share : p.name, queueKey(p, pc), p.comment);
       if (m.stale) u.stale.push({ pc, ...m.stale });
     }
   }
