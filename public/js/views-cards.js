@@ -2,12 +2,12 @@
 import { openPorts } from './views-ports.js';
 import { respText } from './11-contacts.js';
 import { linkKind } from './links.js';
-import { fold, registeredOnly, dirLocOf, vmsOn, GONE_FILTERS, goneFrom, typeText, REVIEW, addedTime, listCountShown, closeMoreOnPick, evEl, twinsOf, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, lastSeenOf, GRAPH_STALE_DAYS, GRAPH_TYPES, joinBadges, SYNC, scanOld, relIndex, rels, FIELD_LAYOUT, warrantyState, dayText, agoText, COMPLIANCE, isAttached, markHtml, handHtml, TYPE_FIELDS, hasPorts, $, LOCS, STATUS, TYPES, byId, esc, filtered, objs, relsOf, st, syncChip, tico, used, noMatchHtml } from './01-core.js';
+import { fold, registeredOnly, dirLocOf, vmsOn, GONE_FILTERS, goneFrom, typeText, REVIEW, addedTime, listCountShown, closeMoreOnPick, evEl, twinsOf, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, lastSeenOf, GRAPH_STALE_DAYS, GRAPH_TYPES, joinBadges, SYNC, scanOld, relIndex, rels, FIELD_LAYOUT, warrantyState, dayText, agoText, COMPLIANCE, isAttached, markHtml, handHtml, TYPE_FIELDS, hasPorts, $, LOCS, STATUS, TYPES, byId, esc, filtered, objs, relsOf, st, syncChip, tico, used, noMatchHtml , notHiddenRetired, retiredLeftOut } from './01-core.js';
 import { SERVER, render, view, viewSig } from './07-render.js';
 import { newObjModal } from './05-new-object.js';
 import { USERS, isAdmin, personCard, showDevicesOf } from './04-settings.js';
 import { mergeTarget, resolveModal, reviewDo, reviewStale, waitReason } from './15-review.js';
-import { emptyHtml, hiddenHits, bindHiddenHits, resetFilters } from './02-views.js';
+import { emptyHtml, hiddenHits, bindHiddenHits, resetFilters, retiredHintHtml, retiredSwitchHtml } from './02-views.js';
 import { pickBar, bindScopeActs, pickedInPool, bindPickBar } from './views-bulk.js';
 import { bindSaveView, saveViewBtn } from './views-saved.js';
 import { bindPrintMenu, printMenuHtml } from './print-view.js';
@@ -246,7 +246,7 @@ export function cardHtml(o, idx, join = showJoin()){
       : html`<button type="button" class="rv-act yes" data-rvc="accept" data-rvid="${o.id}" title="Take it into the inventory">✓ Accept</button>`;
     return String(html`<article class="card lrow${picked ? ' picked' : ''}${stale ? ' stale' : ''}" data-open="${o.id}" aria-label="${`${o.name}: pending`}">${head}<span class="c-src rv-from" title="${alsoIn(o).length ? 'Also in ' + alsoIn(o).join(', ') : ''}">${REVIEW_SRC[o.review.src] || o.review.src}${alsoIn(o).length ? html`<span class="rv-also"> +${alsoIn(o).length}</span>` : ''}</span><span class="c-chips rv-chips">${why ? html`<span class="rv-why" title="${why}">${why}</span>` : ''}${chipsCell(chips)}</span>${seenCell(o)}<span class="rv-acts">${acts}${o.review.ignored || !isAdmin() ? '' : html`<button type="button" class="rv-act no" data-rvc="ignore" data-rvid="${o.id}" title="Keep it out of the inventory and every sync">✕ Ignore</button>`}</span></article>`);
   }
-  return String(html`<article class="card lrow${picked ? ' picked' : ''}" data-open="${o.id}" aria-label="${o.name}">${head}<span class="c-det" title="${dv ? (virt ? (dv0 ? 'Virtual machine · ' + dl : 'Kind') : nvm ? `${dv0 ? dl + ' · ' : ''}${nvm} virtual machine${nvm === 1 ? ' runs' : 's run'} on it` : dl) : ''}">${dv ? rawHtml(dv) : ''}</span>${join ? html`<span class="c-dir">${GRAPH_TYPES.includes(o.type) ? rawHtml(joinBadges(o)) : ''}</span>` : ''}<span class="c-chips">${stateIcons(o)}${chipsCell(rowChips(o, idx))}</span>${seenCell(o)}${rawHtml(quickEditBtn(o))}</article>`);
+  return String(html`<article class="card lrow${picked ? ' picked' : ''}${o.status === 'retired' ? ' is-retired' : ''}" data-open="${o.id}" aria-label="${o.status === 'retired' ? `${o.name}, retired` : o.name}">${head}<span class="c-det" title="${dv ? (virt ? (dv0 ? 'Virtual machine · ' + dl : 'Kind') : nvm ? `${dv0 ? dl + ' · ' : ''}${nvm} virtual machine${nvm === 1 ? ' runs' : 's run'} on it` : dl) : ''}">${dv ? rawHtml(dv) : ''}</span>${join ? html`<span class="c-dir">${GRAPH_TYPES.includes(o.type) ? rawHtml(joinBadges(o)) : ''}</span>` : ''}<span class="c-chips">${stateIcons(o)}${chipsCell(rowChips(o, idx))}</span>${seenCell(o)}${rawHtml(quickEditBtn(o))}</article>`);
 }
 /* On a device waiting in Pending devices: the other sources that know it. */
 export const alsoIn = o => [o.review.src !== 'lansweeper' && o.feed && 'Lansweeper', o.review.src !== 'ad' && o.inAd && 'AD', o.review.src !== 'graph' && o.graph && 'Entra', o.defender && 'Defender'].filter(Boolean);
@@ -302,7 +302,7 @@ export const SHOW_FIRST = 500;
    the rows, in one run or in groups that fold. The first SHOW_FIRST are drawn, the rest after Show all. An empty list says why. */
 export function renderCardsBody(){
   let list = sortCards(filtered());
-  const pool = scopePool();
+  const pool = scopePool().filter(notHiddenRetired);
   const count = listCountShown(list.length, pool.length);
   $('#toolbar').innerHTML = html`${count ? html`<span class="muted">${count}</span>` : ''}<span class="tbsep"></span>
     <span class="tb-grp"><label class="muted" for="grp">Group by</label><select id="grp"><option value="none">Nothing</option><option value="type">Type</option><option value="loc">Location</option><option value="user">User</option></select></span>
@@ -310,6 +310,7 @@ export function renderCardsBody(){
     ${list.length ? html`<button type="button" class="ph-only" data-pickall="1">${st.bulk && st.bulk.size ? 'Clear selection' : 'Select all'}</button>` : ''}
     ${st.cardsGroup !== 'none' ? html`<button id="grpAll">Collapse all</button><button id="grpNone">Expand all</button>` : ''}
     ${joinCardsAvailable() && !st.scope ? html`<span class="tbsep"></span><label class="pchk" title="A column that shows whether computers and phones are in Active Directory, Microsoft Entra ID (Azure AD) and Intune"><input type="checkbox" id="cardJoin" ${cardJoin ? 'checked' : ''}> <span>Directory<span class="ph-hide"> status</span></span></label>` : ''}
+    ${rawHtml(retiredSwitchHtml())}
     ${list.length || saveViewBtn() ? html`<span class="tbsep"></span>${rawHtml(printMenuHtml(saveViewBtn()))}` : ''}<div class="grow"></div>${rawHtml(pickBar(list))}`;
   bindScopeActs(list); bindSaveView(); bindPrintMenu(); closeMoreOnPick();
   const cj = $('#cardJoin');
@@ -319,8 +320,8 @@ export function renderCardsBody(){
   /* On a phone the headings are not shown: the same sorts as a list, each way round. */
   const sm = $('#cardSortM'); if (sm) sm.onchange = () => { const [k, d] = sm.value.split(':'); cardSort = k && k in CARD_SORTS ? { k, dir: d === '-1' ? -1 : 1 } : { k: '', dir: 1 }; keepSort(); renderCards(); const again = $('#cardSortM'); if (again) again.focus(); };
   if (!list.length){
-    $('#view').innerHTML = pool.length
-      ? hiddenHits() || (st.q.trim() ? html`<div class="empty">${rawHtml(noMatchHtml())} <button class="primary" id="newFromSearch">Create “${st.q.trim()}” as a new device</button></div>` : html`<div class="empty">${rawHtml(noMatchHtml())}</div>`)
+    $('#view').innerHTML = pool.length || retiredLeftOut().length
+      ? retiredHintHtml(true) || hiddenHits() || (st.q.trim() ? html`<div class="empty">${rawHtml(noMatchHtml())} <button class="primary" id="newFromSearch">Create “${st.q.trim()}” as a new device</button></div>` : html`<div class="empty">${rawHtml(noMatchHtml())}</div>`)
       : st.scope === 'review' && REVIEW.some(o => !o.review.ignored) ? html`<div class="empty">None of the devices waiting match these filters. <button type="button" class="primary" data-ck-all>Show all waiting</button></div>`
       : st.scope ? html`<div class="empty empty-inbox"><b>${st.scope === 'ignored' ? 'No ignored devices' : 'No pending devices'}</b><span class="muted">${st.scope === 'ignored' ? 'Devices you ignore stay here, out of the inventory and every sync.' : 'New devices go straight into the inventory. Only those that need a decision wait here.'}</span></div>`
       : (SERVER.on && !st.meId ? html`<div class="empty">Sign in to see the inventory.</div>` : emptyHtml());
@@ -354,7 +355,7 @@ export function renderCardsBody(){
       return String(html`<div class="lgrp grphdr${closed ? ' collapsed' : ''}" role="button" tabindex="0" aria-expanded="${String(!closed)}" data-grp="${g}">${g} <span class="muted">${items.length}</span></div>`) + (closed ? '' : items.map(o => card(o)).join(''));
     }).join('');
   }
-  $('#view').innerHTML = html`${rawHtml(String(notice))}<div id="cards" class="lst${pend ? ' pend' : ''}${join ? ' join' : ''}${isAdmin() && !pend ? ' qe' : ''}${st.bulk && st.bulk.size ? ' picking' : ''}" aria-label="${pend ? 'Pending devices' : 'Devices'}">${listHead(pend, join)}${rawHtml(rows)}</div>${more}`;
+  $('#view').innerHTML = html`${rawHtml(String(notice))}<div id="cards" class="lst${pend ? ' pend' : ''}${join ? ' join' : ''}${isAdmin() && !pend ? ' qe' : ''}${st.bulk && st.bulk.size ? ' picking' : ''}" aria-label="${pend ? 'Pending devices' : 'Devices'}">${listHead(pend, join)}${rawHtml(rows)}</div>${more}${pend ? '' : rawHtml(retiredHintHtml(false))}`;
   /* One site: its name goes in the Location heading, once. */
   const lh = $('#cards .lhead .c-loc .lh-sort');
   if (lh && oneSite && lh.firstChild && lh.firstChild.nodeType === 3){

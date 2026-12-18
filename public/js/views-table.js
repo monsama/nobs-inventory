@@ -4,12 +4,12 @@ import { dueOf, lifeOf } from './lifecycle.js';
 import { nextTask } from './maintenance.js';
 import { respText } from './11-contacts.js';
 import { linkHref, linkKind } from './links.js';
-import { registeredOnly, typeSelLabel, sourceMark, sourcesDisagree, vmsOn, dirLocOf, SRV_KIND_TEXT, kindOf, GRAPH_TYPES, joinBadges, typeText, listCount, listCountShown, MORE_DOTS, closeMoreOnPick, scopePool, SEEN_FILTERS, sourcesOf, QUALITY, menuHtml, REVIEW_SRC, FIELD_LABEL, sourceText, lastSeenOf, GRAPH_STALE_DAYS, scanOld, scanChip, LS_USED, relIndex, warrantyState, dayText, markHtml, $, STATUS, byId, filtered, leftFilters, objs, portLabel, rels, st, syncChip, tico, toast } from './01-core.js';
+import { registeredOnly, typeSelLabel, sourceMark, sourcesDisagree, vmsOn, dirLocOf, SRV_KIND_TEXT, kindOf, GRAPH_TYPES, joinBadges, typeText, listCount, listCountShown, notHiddenRetired, MORE_DOTS, closeMoreOnPick, scopePool, SEEN_FILTERS, sourcesOf, QUALITY, menuHtml, REVIEW_SRC, FIELD_LABEL, sourceText, lastSeenOf, GRAPH_STALE_DAYS, scanOld, scanChip, LS_USED, relIndex, warrantyState, dayText, markHtml, $, STATUS, byId, filtered, leftFilters, objs, portLabel, rels, st, syncChip, tico, toast } from './01-core.js';
 import { SERVER, viewSig } from './07-render.js';
 import { TBL, cmpCells, saveTBL } from './06-topbar.js';
 import { reportsModal } from './21-reports.js';
 import { isAdmin, rackOf } from './04-settings.js';
-import { hiddenHits, bindHiddenHits, renderFilterBar } from './02-views.js';
+import { hiddenHits, bindHiddenHits, renderFilterBar, retiredHintHtml, retiredSwitchHtml } from './02-views.js';
 import { bindScopeActs, keepScroll, pickedInPool, scopeActs, tableBulkBar, bindTableBulk } from './views-bulk.js';
 import { alsoIn, SHOW_FIRST } from './views-cards.js';
 import { exportCsv, importCsvModal } from './views-csv.js';
@@ -184,7 +184,7 @@ export function renderTable(){
   st.bulk = pickedInPool();
   const n = st.bulk.size;
   const impCsv = isAdmin() && !st.scope, impPatch = isAdmin() && objs.some(o => o.type === 'patch');
-  $('#toolbar').innerHTML = html`<span class="muted" id="tblCount">${listCountShown(list.length, scopePool().length)}</span><span class="tbsep"></span>
+  $('#toolbar').innerHTML = html`<span class="muted" id="tblCount">${listCountShown(list.length, scopePool().filter(notHiddenRetired).length)}</span>${rawHtml(retiredSwitchHtml())}<span class="tbsep"></span>
     ${rawHtml(columnsMenu())}${rawHtml(menuHtml(MORE_DOTS, String(html`${SERVER.on ? html`<button type="button" id="xlsxShown">Excel<span class="muted">, the columns shown</span></button>` : ''}<button type="button" id="csvShown">CSV<span class="muted">, the columns shown</span></button><button type="button" id="csvBtn">CSV, all fields<span class="muted">, to import again</span></button><hr class="msep">${rawHtml(printItems())}${impCsv || impPatch ? html`<hr class="msep">` : ''}${impCsv ? html`<button type="button" id="csvImp">Import CSV…</button>` : ''}${impPatch ? html`<button type="button" id="patchImp" title="Outlets and patch cords of patch panels, from a CSV file">Import patch list…</button>` : ''}${saveViewBtn() || (!st.scope && SERVER.on) ? html`<hr class="msep">` : ''}${rawHtml(saveViewBtn())}${st.scope || !SERVER.on ? '' : html`<button type="button" id="rpBtn" title="The inventory or lifecycle report, of the devices listed here if filtered">Report…</button>`}`), { id: 'csvMenu', cls: 'tb-more', btn: moreBtnAttrs(['export', 'print', (impCsv || impPatch) && 'import', saveViewBtn() && 'save view', !st.scope && SERVER.on && 'report']) }))}${!n && st.scope ? html`<span class="grow"></span>${rawHtml(scopeActs(list, true))}` : ''}${rawHtml(tableBulkBar(list, n))}`;
   if (colOpen) $('#colMenu .menubox').showPopover();
   bindScopeActs(list);
@@ -271,7 +271,7 @@ export function renderTable(){
   /* What Print → As a table prints: these rows, in this order, with these columns. */
   LAST = { list, shown, idx };
   /* Thousands of rows take seconds to lay out: the first ones are drawn, the rest on request. */
-  $('#tblCount').textContent = listCountShown(list.length, scopePool().length);
+  $('#tblCount').textContent = listCountShown(list.length, scopePool().filter(notHiddenRetired).length);
   const cut = st.tableAll !== viewSig() && list.length > SHOW_FIRST + 100;
   const rowsOf = cut ? list.slice(0, SHOW_FIRST) : list;
   /* A person with no devices: the bar above says so, with what they last had; no empty table with filter boxes. */
@@ -281,8 +281,8 @@ export function renderTable(){
   $('#view').innerHTML = html`<div class="gridwrap"><table class="grid" data-data="1"><thead><tr>
     <th data-w="52" data-pin="1" class="selcol"><input type="checkbox" id="selAll" aria-label="Select all shown rows" style="height:auto"></th>
     ${shown.map(c => html`<th data-ck="${c.k}" data-w="${c.w || 140}"${c.k === 'code' || c.k === 'name' ? html` data-pin="1"` : ''}>${c.label}</th>`)}</tr></thead><tbody>
-    ${rowsOf.map(o => html`<tr data-open="${o.id}"><td class="selcol"><input type="checkbox" data-sel="${o.id}" ${st.bulk.has(o.id) ? 'checked' : ''} aria-label="Select ${o.name}" style="height:auto"></td>${shown.map(c => rawHtml(editableCell(o, c.k, withSource(o, c, c.cell(o, idx)))))}</tr>`)}
-    </tbody></table>${list.length ? '' : rawHtml(hiddenHits())}${cut ? html`<div class="more-rows"><span class="muted">Showing the first ${SHOW_FIRST} of ${list.length} rows. Search or filter a column to narrow them down.</span><button id="tableAll">Show all ${list.length}</button></div>` : ''}</div>`;
+    ${rowsOf.map(o => html`<tr data-open="${o.id}" ${o.status === 'retired' ? html`class="is-retired"` : ''}><td class="selcol"><input type="checkbox" data-sel="${o.id}" ${st.bulk.has(o.id) ? 'checked' : ''} aria-label="Select ${o.name}" style="height:auto"></td>${shown.map(c => rawHtml(editableCell(o, c.k, withSource(o, c, c.cell(o, idx)))))}</tr>`)}
+    </tbody></table>${rawHtml(retiredHintHtml(!list.length) || (list.length ? '' : hiddenHits()))}${cut ? html`<div class="more-rows"><span class="muted">Showing the first ${SHOW_FIRST} of ${list.length} rows. Search or filter a column to narrow them down.</span><button id="tableAll">Show all ${list.length}</button></div>` : ''}</div>`;
   const ta = $('#tableAll'); if (ta) ta.onclick = () => { st.tableAll = viewSig(); renderTable(); };
   bindHiddenHits();
   const selBox = el => el.addEventListener('click', e => e.stopPropagation());

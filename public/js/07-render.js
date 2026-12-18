@@ -87,7 +87,8 @@ function renderNow({ save = true } = {}){
   renderFilterBar();
   fullTextTooltips();
   bindFullTextOnHover();
-  $('#stObjs').textContent = `${objs.length} ${objs.length === 1 ? 'device' : 'devices'}${st.scope ? ' in the inventory' : ''}`;
+  { const ret = objs.filter(o => o.status === 'retired').length, n = objs.length - ret;
+    $('#stObjs').textContent = `${n} ${n === 1 ? 'device' : 'devices'}${st.scope ? ' in the inventory' : ''}${ret ? ` · ${ret} retired` : ''}`; }
   renderStatus();
   /* The scrollbar's width (the view keeps room for it): the bars above and below end where the view's content ends. */
   const vw = $('#view'), sbw = vw ? vw.offsetWidth - vw.clientWidth : 0;

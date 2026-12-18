@@ -2,7 +2,7 @@
    the ports are in views-*.js, re-exported at the end. */
 import './side-sections.js';
 import { syncButtonHtml } from './16-sync.js';
-import { REGISTERED, REGISTERED_LABEL, registeredOnly, typeSelLabel, dirLocOf, SRV_KINDS, kindOf, ofTypeSel, listTypes, scanSpan, whereSignOf, NEW_DAYS, addedRecently, SEEN_FILTERS, GONE_FILTERS, sourcesOf, evEl, $$, QUALITY, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, REVIEW, contactOf, osFamily, JOIN_INFO, SYNC, GRAPH_FILTERS, scanOld, LS_ON, LS_USED, WARRANTY_SOON_DAYS, warrantyState, hasPorts, $, LOCS, SITES, STATUS, byId, filtered, hist, leftFilters, now, objs, restoreSnapshot, searchAll, snapshot, toastUndo, st, tcol, tico, toast, newSeen, withDrawCache } from './01-core.js';
+import { REGISTERED, REGISTERED_LABEL, registeredOnly, typeSelLabel, dirLocOf, SRV_KINDS, kindOf, ofTypeSel, listTypes, scanSpan, whereSignOf, NEW_DAYS, addedRecently, SEEN_FILTERS, GONE_FILTERS, sourcesOf, evEl, $$, QUALITY, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, REVIEW, contactOf, osFamily, JOIN_INFO, SYNC, GRAPH_FILTERS, scanOld, LS_ON, LS_USED, WARRANTY_SOON_DAYS, warrantyState, hasPorts, $, LOCS, SITES, STATUS, byId, filtered, hist, leftFilters, now, objs, restoreSnapshot, searchAll, snapshot, toastUndo, st, tcol, tico, toast, newSeen, withDrawCache, notHiddenRetired, retiredLeftOut } from './01-core.js';
 import { SERVER, flushSave, reloadFromServer, render, view } from './07-render.js';
 import { TBL, saveTBL } from './06-topbar.js';
 import { flushSearch } from './14-global-search.js';
@@ -39,7 +39,8 @@ function drawSide(){
   /* The left bar is the inventory's: Pending devices is a list of its own, with its filters over it (renderFilterBar). */
   $('#scopeHdr').hidden = $('#scopeList').hidden = true; $('#scopeList').innerHTML = '';
   /* The sidebar counts what the list shows: in Pending devices only while Cards, Table or the map show it. */
-  const pool = LIST_TABS.includes(st.tab) ? scopePool() : objs, cnt = f => pool.filter(f).length;
+  /* Retired devices count only where they are shown (the Status section says how many there are). */
+  const every = LIST_TABS.includes(st.tab) ? scopePool() : objs, pool = every.filter(notHiddenRetired), cnt = f => pool.filter(f).length, cntEvery = f => every.filter(f).length;
   /* With an object type selected, the locations count only objects of that type. */
   const ofType = f => o => ofTypeSel(o, st.type) && f(o);
   /* Types without a device are folded away ("+ 8 more types"), so the places and states below come into view; the type
@@ -118,7 +119,7 @@ function drawSide(){
     mf.ontoggle = () => { try { if (mf.open) localStorage.setItem(MORE_KEY, '1'); else if (!mf.querySelector('.item.sel')) localStorage.removeItem(MORE_KEY); } catch { /* not kept */ } };
   }
   /* Retired devices left out, as the Overview counts: shown while it filters, with a way out. */
-  $('#statList').innerHTML = html`${st.live ? html`<button class="item sel" data-live title="Retired devices are left out, as on the Overview. Click to show them too"><span class="dot"></span><span class="lbl">Not retired</span><span class="cnt">${cnt(o => o.status !== 'retired')}</span><span aria-hidden="true">×</span></button>` : ''}${Object.entries(STATUS).map(([k,v]) => html`<button class="item ${st.status===k?'sel':''}" data-status="${k}"><span class="dot ${k==='active'?'':k==='retired'?'gone':'off'}"></span><span class="lbl">${v.label}</span><span class="cnt">${cnt(o=>o.status===k)}</span></button>`)}${
+  $('#statList').innerHTML = html`${st.live ? html`<button class="item sel" data-live title="Retired devices are left out, as on the Overview. Click to show them too"><span class="dot"></span><span class="lbl">Not retired</span><span class="cnt">${cnt(o => o.status !== 'retired')}</span><span aria-hidden="true">×</span></button>` : ''}${Object.entries(STATUS).map(([k,v]) => html`<button class="item ${st.status===k?'sel':''}" data-status="${k}"><span class="dot ${k==='active'?'':k==='retired'?'gone':'off'}"></span><span class="lbl">${v.label}</span><span class="cnt">${cntEvery(o=>o.status===k)}</span></button>`)}${
     !st.scope && (st.newWeek || cnt(addedRecently)) ? html`<button class="item ${st.newWeek ? 'sel' : ''}" data-newweek title="Came into the inventory in the last ${NEW_DAYS} days: from a sync, taken from Pending devices, or added by hand"><span class="dot new"></span><span class="lbl">Added this week</span><span class="cnt">${cnt(addedRecently)}</span></button>` : ''}`;
   /* The saved views (views-saved.js). */
   renderSavedViews();
@@ -453,6 +454,28 @@ document.addEventListener('click', async e => {
 });
 
 /* An empty inventory says where the devices a sync found are: pending (after a clear, every device is new). */
+/* The switch over the List and the Table: retired devices left out (the default) or shown, with how many the filters
+   and the search have; kept in this browser. '' where there is none to show, or the list is of retired devices only. */
+export function retiredSwitchHtml(){
+  if (st.scope || st.status === 'retired' || st.ids || !objs.some(o => o.status === 'retired')) return '';
+  const n = st.showRetired ? filtered().filter(o => o.status === 'retired').length : retiredLeftOut().length;
+  return String(html`<span class="tbsep"></span><label class="pchk tb-retired" title="Retired devices are kept for the record; they are left out of the list, its counts and exports unless shown"><input type="checkbox" id="showRetired" ${st.showRetired ? 'checked' : ''}> <span>Show retired <span class="muted">(${n})</span></span></label>`);
+}
+/* Under a search: the retired devices it finds that are left out, with a way to show them ('' when none). empty: the
+   list shows nothing else, so it says so as its empty message. */
+export function retiredHintHtml(empty){
+  const q = st.q.trim(); if (!q) return '';
+  const n = retiredLeftOut().length; if (!n) return '';
+  const what = n === 1 ? '1 retired device' : `${n} retired devices`;
+  return String(html`<div class="${empty ? 'empty' : 'ret-hint'}">${empty ? html`Nothing in use matches “${q}”, but ${what} ${n === 1 ? 'does' : 'do'}.` : html`${what} also ${n === 1 ? 'matches' : 'match'} “${q}”.`} <button type="button" class="${empty ? 'primary' : 'link'}" data-show-retired>Show ${n === 1 ? 'it' : 'them'}</button></div>`);
+}
+const setShowRetired = on => { st.showRetired = on; try { localStorage.setItem('ni-show-retired', on ? '1' : '0'); } catch { /* not kept */ } };
+document.addEventListener('change', e => {
+  const t = /** @type {HTMLInputElement} */ (evEl(e)); if (!t || t.id !== 'showRetired') return;
+  setShowRetired(t.checked); view();
+  const again = /** @type {HTMLElement|null} */ ($('#showRetired')); if (again) again.focus();
+});
+document.addEventListener('click', e => { const b = evEl(e).closest && evEl(e).closest('#view [data-show-retired]'); if (b){ setShowRetired(true); view(); } });
 export function emptyHtml(){
   const n = REVIEW.filter(o => !o.review.ignored).length;
   return String(n ? html`<div class="empty">No devices in the inventory yet, but <b>${n}</b> found by the syncs ${n === 1 ? 'waits' : 'wait'} in Pending devices. <button type="button" class="primary" data-tab-go="review">Open Pending devices</button></div>`
