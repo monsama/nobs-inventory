@@ -1,5 +1,5 @@
 /* Everything as one Excel workbook, for someone who stops using the inventory or wants it all in one file to read: a
-   sheet each for the devices (every field, custom fields too), people, locations, contracts, licences, software,
+   sheet each for the devices in use and the retired ones (every field, custom fields too), people, locations, contracts, licences, software,
    connections, contacts, VLANs, subnets, domains and the history. Plain values only: no passwords, keys or connection
    settings (they are not in the state the sheets are made of). The full backup (JSON) stays the complete copy a program
    reads; this is the one people read. */
@@ -37,15 +37,21 @@ export function exportSheets(s) {
   const dupe = new Set(custom.map(f => f.label).filter((l, i, a) => a.indexOf(l) !== i));
   const contractsOf = new Map();
   for (const c of s.contracts || []) for (const id of c.devices || []) contractsOf.set(id, [...(contractsOf.get(id) || []), c.name]);
-  add('Devices', [['Code'], ['Name'], ['Type'], ['Status'], ['Location'], ['User'], ['Department'], ...FIELDS.map(([, l, k]) => [l, k]), ['Rack'], ['Responsible (internal)'], ['Contact (external)'], ['Contracts'],
-    ...custom.map(f => [dupe.has(f.label) ? `${f.label} (${typeLabelOf({ type: f.t }, s.types)})` : f.label, f.kind])],
-  objs.map(o => {
+  const devCols = [['Code'], ['Name'], ['Type'], ['Status'], ['Location'], ['User'], ['Department'], ...FIELDS.map(([, l, k]) => [l, k]), ['Rack'], ['Responsible (internal)'], ['Contact (external)'], ['Contracts'],
+    ...custom.map(f => [dupe.has(f.label) ? `${f.label} (${typeLabelOf({ type: f.t }, s.types)})` : f.label, f.kind])];
+  const devRow = o => {
     const u = o.uid ? people.get(o.uid) : null, rack = o.rack ? byId.get(o.rack) : null;
     return [str(o.code), str(o.name), typeLabelOf(o, s.types), STATUS[o.status] || str(o.status), str(o.loc), str(o.user), str(u && u.dept),
       ...FIELDS.map(([k, , kind]) => kind === 'date' ? day(o[k]) : kind === 'money' || kind === 'number' ? num(o[k]) : str(o[k])),
       rack ? `${rack.name}${o.u ? ' · U' + o.u : ''}` : '', str((contacts.get(o.respIn) || {}).name), str((contacts.get(o.respEx) || {}).name), (contractsOf.get(o.id) || []).join(', '),
       ...custom.map(f => o.type === f.t ? (f.kind === 'number' ? num((o.custom || {})[f.key]) : str((o.custom || {})[f.key])) : '')];
-  }));
+  };
+  add('Devices', devCols, objs.filter(o => o.status !== 'retired').map(devRow));
+  /* The retired devices on a sheet of their own (kept for the record, out of the list in use): when and why, from their
+     history (the newest line that retired it: the Retire dialog, a status set to Retired, retired with the gone ones),
+     then the same columns. */
+  const retiredNote = o => (((s.history || {})[o.id] || []).find(h => h && ((h.f === 'status' && h.to === 'retired') || /^Retired\b/.test(str(h.msg)) || /^Status (set to|changed from .* to) Retired\b/.test(str(h.msg)))) || null);
+  add('Retired devices', [['Retired on'], ['Retirement'], ...devCols], objs.filter(o => o.status === 'retired').map(o => { const h = retiredNote(o); return [h ? str(h.t) : '', h ? str(h.msg).slice(0, 500) : '', ...devRow(o)]; }));
 
   /* People: who they are, their access and how many devices are theirs. No sign-in secrets: there are none here. */
   const devicesOf = new Map(); for (const o of objs) if (o.uid && o.status !== 'retired') devicesOf.set(o.uid, (devicesOf.get(o.uid) || 0) + 1);

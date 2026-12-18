@@ -393,6 +393,8 @@ export const st = {swQ:'', objPortNo:{}, portJump:false, scope:null, rvWhy:'', n
   ldap:/** @type {Record<string, any>} */ ({url:'', bindDn:'', base:'', filter:'', group:'', nightly:true, disable:true, last:null}), lansweeper:{}};
 export let APP_VERSION = '';
 export const setAppVersion = v => { APP_VERSION = v; };
+/* Retired devices: left out of the device lists, their counts and exports, unless shown (kept in this browser). */
+try { st.showRetired = localStorage.getItem('ni-show-retired') === '1'; } catch { st.showRetired = false; }
 try { const t = localStorage.getItem('ni-theme'); if (t) document.documentElement.dataset.theme = t; } catch { /* Browser storage can be blocked (a private window): then the choice is simply not kept. */ }
 
 /* Where an object stands with Lansweeper. The card, the table and the Source panel all read this, so they always agree. */
@@ -1011,7 +1013,7 @@ export const scopePool = () => st.scope === 'ignored' ? REVIEW.filter(o => o.rev
   : st.scope === 'review' ? REVIEW.filter(o => o.review && !o.review.ignored && (!st.rvSrc || o.review.src === st.rvSrc) && (!st.rvKnown || o.inAd || !!o.graph) && (!st.rvOld || reviewStale(o)) && (!st.rvWhy || !whyOf || whyOf(o).kind === st.rvWhy)) : objs;
 /* The objects a search finds when the filters on the left are left out: shown when those filters hide every hit, so a
    search for something that is there never ends in "nothing matches". */
-export const searchAll = () => { const q = st.q.trim().toLowerCase(); return q && leftFilters() ? scopePool().filter(o => matchesQ(o, q)) : []; };
+export const searchAll = () => { const q = st.q.trim().toLowerCase(); return q && leftFilters() ? scopePool().filter(o => notHiddenRetired(o) && matchesQ(o, q)) : []; };
 /* The label of a toolbar's one menu (export, print, save view, import, report): three dots, named for screen readers. */
 export const MORE_DOTS = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg>';
 /* A pick in a toolbar's ⋯ menu closes it, so the dialog or page it opens is not under a menu still open. The focus goes
@@ -1028,7 +1030,7 @@ export function closeMoreOnPick(){
    unfiltered says nothing (the status bar has the number). */
 export const listCountShown = (n, total) => (n !== total || !!st.scope) ? listCount(n, total) : '';
 /* The count over a device list, said the same in Cards and Table: "7 of 48 devices" (or waiting, ignored in Pending devices). */
-export const listCount = (n, total) => `${n} of ${total} ${st.scope === 'review' ? 'pending' : st.scope ? 'ignored' : total === 1 ? 'device' : 'devices'}`;
+export const listCount = (n, total) => `${n} of ${total} ${st.scope === 'review' ? 'pending' : st.scope ? 'ignored' : st.status === 'retired' && !st.scope ? (total === 1 ? 'retired device' : 'retired devices') : total === 1 ? 'device' : 'devices'}`;
 /* Pending devices lists the devices a source saw last first: those are the ones to act on; never seen and Old ones last. */
 const seenDays = o => { const s = lastSeenOf(o); return s ? s.days : Infinity; };
 const byRecentlySeen = list => list.map(o => [seenDays(o), o]).sort((a, b) => a[0] - b[0] || String(a[1].name || '').localeCompare(String(b[1].name || ''))).map(x => x[1]);
@@ -1037,9 +1039,23 @@ export function filtered(){
   const list = filteredAsIs(q);
   return st.scope === 'review' || st.scope === 'ignored' ? byRecentlySeen(list) : list;
 }
-function filteredAsIs(q){
+/* Whether retired devices are left out now: unless shown, picked under Status (Retired), in Pending devices, or in a list
+   of devices named one by one (the computers using a printer, ...). */
+export const retiredHidden = () => !st.showRetired && st.status !== 'retired' && !st.scope && !st.ids && !retiredForNow();
+/* Shown for one search (or one set of column filters) only, from its hint: while that search is the one in the box, in
+   that view. */
+const retiredForNow = () => !!st.retiredFor && st.retiredFor.tab === st.tab && st.retiredFor.q === st.q.trim() && st.retiredFor.cols === (st.retiredCols || '');
+/* The total a device list counts against: the devices not retired (or, shown, all of them); Status → Retired, the retired. */
+export const listTotal = () => st.status === 'retired' ? scopePool().filter(o => o.status === 'retired').length : scopePool().filter(notHiddenRetired).length;
+/* A device the lists show as far as being retired goes. */
+export const notHiddenRetired = o => o.status !== 'retired' || !retiredHidden();
+/* The retired devices the filters and the search would show if retired devices were shown: for the switch's count and
+   the hint under a search. [] while they are shown. */
+export const retiredLeftOut = () => retiredHidden() ? filteredAsIs(st.q.trim().toLowerCase(), true).filter(o => o.status === 'retired') : [];
+function filteredAsIs(q, withRetired = false){
+  const live = withRetired ? () => true : notHiddenRetired;
   /* A search looks within the type, place and status picked on the left; with All objects it looks through every object. */
-  return scopePool().filter(o => ((ofTypeSel(o, st.type) && (!st.srvKind || st.type !== 'server' || kindOf(o) === st.srvKind) && (!st.loc || (st.loc.includes(' / ') ? o.loc === st.loc : String(o.loc || '').split(' / ')[0] === st.loc)) && (!st.status || o.status === st.status) && (!st.newWeek || addedRecently(o)) && (!st.warranty || warrantyState(o) === st.warranty) && (!st.seen || !SEEN_FILTERS[st.seen] || SEEN_FILTERS[st.seen][1](o)) && (!st.gone || !GONE_FILTERS[st.gone] || GONE_FILTERS[st.gone][1](o)) && (!st.where || !!whereSignOf(o)) && (!st.scanOld || scanOld(o)) && (!st.twins || !!twinOf(o)) && (!st.intune || !GRAPH_FILTERS[st.intune] || (!SYNC.graph && GRAPH_FILTERS[st.intune][1] !== 'join') || GRAPH_FILTERS[st.intune][2](o)) && (!st.osFam || osFamily(o) === st.osFam) && (!st.live || o.status !== 'retired') && (!st.resp || o.respIn === st.resp || o.respEx === st.resp) && (!st.person || !personOf(st.person) || o.uid === st.person) && (!st.ids || st.ids.ids.includes(o.id)) && (!st.handField || (o.pick && o.pick[st.handField] === 'hand') || (o.src && o.src[st.handField] === 'hand')) && (!st.adGroup || (o.adGroups || []).some(g => g.toLowerCase() === st.adGroup.toLowerCase())) && (!st.quality || !QUALITY[st.quality] || QUALITY[st.quality][2](o))))
+  return scopePool().filter(o => live(o) && ((ofTypeSel(o, st.type) && (!st.srvKind || st.type !== 'server' || kindOf(o) === st.srvKind) && (!st.loc || (st.loc.includes(' / ') ? o.loc === st.loc : String(o.loc || '').split(' / ')[0] === st.loc)) && (!st.status || o.status === st.status) && (!st.newWeek || addedRecently(o)) && (!st.warranty || warrantyState(o) === st.warranty) && (!st.seen || !SEEN_FILTERS[st.seen] || SEEN_FILTERS[st.seen][1](o)) && (!st.gone || !GONE_FILTERS[st.gone] || GONE_FILTERS[st.gone][1](o)) && (!st.where || !!whereSignOf(o)) && (!st.scanOld || scanOld(o)) && (!st.twins || !!twinOf(o)) && (!st.intune || !GRAPH_FILTERS[st.intune] || (!SYNC.graph && GRAPH_FILTERS[st.intune][1] !== 'join') || GRAPH_FILTERS[st.intune][2](o)) && (!st.osFam || osFamily(o) === st.osFam) && (!st.live || o.status !== 'retired') && (!st.resp || o.respIn === st.resp || o.respEx === st.resp) && (!st.person || !personOf(st.person) || o.uid === st.person) && (!st.ids || st.ids.ids.includes(o.id)) && (!st.handField || (o.pick && o.pick[st.handField] === 'hand') || (o.src && o.src[st.handField] === 'hand')) && (!st.adGroup || (o.adGroups || []).some(g => g.toLowerCase() === st.adGroup.toLowerCase())) && (!st.quality || !QUALITY[st.quality] || QUALITY[st.quality][2](o))))
     && matchesQ(o, q));
 }
 

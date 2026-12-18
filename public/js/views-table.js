@@ -4,12 +4,12 @@ import { dueOf, lifeOf } from './lifecycle.js';
 import { nextTask } from './maintenance.js';
 import { respText } from './11-contacts.js';
 import { linkHref, linkKind } from './links.js';
-import { registeredOnly, typeSelLabel, sourceMark, sourcesDisagree, vmsOn, dirLocOf, SRV_KIND_TEXT, kindOf, GRAPH_TYPES, joinBadges, typeText, listCount, listCountShown, MORE_DOTS, closeMoreOnPick, scopePool, SEEN_FILTERS, sourcesOf, QUALITY, menuHtml, REVIEW_SRC, FIELD_LABEL, sourceText, lastSeenOf, GRAPH_STALE_DAYS, scanOld, scanChip, LS_USED, relIndex, warrantyState, dayText, markHtml, $, STATUS, byId, filtered, leftFilters, objs, portLabel, rels, st, syncChip, tico, toast } from './01-core.js';
+import { registeredOnly, typeSelLabel, sourceMark, sourcesDisagree, vmsOn, dirLocOf, SRV_KIND_TEXT, kindOf, GRAPH_TYPES, joinBadges, typeText, listCount, listCountShown, retiredLeftOut, retiredHidden, listTotal, MORE_DOTS, closeMoreOnPick, SEEN_FILTERS, sourcesOf, QUALITY, menuHtml, REVIEW_SRC, FIELD_LABEL, sourceText, lastSeenOf, GRAPH_STALE_DAYS, scanOld, scanChip, LS_USED, relIndex, warrantyState, dayText, markHtml, $, STATUS, byId, filtered, leftFilters, objs, portLabel, rels, st, syncChip, tico, toast } from './01-core.js';
 import { SERVER, viewSig } from './07-render.js';
 import { TBL, cmpCells, saveTBL } from './06-topbar.js';
 import { reportsModal } from './21-reports.js';
 import { isAdmin, rackOf } from './04-settings.js';
-import { hiddenHits, bindHiddenHits, renderFilterBar } from './02-views.js';
+import { hiddenHits, bindHiddenHits, renderFilterBar, retiredHintHtml, retiredSwitchHtml } from './02-views.js';
 import { bindScopeActs, keepScroll, pickedInPool, scopeActs, tableBulkBar, bindTableBulk } from './views-bulk.js';
 import { alsoIn, SHOW_FIRST } from './views-cards.js';
 import { exportCsv, importCsvModal } from './views-csv.js';
@@ -178,14 +178,18 @@ export const qfix = () => QFIX;
    column filters and sort applied to the data first. The first SHOW_FIRST rows are drawn, the rest after Show all. */
 /* The row ticked last, where a Shift + click range starts. */
 let lastSel = null;
+/* The column filters in force, as text: a "Show them" for them holds while they stay as they are. */
+const colsSigOf = tv => Object.entries((tv && tv.filters) || {}).filter(([, q]) => String(q || '').trim()).map(([ci, q]) => ci + '=' + String(q).trim()).join('|');
 export function renderTable(){
+  /* Before the list is read: whether retired devices are shown for these column filters depends on them. */
+  st.retiredCols = colsSigOf(TBL['view:table:0']);
   let list = filtered();
   const colOpen = !!$('#colMenu .menubox:popover-open');
   st.bulk = pickedInPool();
   const n = st.bulk.size;
   const impCsv = isAdmin() && !st.scope, impPatch = isAdmin() && objs.some(o => o.type === 'patch');
-  $('#toolbar').innerHTML = html`<span class="muted" id="tblCount">${listCountShown(list.length, scopePool().length)}</span><span class="tbsep"></span>
-    ${rawHtml(columnsMenu())}${rawHtml(menuHtml(MORE_DOTS, String(html`${SERVER.on ? html`<button type="button" id="xlsxShown">Excel<span class="muted">, the columns shown</span></button>` : ''}<button type="button" id="csvShown">CSV<span class="muted">, the columns shown</span></button><button type="button" id="csvBtn">CSV, all fields<span class="muted">, to import again</span></button><hr class="msep">${rawHtml(printItems())}${impCsv || impPatch ? html`<hr class="msep">` : ''}${impCsv ? html`<button type="button" id="csvImp">Import CSV…</button>` : ''}${impPatch ? html`<button type="button" id="patchImp" title="Outlets and patch cords of patch panels, from a CSV file">Import patch list…</button>` : ''}${saveViewBtn() || (!st.scope && SERVER.on) ? html`<hr class="msep">` : ''}${rawHtml(saveViewBtn())}${st.scope || !SERVER.on ? '' : html`<button type="button" id="rpBtn" title="The inventory or lifecycle report, of the devices listed here if filtered">Report…</button>`}`), { id: 'csvMenu', cls: 'tb-more', btn: moreBtnAttrs(['export', 'print', (impCsv || impPatch) && 'import', saveViewBtn() && 'save view', !st.scope && SERVER.on && 'report']) }))}${!n && st.scope ? html`<span class="grow"></span>${rawHtml(scopeActs(list, true))}` : ''}${rawHtml(tableBulkBar(list, n))}`;
+  $('#toolbar').innerHTML = html`<span class="muted" id="tblCount">${listCountShown(list.length, listTotal())}</span><span class="tbsep"></span>
+    ${rawHtml(columnsMenu())}<span id="tblRetired">${rawHtml(retiredSwitchHtml())}</span>${rawHtml(menuHtml(MORE_DOTS, String(html`${SERVER.on ? html`<button type="button" id="xlsxShown">Excel<span class="muted">, the columns shown</span></button>` : ''}<button type="button" id="csvShown">CSV<span class="muted">, the columns shown</span></button><button type="button" id="csvBtn">CSV, all fields<span class="muted">, to import again</span></button><hr class="msep">${rawHtml(printItems())}${impCsv || impPatch ? html`<hr class="msep">` : ''}${impCsv ? html`<button type="button" id="csvImp">Import CSV…</button>` : ''}${impPatch ? html`<button type="button" id="patchImp" title="Outlets and patch cords of patch panels, from a CSV file">Import patch list…</button>` : ''}${saveViewBtn() || (!st.scope && SERVER.on) ? html`<hr class="msep">` : ''}${rawHtml(saveViewBtn())}${st.scope || !SERVER.on ? '' : html`<button type="button" id="rpBtn" title="The inventory or lifecycle report, of the devices listed here if filtered">Report…</button>`}`), { id: 'csvMenu', cls: 'tb-more', btn: moreBtnAttrs(['export', 'print', (impCsv || impPatch) && 'import', saveViewBtn() && 'save view', !st.scope && SERVER.on && 'report']) }))}${!n && st.scope ? html`<span class="grow"></span>${rawHtml(scopeActs(list, true))}` : ''}${rawHtml(tableBulkBar(list, n))}`;
   if (colOpen) $('#colMenu .menubox').showPopover();
   bindScopeActs(list);
   const cp = $('#colPick'); if (cp) cp.ontoggle = () => { colPickOpen = cp.open; };
@@ -214,7 +218,7 @@ export function renderTable(){
   if (xb) xb.onclick = async () => {
     $('#csvMenu .menubox').hidePopover();
     const { head, rows } = shownRows(), name = fileName().replace(/\.csv$/, '');
-    const subtitle = `${listCount(list.length, scopePool().length)}${st.q.trim() ? ` · search: ${st.q.trim()}` : ''}`;
+    const subtitle = `${listCount(list.length, listTotal())}${st.q.trim() ? ` · search: ${st.q.trim()}` : ''}`;
     const r = await fetch('api/reports/list?format=xlsx', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ list: 'devices', name, subtitle, columns: head.map(label => ({ label, w: 1 })), rows }) }).catch(() => null);
     if (!r || !r.ok){ toast(r ? ((await r.json().catch(() => ({}))).error || 'The file could not be made.') : 'The server cannot be reached.'); return; }
@@ -262,27 +266,30 @@ export function renderTable(){
   /* A cell's text as data: marks beside the value (Edited, the source badges) are not part of it. */
   const textOf = html => html.replace(/<span class="mk\b[^"]*"[^>]*>[^<]*<\/span>/g, '').replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, m => ({'&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'"})[m]).trim();
   const colOf = ci => shown[ci - 1];
-  for (const [ci, q] of Object.entries(tv.filters || {})) {
-    const c = colOf(+ci), want = String(q || '').trim().toLowerCase();
-    if (c && want) list = list.filter(o => textOf(c.cell(o, idx)).toLowerCase().includes(want));
-  }
+  const byCols = arr => { for (const [ci, q] of Object.entries(tv.filters || {})) { const c = colOf(+ci), want = String(q || '').trim().toLowerCase(); if (c && want) arr = arr.filter(o => textOf(c.cell(o, idx)).toLowerCase().includes(want)); } return arr; };
+  const colsSig = st.retiredCols;
+  list = byCols(list);
+  /* The retired devices the column filters let through too, while left out: the switch counts them, the hint says so. */
+  const retiredHere = byCols(retiredLeftOut());
+  { const sw = $('#tblRetired'); if (sw) sw.innerHTML = retiredSwitchHtml(retiredHidden() ? retiredHere.length : null); }
   const sc = tv.sort && colOf(tv.sort.ci);
   if (sc) { const key = new Map(list.map(o => [o, textOf(sc.cell(o, idx))])); list = [...list].sort((a, b) => tv.sort.dir * cmpCells(key.get(a), key.get(b))); }
   /* What Print → As a table prints: these rows, in this order, with these columns. */
   LAST = { list, shown, idx };
   /* Thousands of rows take seconds to lay out: the first ones are drawn, the rest on request. */
-  $('#tblCount').textContent = listCountShown(list.length, scopePool().length);
+  $('#tblCount').textContent = listCountShown(list.length, listTotal());
   const cut = st.tableAll !== viewSig() && list.length > SHOW_FIRST + 100;
   const rowsOf = cut ? list.slice(0, SHOW_FIRST) : list;
   /* A person with no devices: the bar above says so, with what they last had; no empty table with filter boxes. */
   if (st.person && !list.length && !st.q.trim() && !objs.some(o => o.uid === st.person && o.status !== 'retired')){
     $('#view').innerHTML = html`${isAdmin() ? html`<p class="muted empty-person">Hand out a device to them from the bar above.</p>` : ''}`; return;
   }
-  $('#view').innerHTML = html`<div class="gridwrap"><table class="grid" data-data="1"><thead><tr>
+  const cf = !!colsSig, hintTop = retiredHintHtml(false, retiredHere.length, cf);
+  $('#view').innerHTML = html`${list.length ? rawHtml(hintTop) : ''}<div class="gridwrap"><table class="grid" data-data="1"><thead><tr>
     <th data-w="52" data-pin="1" class="selcol"><input type="checkbox" id="selAll" aria-label="Select all shown rows" style="height:auto"></th>
     ${shown.map(c => html`<th data-ck="${c.k}" data-w="${c.w || 140}"${c.k === 'code' || c.k === 'name' ? html` data-pin="1"` : ''}>${c.label}</th>`)}</tr></thead><tbody>
-    ${rowsOf.map(o => html`<tr data-open="${o.id}"><td class="selcol"><input type="checkbox" data-sel="${o.id}" ${st.bulk.has(o.id) ? 'checked' : ''} aria-label="Select ${o.name}" style="height:auto"></td>${shown.map(c => rawHtml(editableCell(o, c.k, withSource(o, c, c.cell(o, idx)))))}</tr>`)}
-    </tbody></table>${list.length ? '' : rawHtml(hiddenHits())}${cut ? html`<div class="more-rows"><span class="muted">Showing the first ${SHOW_FIRST} of ${list.length} rows. Search or filter a column to narrow them down.</span><button id="tableAll">Show all ${list.length}</button></div>` : ''}</div>`;
+    ${rowsOf.map(o => html`<tr data-open="${o.id}" ${o.status === 'retired' && st.status !== 'retired' ? html`class="is-retired"` : ''}><td class="selcol"><input type="checkbox" data-sel="${o.id}" ${st.bulk.has(o.id) ? 'checked' : ''} aria-label="${`Select ${o.name}${o.status === 'retired' ? ' (retired)' : ''}`}" style="height:auto"></td>${shown.map(c => rawHtml(editableCell(o, c.k, withSource(o, c, c.cell(o, idx)))))}</tr>`)}
+    </tbody></table>${list.length ? '' : rawHtml(retiredHintHtml(true, retiredHere.length, cf) + hiddenHits())}${cut ? html`<div class="more-rows"><span class="muted">Showing the first ${SHOW_FIRST} of ${list.length} rows. Search or filter a column to narrow them down.</span><button id="tableAll">Show all ${list.length}</button></div>` : ''}</div>`;
   const ta = $('#tableAll'); if (ta) ta.onclick = () => { st.tableAll = viewSig(); renderTable(); };
   bindHiddenHits();
   const selBox = el => el.addEventListener('click', e => e.stopPropagation());
