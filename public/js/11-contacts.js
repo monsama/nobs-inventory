@@ -235,7 +235,7 @@ function directoryModal(){
   draw(); $('#dirQ').focus();
 }
 /* The devices of a contact, in the table: the filter shows in the sidebar, with a way out. */
-export function showDevicesOfContact(id){ resetFilters(); st.resp = id; st.live = true; st.tab = 'table'; render(); }
+export function showDevicesOfContact(id){ resetFilters(); st.resp = id; st.tab = 'table'; render(); }
 
 /* Making or changing a contact. assignTo: a device that gets the new contact as its responsible of that kind. */
 export function contactModal(c, { kind = 'internal', assignTo = null } = {}){

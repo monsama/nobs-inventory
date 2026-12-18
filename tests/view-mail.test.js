@@ -62,12 +62,13 @@ const STATE = () => ({
 });
 test('the devices a view lists are picked by the page\'s own filter, and go out as an Excel file', () => {
   const before = JSON.stringify(st);
-  assert.deepEqual(viewDevices(STATE(), { filters: { type: 'pc' } }).map(o => o.id), ['a', 'b'], 'retired too, as the page lists them; not those in Pending devices');
+  assert.deepEqual(viewDevices(STATE(), { filters: { type: 'pc' } }).map(o => o.id), ['a'], 'retired ones left out, as the page lists them; not those in Pending devices');
+  assert.deepEqual(viewDevices(STATE(), { filters: { type: 'pc', showRetired: true } }).map(o => o.id), ['a', 'b'], 'a view saved with retired devices shown lists them');
   assert.deepEqual(viewDevices(STATE(), { filters: { type: 'pc', live: true } }).map(o => o.id), ['a']);
   assert.deepEqual(viewDevices(STATE(), { q: 'be-nb' }).map(o => o.id), ['c']);
-  assert.deepEqual(viewDevices(STATE(), { filters: { loc: 'Zurich' } }).map(o => o.id), ['a', 'b']);
+  assert.deepEqual(viewDevices(STATE(), { filters: { loc: 'Zurich' } }).map(o => o.id), ['a']);
   assert.equal(JSON.stringify(st), before, 'the page state is put back as it was');
-  const s = STATE(), list = viewDevices(s, { filters: { type: 'pc' } });
+  const s = STATE(), list = viewDevices(s, { filters: { type: 'pc', showRetired: true } });
   const m = buildViewMail(s, { name: 'All <PCs>' }, list, { link: 'https://inv.example/', today: new Date('2026-11-03T07:00:00') });
   assert.equal(m.subject, 'NOBS Inventory: All <PCs> (2 devices)');
   assert.match(m.text, /lists 2 devices today \(03\.11\.2026\)[\s\S]*https:\/\/inv\.example\//);
@@ -93,7 +94,7 @@ test('sent by hand by an admin and on its schedule, through the mail server, log
     const cur = loadState(srv.db);
     cur.users.push({ id: 'u-vera', login: 'vera', name: 'Vera Viewer', role: 'viewer', active: true, source: 'manual', groups: [] });
     saveState(srv.db, { ...cur, objs: STATE().objs.map(o => ({ ...o, ovr: {}, feed: null })),
-      savedViews: [{ id: 'v1', name: 'Zurich PCs', tab: 'table', filters: { type: 'pc', loc: 'Zurich' }, mail: { every: 'daily', hour: 7, to: ['it@example.com', 'lead@example.com'] } },
+      savedViews: [{ id: 'v1', name: 'Zurich PCs', tab: 'table', filters: { type: 'pc', loc: 'Zurich', showRetired: true }, mail: { every: 'daily', hour: 7, to: ['it@example.com', 'lead@example.com'] } },
         { id: 'v2', name: 'Unsent', tab: 'cards', filters: {} }] });
     const { setPassword } = await import('../server/auth.js'); setPassword(srv.db, 'u-vera', 'blue-river-1234');
     const vera = await signIn({ ...srv, base }, 'vera', 'blue-river-1234');

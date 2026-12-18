@@ -34,8 +34,8 @@ try {
   // 1. by default: the devices in use only; the switch says how many retired ones it leaves out; the counts are of those in use
   assert.deepEqual((await names()).sort(), ['a', 'b', 'c']);
   assert.equal(await p.isChecked('#showRetired'), false);
-  assert.match(await p.textContent('#toolbar .tb-retired'), /Show retired \(2\)/);
-  assert.match(await p.textContent('#stObjs'), /^3 devices · 2 retired$/);
+  assert.match(await p.innerText('#toolbar .tb-retired'), /Show retired \(2\)/);
+  assert.match(await p.textContent('#stObjs'), /^3 devices, plus 2 retired$/);
   assert.match(await p.textContent('#statList [data-status="retired"]'), /Retired\s*2/, 'Status still says how many are retired');
   assert.match(await p.textContent('#statList [data-status="active"]'), /In use\s*3/);
   // 2. shown: dimmed and marked, read out as retired; kept in this browser
@@ -47,40 +47,68 @@ try {
   assert.ok(Number(await p.$eval('#cards .lrow[data-open="r1"] .c-name', e => getComputedStyle(e).opacity)) < 0.8, 'dimmed');
   await p.uncheck('#showRetired');
   await until(p, () => document.querySelectorAll('#cards .lrow').length === 3);
-  // 3. a search that finds only a retired device: said, and shown on a click
+  //    picked while shown, then left out: the pick goes with them (a bulk action never acts on hidden devices)
+  await p.check('#showRetired');
+  await until(p, () => document.querySelectorAll('#cards .lrow').length === 5);
+  await p.evaluate(() => document.activeElement && document.activeElement.blur());   /* Ctrl+A is the field's own in a field */
+  await p.keyboard.press('Control+a');
+  await until(p, async () => (await import('/js/01-core.js')).st.bulk.size === 5);
+  await p.uncheck('#showRetired');
+  await until(p, async () => (await import('/js/01-core.js')).st.bulk.size === 3);
+  await p.keyboard.press('Escape');
+  // 3. a search that finds only a retired device: said, and shown for this search only on a click
   await p.fill('#search', 'SN-OLD-1'); await p.locator('#search').press('Escape');
   await p.waitForSelector('#view [data-show-retired]');
-  assert.match(await p.textContent('#view .empty'), /Nothing in use matches “SN-OLD-1”, but 1 retired device does\./);
+  assert.match(await p.textContent('#view .empty'), /No device in the list matches “SN-OLD-1”, but 1 retired one does\./);
   await p.click('#view [data-show-retired]');
   await until(p, () => document.querySelectorAll('#cards .lrow').length === 1);
   assert.deepEqual(await names(), ['r1']);
-  assert.equal(await p.isChecked('#showRetired'), true);
-  //    a search that finds devices in use and retired ones: the retired ones it leaves out are counted under the list
-  await p.uncheck('#showRetired');
+  assert.equal(await p.isChecked('#showRetired'), true, 'the switch says they are shown');
+  assert.deepEqual(await st(), { show: false, kept: '0' }, 'for this search only, not kept');
+  await p.fill('#search', ''); await p.locator('#search').press('Escape');
+  await until(p, () => document.querySelectorAll('#cards .lrow').length === 3);
+  //    a search that finds devices in use and retired ones: how many retired ones it leaves out, over the list
   await p.fill('#search', 'PC-'); await p.locator('#search').press('Escape');
   await until(p, () => document.querySelectorAll('#cards .lrow').length === 2);
-  assert.match(await p.textContent('#view .ret-hint'), /2 retired devices also match “PC-”\. Show them/);
+  assert.match(await p.textContent('#view .ret-hint'), /Also 2 retired devices match “PC-”\. Show them/);
+  assert.ok(await p.$eval('#view .ret-hint', h => !!(h.compareDocumentPosition(document.getElementById('cards')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'over the list');
   await p.fill('#search', ''); await p.locator('#search').press('Escape');
-  // 4. Status → Retired: just them, no switch
+  // 4. Status → Retired: just them, no switch, not dimmed (they are what was asked for)
   await p.click('#statList [data-status="retired"]');
   await until(p, () => document.querySelectorAll('#cards .lrow').length === 2);
   assert.equal(await p.locator('#showRetired').count(), 0);
+  assert.equal(await p.locator('#cards .lrow.is-retired').count(), 0);
   await p.click('#statList [data-status="retired"]');
   // 5. the Table: the same switch and count; a retired row dimmed when shown
   await p.evaluate(async () => { (await import('/js/02-views.js')).resetFilters(); const c = await import('/js/01-core.js'); c.st.tab = 'table'; (await import('/js/07-render.js')).render(); });
   await p.waitForSelector('table.grid tbody tr');
   assert.equal(await p.locator('table.grid tbody tr[data-open]').count(), 3);
-  assert.match(await p.textContent('#toolbar .tb-retired'), /Show retired \(2\)/);
+  assert.match(await p.innerText('#toolbar .tb-retired'), /Show retired \(2\)/);
   await p.check('#showRetired');
   await until(p, () => document.querySelectorAll('table.grid tbody tr[data-open]').length === 5);
   assert.equal(await p.locator('table.grid tbody tr.is-retired').count(), 2);
+  assert.equal(await p.getAttribute('table.grid tbody tr[data-open="r1"] input[data-sel]', 'aria-label'), 'Select PC-OLD-1 (retired)');
   //    the CSV of the rows shown follows the switch
   await p.uncheck('#showRetired');
   await until(p, () => document.querySelectorAll('table.grid tbody tr[data-open]').length === 3);
   const csv = await p.evaluate(async () => { const c = await import('/js/01-core.js'); return c.filtered().map(o => o.name).sort().join(','); });
   assert.equal(csv, 'NB-GAMMA,PC-ALPHA,PC-BETA', 'what the exports take');
-  // 6. the Overview's "not retired" still works, also with retired devices shown
-  await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.showRetired = true; c.st.live = true; c.st.tab = 'cards'; (await import('/js/07-render.js')).render(); });
+  //    a column filter that finds only retired devices: said, with a way to show them
+  await p.fill('input[aria-label="Filter Name"]', 'OLD');
+  await until(p, () => /No device in the list matches these column filters, but 2 retired ones do/.test(document.getElementById('view').textContent));
+  assert.match(await p.innerText('#toolbar .tb-retired'), /\(2\)/, 'the switch counts with the column filters');
+  await p.click('#view [data-show-retired]');
+  await until(p, () => document.querySelectorAll('table.grid tbody tr[data-open]').length === 2);
+  await p.fill('input[aria-label="Filter Name"]', '');
+  await until(p, () => document.querySelectorAll('table.grid tbody tr[data-open]').length === 3);
+  // 6. a person's devices (Settings → Users, Show devices): the switch decides, as everywhere
+  await p.evaluate(async () => { const c = await import('/js/01-core.js'), s = await import('/js/04-settings.js'), u = s.USERS[0]; for (const id of ['a', 'r1']) Object.assign(c.byId(id), { uid: u.id, user: u.name }); s.showDevicesOf(u.id); });
+  await until(p, () => document.querySelectorAll('table.grid tbody tr[data-open]').length === 1);
+  await p.check('#showRetired');
+  await until(p, () => document.querySelectorAll('table.grid tbody tr[data-open]').length === 2);
+  await p.uncheck('#showRetired');
+  // 7. the Overview's "not retired" still works, also with retired devices shown
+  await p.evaluate(async () => { (await import('/js/02-views.js')).resetFilters(); const c = await import('/js/01-core.js'); c.st.showRetired = true; c.st.live = true; c.st.tab = 'cards'; (await import('/js/07-render.js')).render(); });
   await until(p, () => document.querySelectorAll('#cards .lrow').length === 3);
   assert.deepEqual(errors, [], 'page errors');
   console.log('retired devices: all checks passed');

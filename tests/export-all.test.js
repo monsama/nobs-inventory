@@ -33,9 +33,10 @@ const seed = db => {
     objs: [d('sw', 'switch', 'SW-1', { ports: 24, pfx: 'Gi1/0/' }),
       d('pc', 'pc', 'PC-1', { uid: 'p1', user: 'Anna Muster', purchased: '2024-03-15', price: 999.9, serial: 'SN1', notes: '=HYPERLINK("x")', custom: { asset: 'A-77' }, respEx: 'k1',
         software: [{ name: 'Office', version: '16', src: 'Lansweeper' }, { name: 'Tool', version: '' }] }),
-      d('old', 'pc', 'PC-OLD', { status: 'retired', serial: 'SN-OLD' })],
+      d('old', 'pc', 'PC-OLD', { status: 'retired', serial: 'SN-OLD' }), d('old2', 'pc', 'PC-OLD-2', { status: 'retired' })],
     rels: [{ id: 'r1', from: 'pc', to: 'sw', kind: 'connected', port: 5, vlan: 20 }],
-    history: { pc: [{ t: '2026-11-30 08:00', msg: 'Handed out to Anna Muster' }], old: [{ t: '2026-10-01 09:00', msg: 'Retired by Admin: broken screen' }] } });
+    history: { pc: [{ t: '2026-11-30 08:00', msg: 'Handed out to Anna Muster' }], old: [{ t: '2026-10-01 09:00', msg: 'Retired by Admin: broken screen' }],
+      old2: [{ t: '2026-11-02 10:00', msg: 'Status changed from In use to Retired' }, { t: '2026-01-01 08:00', msg: 'Retired by Admin: first time' }] } });
 };
 
 test('the sheets hold every part, as it is', async () => {
@@ -57,7 +58,8 @@ test('the sheets hold every part, as it is', async () => {
     assert.ok(sh['Device history'].rows.some(r => r.join('|') === 'PC-1|INV-pc|2026-11-30 08:00|Handed out to Anna Muster'));
     /* the retired ones on a sheet of their own, with when and why */
     assert.ok(!sh.Devices.rows.some(r => r[1] === 'PC-OLD'), 'not among the devices in use');
-    const old = sh['Retired devices'].rows[0];
+    const old = sh['Retired devices'].rows.find(r => r.includes('PC-OLD'));
+    assert.deepEqual(sh['Retired devices'].rows.find(r => r.includes('PC-OLD-2')).slice(0, 2), ['2026-11-02 10:00', 'Status changed from In use to Retired'], 'the newest retirement, whatever retired it');
     assert.deepEqual([old[0], old[1], old[col(sh['Retired devices'], 'Name')], old[col(sh['Retired devices'], 'Serial number')]], ['2026-10-01 09:00', 'Retired by Admin: broken screen', 'PC-OLD', 'SN-OLD']);
     assert.ok(sh.People.rows.some(r => r[0] === 'Anna Muster' && r[4] === 'Viewer' && r[7] === 1));
   } finally { await srv.close(); }

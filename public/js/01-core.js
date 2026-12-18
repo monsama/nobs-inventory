@@ -1030,7 +1030,7 @@ export function closeMoreOnPick(){
    unfiltered says nothing (the status bar has the number). */
 export const listCountShown = (n, total) => (n !== total || !!st.scope) ? listCount(n, total) : '';
 /* The count over a device list, said the same in Cards and Table: "7 of 48 devices" (or waiting, ignored in Pending devices). */
-export const listCount = (n, total) => `${n} of ${total} ${st.scope === 'review' ? 'pending' : st.scope ? 'ignored' : total === 1 ? 'device' : 'devices'}`;
+export const listCount = (n, total) => `${n} of ${total} ${st.scope === 'review' ? 'pending' : st.scope ? 'ignored' : st.status === 'retired' && !st.scope ? (total === 1 ? 'retired device' : 'retired devices') : total === 1 ? 'device' : 'devices'}`;
 /* Pending devices lists the devices a source saw last first: those are the ones to act on; never seen and Old ones last. */
 const seenDays = o => { const s = lastSeenOf(o); return s ? s.days : Infinity; };
 const byRecentlySeen = list => list.map(o => [seenDays(o), o]).sort((a, b) => a[0] - b[0] || String(a[1].name || '').localeCompare(String(b[1].name || ''))).map(x => x[1]);
@@ -1041,7 +1041,12 @@ export function filtered(){
 }
 /* Whether retired devices are left out now: unless shown, picked under Status (Retired), in Pending devices, or in a list
    of devices named one by one (the computers using a printer, ...). */
-export const retiredHidden = () => !st.showRetired && st.status !== 'retired' && !st.scope && !st.ids;
+export const retiredHidden = () => !st.showRetired && st.status !== 'retired' && !st.scope && !st.ids && !retiredForNow();
+/* Shown for one search (or one set of column filters) only, from its hint: while that search is the one in the box, in
+   that view. */
+const retiredForNow = () => !!st.retiredFor && st.retiredFor.tab === st.tab && st.retiredFor.q === st.q.trim() && st.retiredFor.cols === (st.retiredCols || '');
+/* The total a device list counts against: the devices not retired (or, shown, all of them); Status → Retired, the retired. */
+export const listTotal = () => st.status === 'retired' ? scopePool().filter(o => o.status === 'retired').length : scopePool().filter(notHiddenRetired).length;
 /* A device the lists show as far as being retired goes. */
 export const notHiddenRetired = o => o.status !== 'retired' || !retiredHidden();
 /* The retired devices the filters and the search would show if retired devices were shown: for the switch's count and

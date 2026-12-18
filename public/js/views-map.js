@@ -1,5 +1,5 @@
 /* The relations map: layout, drawing, zoom and the toolbar (split out of 02-views.js, which re-exports it). */
-import { typeText, isAttached, $, menuHtml, STATUS, TYPES, byId, filtered, objs, portLabel, rels, st, tcol, tico, toast, used, noMatchHtml } from './01-core.js';
+import { typeText, isAttached, $, menuHtml, STATUS, TYPES, byId, filtered, objs, portLabel, rels, st, tcol, tico, toast, used, noMatchHtml , notHiddenRetired} from './01-core.js';
 import { EXPORT_ICON } from './print-view.js';
 import { queueServerSave, render, view } from './07-render.js';
 import { isAdmin } from './04-settings.js';
@@ -229,7 +229,7 @@ export function renderMap(){
   const around = focus ? new Set([focus.id, ...rels.filter(r => r.from === focus.id || r.to === focus.id).flatMap(r => [r.from, r.to])]) : null;
   /* With a filter on (a type, a place, a search), the map shows the objects it finds and the objects linked to them, so
      a notebook's monitor or switch is drawn with it; a relation needs both ends on the map. */
-  const found = around ? null : filtered(), narrowed = !!found && found.length < objs.length;
+  const found = around ? null : filtered(), narrowed = !!found && found.length < objs.filter(notHiddenRetired).length;
   let nodes = around ? objs.filter(o => around.has(o.id)) : found;
   if (narrowed){
     const ids = new Set(found.map(o => o.id));

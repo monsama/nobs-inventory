@@ -2,7 +2,7 @@
 import { openPorts } from './views-ports.js';
 import { respText } from './11-contacts.js';
 import { linkKind } from './links.js';
-import { fold, registeredOnly, dirLocOf, vmsOn, GONE_FILTERS, goneFrom, typeText, REVIEW, addedTime, listCountShown, closeMoreOnPick, evEl, twinsOf, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, lastSeenOf, GRAPH_STALE_DAYS, GRAPH_TYPES, joinBadges, SYNC, scanOld, relIndex, rels, FIELD_LAYOUT, warrantyState, dayText, agoText, COMPLIANCE, isAttached, markHtml, handHtml, TYPE_FIELDS, hasPorts, $, LOCS, STATUS, TYPES, byId, esc, filtered, objs, relsOf, st, syncChip, tico, used, noMatchHtml , notHiddenRetired, retiredLeftOut } from './01-core.js';
+import { fold, registeredOnly, dirLocOf, vmsOn, GONE_FILTERS, goneFrom, typeText, REVIEW, addedTime, listCountShown, closeMoreOnPick, evEl, twinsOf, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, lastSeenOf, GRAPH_STALE_DAYS, GRAPH_TYPES, joinBadges, SYNC, scanOld, relIndex, rels, FIELD_LAYOUT, warrantyState, dayText, agoText, COMPLIANCE, isAttached, markHtml, handHtml, TYPE_FIELDS, hasPorts, $, LOCS, STATUS, TYPES, byId, esc, filtered, objs, relsOf, st, syncChip, tico, used, noMatchHtml , notHiddenRetired, retiredLeftOut , listTotal } from './01-core.js';
 import { SERVER, render, view, viewSig } from './07-render.js';
 import { newObjModal } from './05-new-object.js';
 import { USERS, isAdmin, personCard, showDevicesOf } from './04-settings.js';
@@ -246,7 +246,7 @@ export function cardHtml(o, idx, join = showJoin()){
       : html`<button type="button" class="rv-act yes" data-rvc="accept" data-rvid="${o.id}" title="Take it into the inventory">✓ Accept</button>`;
     return String(html`<article class="card lrow${picked ? ' picked' : ''}${stale ? ' stale' : ''}" data-open="${o.id}" aria-label="${`${o.name}: pending`}">${head}<span class="c-src rv-from" title="${alsoIn(o).length ? 'Also in ' + alsoIn(o).join(', ') : ''}">${REVIEW_SRC[o.review.src] || o.review.src}${alsoIn(o).length ? html`<span class="rv-also"> +${alsoIn(o).length}</span>` : ''}</span><span class="c-chips rv-chips">${why ? html`<span class="rv-why" title="${why}">${why}</span>` : ''}${chipsCell(chips)}</span>${seenCell(o)}<span class="rv-acts">${acts}${o.review.ignored || !isAdmin() ? '' : html`<button type="button" class="rv-act no" data-rvc="ignore" data-rvid="${o.id}" title="Keep it out of the inventory and every sync">✕ Ignore</button>`}</span></article>`);
   }
-  return String(html`<article class="card lrow${picked ? ' picked' : ''}${o.status === 'retired' ? ' is-retired' : ''}" data-open="${o.id}" aria-label="${o.status === 'retired' ? `${o.name}, retired` : o.name}">${head}<span class="c-det" title="${dv ? (virt ? (dv0 ? 'Virtual machine · ' + dl : 'Kind') : nvm ? `${dv0 ? dl + ' · ' : ''}${nvm} virtual machine${nvm === 1 ? ' runs' : 's run'} on it` : dl) : ''}">${dv ? rawHtml(dv) : ''}</span>${join ? html`<span class="c-dir">${GRAPH_TYPES.includes(o.type) ? rawHtml(joinBadges(o)) : ''}</span>` : ''}<span class="c-chips">${stateIcons(o)}${chipsCell(rowChips(o, idx))}</span>${seenCell(o)}${rawHtml(quickEditBtn(o))}</article>`);
+  return String(html`<article class="card lrow${picked ? ' picked' : ''}${o.status === 'retired' && st.status !== 'retired' ? ' is-retired' : ''}" data-open="${o.id}" aria-label="${o.status === 'retired' ? `${o.name}, retired` : o.name}">${head}<span class="c-det" title="${dv ? (virt ? (dv0 ? 'Virtual machine · ' + dl : 'Kind') : nvm ? `${dv0 ? dl + ' · ' : ''}${nvm} virtual machine${nvm === 1 ? ' runs' : 's run'} on it` : dl) : ''}">${dv ? rawHtml(dv) : ''}</span>${join ? html`<span class="c-dir">${GRAPH_TYPES.includes(o.type) ? rawHtml(joinBadges(o)) : ''}</span>` : ''}<span class="c-chips">${stateIcons(o)}${chipsCell(rowChips(o, idx))}</span>${seenCell(o)}${rawHtml(quickEditBtn(o))}</article>`);
 }
 /* On a device waiting in Pending devices: the other sources that know it. */
 export const alsoIn = o => [o.review.src !== 'lansweeper' && o.feed && 'Lansweeper', o.review.src !== 'ad' && o.inAd && 'AD', o.review.src !== 'graph' && o.graph && 'Entra', o.defender && 'Defender'].filter(Boolean);
@@ -303,7 +303,7 @@ export const SHOW_FIRST = 500;
 export function renderCardsBody(){
   let list = sortCards(filtered());
   const pool = scopePool().filter(notHiddenRetired);
-  const count = listCountShown(list.length, pool.length);
+  const count = listCountShown(list.length, listTotal());
   $('#toolbar').innerHTML = html`${count ? html`<span class="muted">${count}</span>` : ''}<span class="tbsep"></span>
     <span class="tb-grp"><label class="muted" for="grp">Group by</label><select id="grp"><option value="none">Nothing</option><option value="type">Type</option><option value="loc">Location</option><option value="user">User</option></select></span>
     <span class="tb-grp ph-only"><label class="muted" for="cardSortM">Sort by</label><select id="cardSortM">${[['', 'Default'], ...(st.scope ? PEND_HEADS : HEADS).filter(h => h[0]).flatMap(([k, l]) => [[k + ':1', l + (k === 'seen' ? ', oldest first' : ', A to Z')], [k + ':-1', l + (k === 'seen' ? ', newest first' : ', Z to A')]])].map(([v, l]) => html`<option value="${v}" ${(cardSort.k ? cardSort.k + ':' + cardSort.dir : '') === v ? 'selected' : ''}>${l}</option>`)}</select></span>
@@ -321,7 +321,7 @@ export function renderCardsBody(){
   const sm = $('#cardSortM'); if (sm) sm.onchange = () => { const [k, d] = sm.value.split(':'); cardSort = k && k in CARD_SORTS ? { k, dir: d === '-1' ? -1 : 1 } : { k: '', dir: 1 }; keepSort(); renderCards(); const again = $('#cardSortM'); if (again) again.focus(); };
   if (!list.length){
     $('#view').innerHTML = pool.length || retiredLeftOut().length
-      ? retiredHintHtml(true) || hiddenHits() || (st.q.trim() ? html`<div class="empty">${rawHtml(noMatchHtml())} <button class="primary" id="newFromSearch">Create “${st.q.trim()}” as a new device</button></div>` : html`<div class="empty">${rawHtml(noMatchHtml())}</div>`)
+      ? (retiredHintHtml(true) ? retiredHintHtml(true) + hiddenHits() : '') || hiddenHits() || (st.q.trim() ? html`<div class="empty">${rawHtml(noMatchHtml())} <button class="primary" id="newFromSearch">Create “${st.q.trim()}” as a new device</button></div>` : html`<div class="empty">${rawHtml(noMatchHtml())}</div>`)
       : st.scope === 'review' && REVIEW.some(o => !o.review.ignored) ? html`<div class="empty">None of the devices waiting match these filters. <button type="button" class="primary" data-ck-all>Show all waiting</button></div>`
       : st.scope ? html`<div class="empty empty-inbox"><b>${st.scope === 'ignored' ? 'No ignored devices' : 'No pending devices'}</b><span class="muted">${st.scope === 'ignored' ? 'Devices you ignore stay here, out of the inventory and every sync.' : 'New devices go straight into the inventory. Only those that need a decision wait here.'}</span></div>`
       : (SERVER.on && !st.meId ? html`<div class="empty">Sign in to see the inventory.</div>` : emptyHtml());
@@ -355,7 +355,7 @@ export function renderCardsBody(){
       return String(html`<div class="lgrp grphdr${closed ? ' collapsed' : ''}" role="button" tabindex="0" aria-expanded="${String(!closed)}" data-grp="${g}">${g} <span class="muted">${items.length}</span></div>`) + (closed ? '' : items.map(o => card(o)).join(''));
     }).join('');
   }
-  $('#view').innerHTML = html`${rawHtml(String(notice))}<div id="cards" class="lst${pend ? ' pend' : ''}${join ? ' join' : ''}${isAdmin() && !pend ? ' qe' : ''}${st.bulk && st.bulk.size ? ' picking' : ''}" aria-label="${pend ? 'Pending devices' : 'Devices'}">${listHead(pend, join)}${rawHtml(rows)}</div>${more}${pend ? '' : rawHtml(retiredHintHtml(false))}`;
+  $('#view').innerHTML = html`${rawHtml(String(notice))}${pend ? '' : rawHtml(retiredHintHtml(false))}<div id="cards" class="lst${pend ? ' pend' : ''}${join ? ' join' : ''}${isAdmin() && !pend ? ' qe' : ''}${st.bulk && st.bulk.size ? ' picking' : ''}" aria-label="${pend ? 'Pending devices' : 'Devices'}">${listHead(pend, join)}${rawHtml(rows)}</div>${more}`;
   /* One site: its name goes in the Location heading, once. */
   const lh = $('#cards .lhead .c-loc .lh-sort');
   if (lh && oneSite && lh.firstChild && lh.firstChild.nodeType === 3){

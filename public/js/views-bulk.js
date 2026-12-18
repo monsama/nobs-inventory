@@ -2,7 +2,7 @@
 import { handOutModal } from './27-handout.js';
 import { setResponsible } from './11-contacts.js';
 import { CONTACT_KINDS, contactLabel } from './contacts.js';
-import { evEl, scopePool, REVIEW_STALE_DAYS, pickHand, markHand, CONTACTS, feedLinked, $, STATUS, byId, filtered, objs, hist, now, rels, restoreSnapshot, snapshot, toastUndo, st, toast } from './01-core.js';
+import { evEl, scopePool, REVIEW_STALE_DAYS, pickHand, markHand, CONTACTS, feedLinked, $, STATUS, byId, filtered, objs, hist, now, rels, restoreSnapshot, snapshot, toastUndo, st, toast , notHiddenRetired} from './01-core.js';
 import { render, view } from './07-render.js';
 import { isAdmin } from './04-settings.js';
 import { closeModal, confirmModal, modal } from './19-modal.js';
@@ -71,7 +71,7 @@ export function pickBar(list){
     : scopeActs(list, true);
 }
 /* The picked devices that are still among those shown (the inventory, or Pending devices): a pick does not reach across. */
-export const pickedInPool = () => { const ids = new Set(scopePool().map(o => o.id)); return new Set([...(st.bulk || [])].filter(id => ids.has(id))); };
+export const pickedInPool = () => { const ids = new Set(scopePool().filter(notHiddenRetired).map(o => o.id)); return new Set([...(st.bulk || [])].filter(id => ids.has(id))); };
 /* The floating selection bar's height (it wraps on narrow screens) as --pickbar-h: the message and the list's end keep
    clear of it. */
 const pickObs = typeof ResizeObserver === 'function' ? new ResizeObserver(es => { for (const e of es) document.documentElement.style.setProperty('--pickbar-h', Math.ceil(e.contentRect.height + 16) + 'px'); }) : null;

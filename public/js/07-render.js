@@ -2,7 +2,7 @@
    server-save.js, server-load.js and signin.js; their names are exported from here too, so importers need not change. */
 import { renderBell } from './06-topbar.js';
 import { evEl, $$, lsLive, LS_USED, SYNC, daysSince, withDrawCache, TYPE_KINDS, TYPES, tcol } from './01-core.js';
-import { updateSync, bindFullTextOnHover, fullTextTooltips, $, byId, objs, st } from './01-core.js';
+import { updateSync, bindFullTextOnHover, fullTextTooltips, $, byId, objs, st, retiredHidden } from './01-core.js';
 import { html } from './html.js';
 import { applyRole, isAdmin, ownOnly } from './04-settings.js';
 import { renderContracts } from './09-costs.js';
@@ -88,7 +88,7 @@ function renderNow({ save = true } = {}){
   fullTextTooltips();
   bindFullTextOnHover();
   { const ret = objs.filter(o => o.status === 'retired').length, n = objs.length - ret;
-    $('#stObjs').textContent = `${n} ${n === 1 ? 'device' : 'devices'}${st.scope ? ' in the inventory' : ''}${ret ? ` · ${ret} retired` : ''}`; }
+    $('#stObjs').textContent = `${n} ${n === 1 ? 'device' : 'devices'}${st.scope ? ' in the inventory' : ''}${ret ? `, plus ${ret} retired` : ''}`; }
   renderStatus();
   /* The scrollbar's width (the view keeps room for it): the bars above and below end where the view's content ends. */
   const vw = $('#view'), sbw = vw ? vw.offsetWidth - vw.clientWidth : 0;
@@ -106,7 +106,7 @@ const NAV_KEYS = ['tab', 'scope', 'rvSrc', 'rvKnown', 'rvOld', 'type', 'srvKind'
 const navOf = () => ({ nobs: 1, ...Object.fromEntries(NAV_KEYS.map(k => [k, st[k] ?? null])), q: st.q || '' });
 /* What the list shows (the view, its filters and search), as text: Show all holds for that list only, so a list of
    thousands is not drawn whole again on every later change. */
-export const viewSig = () => JSON.stringify(navOf());
+export const viewSig = () => JSON.stringify({ ...navOf(), retired: !retiredHidden() });
 let navRestoring = false;
 function noteNav(){
   if (navRestoring || typeof history === 'undefined') return;
