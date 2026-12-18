@@ -110,7 +110,8 @@ try {
   await p.evaluate(async () => { (await import('/js/01-core.js')).st.tab = 'table'; (await import('/js/07-render.js')).render(); }); await p.waitForSelector('#tblCount', { state: 'attached' });
   await p.evaluate(() => { document.querySelector('#moreFilters').open = true; });
   await p.click('[data-seen=never]');
-  await until(p, () => document.querySelector('#tblCount').textContent.trim().startsWith('4 of '));
+  /* the retired one among them is left out (Show retired shows it) */
+  await until(p, () => document.querySelector('#tblCount').textContent.trim().startsWith('3 of '));
   assert.match(await p.textContent('#filterBar, .filterbar, body'), /Last seen: never/);
   const rows = await p.evaluate(() => [...document.querySelectorAll('#view tbody tr[data-open]')].map(r => r.dataset.open).sort());
   assert.ok(!rows.includes('v1'), 'a device Intune saw is listed as never seen');
@@ -121,7 +122,7 @@ try {
   const head = text.split('\r\n')[0], shownHead = await p.evaluate(() => [...document.querySelectorAll('#view thead th[data-ck]')].map(th => th.textContent.trim()).join(','));
   assert.equal(head, shownHead, 'the export does not have the columns shown');
   assert.ok(!/Edited|,New/.test(text), 'a mark beside a value is in the data: ' + text.split('\r\n')[1]);
-  assert.equal(text.split('\r\n').length, 5, 'the export does not have the rows shown');
+  assert.equal(text.split('\r\n').length, 4, 'the export does not have the rows shown (the header and the three not retired)');
   await p.click('#csvMenu .menu-btn');
   const [dl2] = await Promise.all([p.waitForEvent('download'), p.click('#csvBtn')]);
   assert.match(fs.readFileSync(await dl2.path(), 'utf8'), /^\ufeffcode,name,type,model,serial/);
