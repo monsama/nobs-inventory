@@ -13,7 +13,8 @@ import assert from 'node:assert/strict';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ni-ds-'));
 const db = openDb(path.join(dir, 'inventory.db'));
 bootstrap(db, { NI_ADMIN_PASSWORD: 'adminpass123' }, () => {});
-saveState(db, { ...loadState(db), policy: { ...(loadState(db).policy || {}), ip: true, disk: false }, intake: { lansweeper: 'direct' },
+/* Newest value wins starts off here (it is on for the operating system by default), so the order shows; checked below. */
+saveState(db, { ...loadState(db), fieldNewest: [], policy: { ...(loadState(db).policy || {}), ip: true, disk: false }, intake: { lansweeper: 'direct' },
   sites: ['Bern'], locs: ['Bern / EG'], history: {},
   syncChanges: { ls: { at: '2026-10-30T10:00:00.000Z', changed: { 'IP address': 1 }, filled: {}, ids: ['d'], n: 1,
     earlier: [{ at: '2026-10-20T10:00:00.000Z', changed: { Model: 2 }, filled: {}, ids: ['a', 'b'], n: 2 }] } },
@@ -147,8 +148,8 @@ try {
   await p.click('#toast .t-undo');
   await stored(st => JSON.stringify((st.fieldOrder || {}).os) === '["ad","ls","graph"]');
   await p.click('[data-dsdef="os"]');
-  await stored(st => !(st.fieldOrder || {}).os);
-  assert.equal(await chain('Operating system'), '1Lansweeper › 2Entra & Intune › 3AD');
+  await stored(st => !(st.fieldOrder || {}).os && JSON.stringify(st.fieldNewest) === '["os"]');
+  assert.equal(await chain('Operating system'), '1Lansweeper › 2Entra & Intune › 3AD newest wins', 'its default: newest value wins');
   // Close puts it away; another field's Change opens that one instead
   await p.click('[data-dsedit="os"]'); await until(p, () => !document.querySelector('.ds-edrow'));
   // a source switched off is only shown, and Lansweeper's box on its tab follows
@@ -176,7 +177,8 @@ try {
   if (await p.locator('.ds-edrow [data-dson="graph"]:checked').count()) await flipEd('graph');
   await stored(st => JSON.stringify((st.fieldOrder || {}).disk) === '["ls"]');
   await p.click('#dsReset');
-  await stored(st => !Object.keys(st.fieldOrder || {}).length);
+  await stored(st => !Object.keys(st.fieldOrder || {}).length && JSON.stringify(st.fieldNewest) === '["os"]');
+  assert.match(await chain('Operating system'), /newest wins$/);
   assert.equal(await p.locator('#dsReset').count(), 0);
   // Only if empty: AD then fills the field only while it is empty; the row says so, Back to the default clears it
   if (!(await p.locator('.ds-edrow [data-dsfield="os"]').count())) await openEd('Operating system');
@@ -186,6 +188,22 @@ try {
   assert.match(await row('Operating system').locator('.ds-chain').textContent(), /only if empty/);
   await p.click('[data-dsdef="os"]');
   await stored(st => !(st.fieldMode || {}).os);
+  // Newest value wins (on for the operating system by default): turned off, the order decides and the row is Custom;
+  // Back to the default turns it on again
+  if (!(await p.locator('.ds-edrow [data-dsfield="os"]').count())) await openEd('Operating system');
+  assert.equal(await p.isChecked('[data-dsnew=os]'), true);
+  assert.match(await edSays(), /^The newest value wins: Lansweeper, Entra & Intune and AD each keep it up to date/);
+  assert.doesNotMatch(await row('Operating system').locator('th').textContent(), /Custom/);
+  await p.click('.ds-newest-row');
+  if (await p.locator('#dpOk').count()) await p.click('#dpOk');
+  await stored(st => JSON.stringify(st.fieldNewest) === '[]');
+  assert.doesNotMatch(await edSays(), /newest/);
+  assert.doesNotMatch(await row('Operating system').locator('.ds-chain').textContent(), /newest wins/);
+  assert.match(await row('Operating system').locator('th').textContent(), /Custom/);
+  assert.equal(await p.isChecked('[data-dsnew=os]'), false);
+  await p.click('[data-dsdef="os"]');
+  await stored(st => JSON.stringify(st.fieldNewest) === '["os"]');
+  assert.match(await row('Operating system').locator('.ds-chain').textContent(), /newest wins/);
   // a value set by hand: counted on its row, opened as a list, given back to the sources (with Undo)
   saveState(db, { ...loadState(db), objs: loadState(db).objs.map(o => o.id === 'e' ? { ...o, os: 'Typed', src: { os: 'hand' } } : o) });
   await p.reload(); await until(p, async () => !!(await import('/js/01-core.js')).st.meId);

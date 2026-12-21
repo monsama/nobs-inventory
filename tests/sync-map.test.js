@@ -174,3 +174,64 @@ test('earlier sync runs are kept, newest first, up to nine; a run that changed n
   run(21, []);
   assert.equal(s.syncChanges.ls.earlier[0].ids[0], 'd11', 'empty runs are not kept');
 });
+
+test('newest value wins: the source that reported last sets the field, whatever its place; same day the order decides', async () => {
+  const { maySet, sameValue, asOfDay, fieldNewestProblem, newestWins } = await import('../public/js/sync-map.js');
+  const { fillField } = await import('../server/fill.js');
+  const LS = ['Windows 11 Enterprise (10.0.22631)', '2026-12-01'], AD = ['Windows 11 Enterprise (10.0.26100)', '2026-12-10'];
+  const dev = (vals = { ls: LS, ad: AD }) => ({ id: 'd', os: LS[0], feed: { sys: 'Lansweeper' }, src: { os: 'ls' }, vals: { os: { ...vals } } });
+  const order = { policy: { os: true }, history: {}, fieldNewest: [] };
+  const newest = { policy: { os: true }, history: {} };
+  assert.equal(newestWins(newest, 'os'), true, 'on for the operating system by default');
+  assert.equal(newestWins(newest, 'ram'), false);
+  assert.equal(newestWins(order, 'os'), false, 'an empty list turns it off');
+  assert.equal(asOfDay({ vals: { os: { graph: ['x', '2026-12-20T08:00:00Z'] } } }, 'os', 'graph'), '2026-12-20');
+  // by order, Lansweeper keeps its value on a device it reports
+  assert.equal(maySet(order, dev(), 'os', 'ad'), false);
+  // newest wins: AD reported after Lansweeper's last scan
+  const o = dev();
+  assert.equal(fillField(newest, o, 'os', AD[0], 'ad', 't1', 'OS'), true);
+  assert.equal(o.os, AD[0]); assert.equal(o.src.os, 'ad');
+  // Intune checks in later with the same system and build in another spelling: not swapped
+  o.vals.os.graph = ['Windows 11 (10.0.26100.4652)', '2026-12-20T08:00:00Z'];
+  assert.equal(fillField(newest, o, 'os', o.vals.os.graph[0], 'graph', 't2', 'OS'), false);
+  // AD, now outdated by Intune's report, leaves it
+  assert.equal(maySet(newest, { ...o, os: 'Windows 11 Enterprise (10.0.22000)' }, 'os', 'ad'), false);
+  // a newer build is taken
+  o.vals.os.graph = ['Windows 11 (10.0.26200.100)', '2026-12-21T07:00:00Z'];
+  assert.equal(fillField(newest, o, 'os', o.vals.os.graph[0], 'graph', 't3', 'OS'), true);
+  assert.equal(o.src.os, 'graph');
+  // Lansweeper's next push with its scan of 1 December does not replace it
+  assert.equal(maySet(newest, o, 'os', 'ls'), false);
+  // Lansweeper scans again later: the same build stays as it is, a newer one is taken
+  o.vals.os.ls = ['Windows 11 Enterprise (10.0.26200)', '2026-12-22'];
+  assert.equal(maySet(newest, o, 'os', 'ls'), false);
+  o.vals.os.ls = ['Windows 11 Enterprise (10.0.26300)', '2026-12-22'];
+  assert.equal(maySet(newest, o, 'os', 'ls'), true);
+  // same day: the order decides (Lansweeper first on a device it reports)
+  assert.equal(maySet(newest, dev({ ls: LS, graph: ['Windows 11 (10.0.26100)', '2026-12-01T10:00:00Z'] }), 'os', 'graph'), false);
+  // a time not known: the order decides
+  assert.equal(maySet(newest, dev({ ls: [LS[0], ''], ad: AD }), 'os', 'ad'), false);
+  // a value set by hand, a picked source, Only if empty and a source taken out of the order all still hold
+  assert.equal(maySet(newest, { ...dev(), src: { os: 'hand' } }, 'os', 'ad'), false);
+  assert.equal(maySet(newest, { ...dev(), pick: { os: 'ls' } }, 'os', 'ad'), false);
+  assert.equal(maySet({ ...newest, fieldMode: { os: { ad: 'fill' } } }, dev(), 'os', 'ad'), false);
+  assert.equal(maySet({ ...newest, fieldOrder: { os: ['ls', 'graph'] } }, dev(), 'os', 'ad'), false);
+  // a newer source that only fills empty fields, or is turned off in its tab, does not hold the others back
+  const three = dev({ ls: LS, ad: AD, graph: ['Windows 11 (10.0.26200)', '2026-12-20'] });
+  assert.equal(maySet(newest, three, 'os', 'ad'), false);
+  assert.equal(maySet({ ...newest, fillGraph: false }, three, 'os', 'ad'), true);
+  assert.equal(maySet({ ...newest, fieldMode: { os: { graph: 'fill' } } }, three, 'os', 'ad'), true);
+  // a holder that no longer reports gives way to one that does
+  const gone = dev({ ad: AD });
+  assert.equal(maySet(newest, gone, 'os', 'ad'), true);
+  // spellings
+  assert.equal(sameValue('os', 'Microsoft Windows 11 Pro (10.0.26100)', 'Windows 11 (10.0.26100.4652)'), true);
+  assert.equal(sameValue('os', 'Windows 11 Pro', 'Windows 11 Enterprise'), false);
+  assert.equal(sameValue('os', 'Windows 10 (10.0.19045)', 'Windows 11 (10.0.26100)'), false);
+  assert.equal(sameValue('ram', '16 GB', '16 gb'), true);
+  // what may be saved
+  assert.equal(fieldNewestProblem(['os', 'ram']), '');
+  assert.equal(fieldNewestProblem(null), '');
+  for (const bad of [{}, 'os', ['os', 'os'], ['nofield'], ['purpose']]) assert.ok(fieldNewestProblem(bad), JSON.stringify(bad));
+});

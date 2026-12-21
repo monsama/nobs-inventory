@@ -822,3 +822,18 @@ test('a push that only brings a newer scan day is saved (counts.scans)', async (
   assert.equal(feedChanged(newer), true, 'a newer scan day is not saved');
   assert.equal(s.objs[0].feed.scanned, '2026-11-07');
 });
+
+test('newest value wins per field is saved from the page, and only for fields several sources set', async () => {
+  const { loadState } = await import('../server/state.js');
+  const srv = await startServer();
+  try {
+    const a = await signIn(srv, 'admin', 'adminpass123');
+    const put = (value) => ({ kind: 'setting', id: 'fieldNewest', value, base: loadState(srv.db).revs['setting|fieldNewest'] ?? 0 });
+    const ok = await srv.call('POST', '/api/changes', { cookie: a.cookie, body: { puts: [put(['os'])], dels: [] } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    assert.deepEqual(loadState(srv.db).fieldNewest, ['os']);
+    const bad = await srv.call('POST', '/api/changes', { cookie: a.cookie, body: { puts: [put(['purpose'])], dels: [] } });
+    assert.equal(bad.status, 400);
+    assert.deepEqual(loadState(srv.db).fieldNewest, ['os']);
+  } finally { await srv.close(); }
+});
