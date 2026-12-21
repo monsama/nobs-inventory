@@ -86,6 +86,17 @@ try {
   await p.click('#cards .lrow[data-open="b"] .loc, #cards .lrow[data-open="b"]', { modifiers: ['Control'], position: { x: 600, y: 10 } });
   await until(p, () => !!document.querySelector('#cards .lrow.picked[data-open="b"]'));
 
+  // the device list search finds what AD says too: its location text ("AD: Verkauf" in the list) and the description;
+  // "ad:" before the words searches only those
+  const hits = await p.evaluate(async () => {
+    const c = await import('/js/01-core.js');
+    const devs = [{ id: 'x1', type: 'pc', name: 'PC-53', purpose: 'Verkauf - Unternährer Olivia', ad: { location: 'Verkauf' } },
+      { id: 'x2', type: 'pc', name: 'PC-60', purpose: 'Spedition Büro - PC1', ad: { location: 'Spedition' } },
+      { id: 'x3', type: 'pc', name: 'VERKAUF-01', user: 'Ben' }];
+    const q = s => devs.filter(o => c.matchesQ(o, s)).map(o => o.id).join(',');
+    return { loc: q('spedition'), desc: q('unternährer'), folded: q('buero pc1'), words: q('verkauf olivia'), ad: q('ad:verkauf'), adWords: q('ad: spedition buro'), adAny: q('ad:') };
+  });
+  assert.deepEqual(hits, { loc: 'x2', desc: 'x1', folded: 'x2', words: 'x1', ad: 'x1', adWords: 'x2', adAny: 'x1,x2' });
   assert.deepEqual(errors, [], 'page errors');
   console.log('list search and new tabs: all checks passed');
 } finally { await browser.close(); server.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); }

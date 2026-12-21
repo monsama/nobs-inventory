@@ -143,12 +143,17 @@ const roomOfText = text => {
    here yet, the office of its user (AD or Entra). What it means here: the room it names or is mapped to, and whether
    that is the device's room ('same'), another room ('diff'), a room the device does not have yet ('fill'), or no room
    ('new'; auto: rooms are made from AD's text at the next sync). null when no directory says anything. */
-export function dirLocOf(o){
+/* The text of it alone, without looking up the room (the search reads it for every device). */
+function dirLocText(o){
   const adText = fieldOrder(st, 'loc').includes('ad') && o.ad && o.ad.location ? String(o.ad.location).trim() : '';
   /* A printer: the location of its queue on the print server (published in AD, or as Lansweeper scans the server). */
   const aq = o.type === 'printer' ? adQueueOf(o, st.adPrintQueues) : null, adQ = aq && aq.location ? String(aq.location).trim() : '';
   const qText = !adText && o.type === 'printer' ? adQ || String((o.lsQueue && o.lsQueue.location) || '').trim() : '';
   const u = !adText && !qText && st.locFromOffice && !o.loc && o.uid && personOf(o.uid), text = adText || qText || String((u && u.profile && u.profile.office) || '').trim();
+  return { text, adText, qText, adQ };
+}
+export function dirLocOf(o){
+  const { text, adText, qText, adQ } = dirLocText(o);
   if (!text) return null;
   const room = roomOfText(text);
   return { text, src: adText ? 'AD' : qText ? 'Print queue' : 'Office', room, auto: !room && (!!adText || (!!qText && qText === adQ)) && !!st.adLocAuto,
@@ -998,10 +1003,16 @@ const outletWords = o => {
 export const fold = (/** @type {any} */ v) => String(v ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/[\p{L}\p{N}]+/gu, w => /^\p{L}+$/u.test(w) ? w.replace(/([aou])e/g, '$1') : w);
 /* The fields a search with accents left out (or written out) still finds: place, user, name, model. */
-const foldedMatch = (o, q) => { const f = fold(q); return f.split(/\s+/).filter(Boolean).every(w => [o.loc, o.user, o.name, o.model, o.code].some(v => v && fold(v).includes(w))); };
+const foldedMatch = (o, q) => { const f = fold(q); return f.split(/\s+/).filter(Boolean).every(w => [o.loc, o.user, o.name, o.model, o.code, o.purpose, ...dirTexts(o)].some(v => v && fold(v).includes(w))); };
+/* What the directory says of a device's place, as the list shows it ("AD: Verkauf"): its location text (or its print
+   queue's, or its user's office), and its computer account's location in AD. */
+const dirTexts = o => [dirLocText(o).text, o.ad && o.ad.location];
+/* "ad:" before the words searches only what AD says: the location text and the description (all words, accents left out). */
+const adOnly = (o, rest) => { const ws = fold(rest).split(/\s+/).filter(Boolean); const vals = [...dirTexts(o), o.purpose].filter(Boolean).map(fold);
+  return !ws.length ? vals.length > 0 : ws.every(w => vals.some(v => v.includes(w))); };
 /* A person's name in any order: "graf finn" is Finn Graf (every word typed in the user's name). */
 const userInAnyOrder = (o, q) => /\s/.test(q) && !!o.user && q.split(/\s+/).filter(Boolean).every(w => String(o.user).toLowerCase().includes(w));
-export const matchesQ = (o, q) => !q || userInAnyOrder(o, q) || foldedMatch(o, q) || outletWords(o).some(v => v && String(v).toLowerCase().includes(q)) || [o.code,o.name,o.notes,o.ip,o.ip6,o.mac,o.serial,o.user,o.model,o.ext,...(o.nics || []).flatMap(n => [n.ip, n.mac]),...(o.accessories || []).flatMap(a => [a.name, a.serial, a.mac, a.seenAs]),...(o.adGroups || []),(contactOf(o.respIn) || {}).name,(contactOf(o.respEx) || {}).name,...(o.urls || []).flatMap(l => [l.label, l.url]),...(o.graph ? [o.graph.aadId, o.graph.entraId, o.graph.intuneId] : [])].some(v => v && String(v).toLowerCase().includes(q));
+export const matchesQ = (o, q) => !q || (/^ad:/.test(q) ? adOnly(o, q.slice(3)) : userInAnyOrder(o, q) || foldedMatch(o, q) || outletWords(o).some(v => v && String(v).toLowerCase().includes(q)) || [o.code,o.name,o.notes,o.ip,o.ip6,o.mac,o.serial,o.user,o.model,o.ext,...(o.nics || []).flatMap(n => [n.ip, n.mac]),...(o.accessories || []).flatMap(a => [a.name, a.serial, a.mac, a.seenAs]),...(o.adGroups || []),(contactOf(o.respIn) || {}).name,(contactOf(o.respEx) || {}).name,...(o.urls || []).flatMap(l => [l.label, l.url]),...(o.graph ? [o.graph.aadId, o.graph.entraId, o.graph.intuneId] : []),o.purpose,...dirTexts(o)].some(v => v && String(v).toLowerCase().includes(q)));
 /* The filters picked on the left (type, place, status and the others), in words, for a message: "PC", "PC in Bern". */
 export const leftFilters = () => !!(st.newWeek || st.type || (st.type === 'server' && st.srvKind) || st.loc || st.status || st.warranty || st.seen || st.gone || st.where || st.scanOld || st.twins || st.intune || st.osFam || st.live || st.resp || st.person || st.adGroup || st.quality || st.ids || st.handField);
 /* Why a device waits (15-review.js waitReason), set there: Pending devices is filtered by it. */
