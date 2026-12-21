@@ -4,7 +4,7 @@
 import { $, DEFAULT_POLICY, FIELD_LABEL, GONE_FILTERS, SYNC, dayText, objs, st, toastUndo, whereCtx } from './01-core.js';
 import { WHERE_DAY_CHOICES, span } from './where.js';
 import { closeModal, modal } from './19-modal.js';
-import { LS_FILL, MODES, NEVER, ORDER_FIELDS, PEOPLE_SOURCES, SOURCES_OF, SOURCE_EXTRAS, SOURCE_LABEL, SYNC_FIELD_LABEL, fieldMode, fieldOrder, maySet, newestWins } from './sync-map.js';
+import { LS_FILL, MODES, NEVER, ORDER_FIELDS, PEOPLE_SOURCES, SOURCES_OF, SOURCE_EXTRAS, SOURCE_LABEL, NEWEST_DEFAULT, SYNC_FIELD_LABEL, fieldMode, fieldOrder, maySet, newestList, newestWins } from './sync-map.js';
 import { queueServerSave, render, view } from './07-render.js';
 import { isAdmin, renderSetPane } from './04-settings.js';
 import { resetFilters } from './02-views.js';
@@ -119,7 +119,11 @@ function confirmChange(title, next, keys, apply){
 const without = (o, k) => { if (!o || !(k in o)) return o || null; const r = { ...o }; delete r[k]; return Object.keys(r).length ? r : null; };
 const fieldState = k => ({ order: st.fieldOrder && st.fieldOrder[k], mode: st.fieldMode && st.fieldMode[k], policy: (st.policy || {})[k], hasPolicy: k in (st.policy || {}), newest: newestWins(st, k) });
 /* Newest value wins for field k, on or off. */
-const setNewest = (k, on) => { const l = (st.fieldNewest || []).filter(x => x !== k); st.fieldNewest = on ? [...l, k] : l.length ? l : null; };
+const setNewest = (k, on) => { const l = newestList(st).filter(x => x !== k), next = on ? [...l, k] : l;
+  /* The default list again: kept as not set, so a later default applies. */
+  st.fieldNewest = next.length === NEWEST_DEFAULT.length && NEWEST_DEFAULT.every(x => next.includes(x)) ? null : next; };
+/* Whether newest value wins for field k differs from its default. */
+const newestSet = k => newestWins(st, k) !== NEWEST_DEFAULT.includes(k);
 function restoreField(k, b){
   st.fieldOrder = b.order ? { ...(st.fieldOrder || {}), [k]: b.order } : without(st.fieldOrder, k);
   st.fieldMode = b.mode ? { ...(st.fieldMode || {}), [k]: b.mode } : without(st.fieldMode, k);
@@ -184,7 +188,7 @@ function matrixHtml(on, only = null){
   /* Values set by hand per field: they stay, whatever the sources say; the count opens them, to give them back. */
   const hand = {};
   for (const o of objs) if (o.status !== 'retired') for (const k of ORDER_FIELDS) if ((o.pick && o.pick[k] === 'hand') || (o.src && o.src[k] === 'hand')) hand[k] = (hand[k] || 0) + 1;
-  const isSet = k => !!((st.fieldOrder && st.fieldOrder[k]) || (st.fieldMode && st.fieldMode[k]) || newestWins(st, k));
+  const isSet = k => !!((st.fieldOrder && st.fieldOrder[k]) || (st.fieldMode && st.fieldMode[k]) || newestSet(k));
   const row = k => html`<tr${isSet(k) ? html` class="ds-set"` : ''}><th scope="row">${SYNC_FIELD_LABEL[k]}${isSet(k) ? html` <span class="chip ds-custom" title="Set here, not the default">Custom</span>` : ''}${hand[k] ? html`<button type="button" class="link ds-hand" data-dshand="${k}" title="Devices where this field was set by hand: no source changes it">${hand[k]} set by hand</button>` : ''}</th>
     ${only ? html`<td class="ds-write"><input type="checkbox" data-dswrite="${k}" ${fieldOrder(st, k).includes(only) ? 'checked' : ''} ${edit ? '' : 'disabled'} aria-label="${SOURCE_LABEL[only]} writes ${SYNC_FIELD_LABEL[k]}"></td>` : ''}<td class="ds-chain"><span class="ds-chainin">${chain(k)}</span></td><td class="ds-how">${orderSentence(k, fieldOrder(st, k))}</td>${edit ? html`<td class="ds-act"><button type="button" class="mini${dsOpen === k ? ' on' : ''}" data-dsedit="${k}" aria-expanded="${String(dsOpen === k)}" aria-controls="dsEd_${k}" aria-label="${`${dsOpen === k ? 'Close' : 'Change'} the sources of ${SYNC_FIELD_LABEL[k]}`}">${dsOpen === k ? 'Close' : 'Change'}</button></td>` : ''}</tr>
     ${edit && dsOpen === k ? html`<tr class="ds-edrow" id="dsEd_${k}"><td colspan="${4 + (only ? 1 : 0)}" data-label="">${editorHtml(k, on)}</td></tr>` : ''}`;
@@ -221,7 +225,7 @@ function editorHtml(k, on){
       <span class="ls-move">${use && order.length > 1 ? html`<button type="button" class="icon ghost" data-dsmv="${x}|-1" ${i === 0 ? 'disabled' : ''} aria-label="${`Move ${SOURCE_LABEL[x]} up`}" title="Higher: replaces what the others wrote">▲</button><button type="button" class="icon ghost" data-dsmv="${x}|1" ${i === order.length - 1 ? 'disabled' : ''} aria-label="${`Move ${SOURCE_LABEL[x]} down`}">▼</button>` : ''}</span>
       <label class="switch" title="${use ? `Switch ${SOURCE_LABEL[x]} off: it writes nothing here, its value is only shown` : `Switch ${SOURCE_LABEL[x]} on`}"><input type="checkbox" data-dson="${x}" ${use ? 'checked' : ''} aria-label="${`${SOURCE_LABEL[x]} writes ${SYNC_FIELD_LABEL[k]}`}"><span aria-hidden="true"></span></label></li>`; };
   const n = new Set(previewOrder({}, [k]).map(x => x.o.id)).size;
-  const set = (st.fieldOrder && st.fieldOrder[k]) || (st.fieldMode && st.fieldMode[k]) || newestWins(st, k);
+  const set = (st.fieldOrder && st.fieldOrder[k]) || (st.fieldMode && st.fieldMode[k]) || newestSet(k);
   /* Newest value wins: offered while two sources in the order keep the field up to date. */
   const ups = order.filter(x => fieldMode(st, k, x) !== 'fill');
   const newest = ups.length > 1 || newestWins(st, k) ? html`<label class="ds-newest-row"><span class="switch"><input type="checkbox" data-dsnew="${k}" ${newestWins(st, k) ? 'checked' : ''}><span aria-hidden="true"></span></span>
@@ -247,13 +251,13 @@ function bindEditor(ed){
     const on = nw.checked, before = fieldState(k), what = on ? 'newest value wins' : 'the order decides';
     const go = () => { setNewest(k, on); queueServerSave(); redraw(); /** @type {HTMLElement|null} */ (document.querySelector(`#dsEd_${CSS.escape(k)} [data-dsnew]`))?.focus();
       toastUndo(`${SYNC_FIELD_LABEL[k]}: ${what}`, () => { restoreField(k, before); queueServerSave(); redraw(); }); };
-    const fieldNewest = on ? [...(st.fieldNewest || []).filter(x => x !== k), k] : (st.fieldNewest || []).filter(x => x !== k);
+    const fieldNewest = on ? [...newestList(st).filter(x => x !== k), k] : newestList(st).filter(x => x !== k);
     nw.checked = !on;   /* until applied, it shows what is saved */
     confirmChange(`${SYNC_FIELD_LABEL[k]}: ${what}`, { fieldNewest }, [k], go);
   };
   const def = ed.querySelector('[data-dsdef]'); if (def) def.onclick = () => {
     const before = fieldState(k);
-    st.fieldOrder = without(st.fieldOrder, k); st.fieldMode = without(st.fieldMode, k); setNewest(k, false);
+    st.fieldOrder = without(st.fieldOrder, k); st.fieldMode = without(st.fieldMode, k); setNewest(k, NEWEST_DEFAULT.includes(k));
     /* Lansweeper's "may overwrite" box for the field goes back to its default too: the default order follows it. */
     if (k in DEFAULT_POLICY) st.policy = { ...(st.policy || {}), [k]: DEFAULT_POLICY[k] };
     queueServerSave(); redraw(); /** @type {HTMLElement|null} */ (document.querySelector(`#dsEd_${CSS.escape(k)} [data-dson]`))?.focus();
@@ -290,7 +294,7 @@ function goneHtml(on){
 export function renderSetSources(){
   const root = $('#setSources'); if (!root) return;
   const on = sourcesOn(), edit = isAdmin();
-  const custom = !!((st.fieldOrder && Object.keys(st.fieldOrder).length) || (st.fieldMode && Object.keys(st.fieldMode).length) || (st.fieldNewest && st.fieldNewest.length));
+  const custom = !!((st.fieldOrder && Object.keys(st.fieldOrder).length) || (st.fieldMode && Object.keys(st.fieldMode).length) || ORDER_FIELDS.some(newestSet));
   /* The sources, each opening its own tab: the same dot as its page's header. */
   const srcs = ['ls', 'ad', 'graph'].map(src => { const s = sourceState(src), ready = on[src]; return html`<div class="ds-srccard${ready ? '' : ' idle'}"><div class="ds-srctop"><span class="dot ${s.cls}" aria-hidden="true"></span><b>${SOURCE_LABEL[src]}</b><span class="muted">${s.text}</span></div>
     <p class="ds-srcwhat">${SOURCE_BLURB[src]}</p><button type="button" class="ds-srcbtn${ready ? '' : ' primary'}" data-dstab="${SOURCE_TAB[src]}" aria-label="${(ready ? 'Open ' : 'Set up ') + SOURCE_LABEL[src]}">${ready ? 'Open' : 'Set up'}</button></div>`; });
@@ -298,7 +302,7 @@ export function renderSetSources(){
   const same = (a, b) => JSON.stringify(a || {}) === JSON.stringify(b || {});
   const presetNow = custom ? ['ls', 'graph', 'fill'].find(p => { const n = presetOf(p); return same(n.fieldOrder, st.fieldOrder) && same(n.fieldMode, st.fieldMode); }) : '';
   const presets = edit ? html`<div class="ds-presets"><span class="muted">Quick setup:</span>${Object.entries(PRESETS).map(([k, [l, tip]]) => html`<button type="button" data-dspreset="${k}" title="${tip}" aria-pressed="${String(presetNow === k)}" class="${presetNow === k ? 'on' : ''}">${l}</button>`)}</div>` : '';
-  const nSet = new Set([...Object.keys(st.fieldOrder || {}), ...Object.keys(st.fieldMode || {}), ...(st.fieldNewest || [])]).size;
+  const nSet = new Set([...Object.keys(st.fieldOrder || {}), ...Object.keys(st.fieldMode || {}), ...ORDER_FIELDS.filter(newestSet)]).size;
   const reset = edit && custom ? html`<div class="ds-foot"><span class="muted">${nSet} field${nSet === 1 ? '' : 's'} set here (Custom)</span><button type="button" id="dsReset">Back to the defaults</button></div>` : '';
   const extras = Object.entries(SOURCE_EXTRAS).map(([src, list]) => html`<div class="ds-card${on[src] ? '' : ' off'}"><div class="ds-head"><b>${SOURCE_LABEL[src]}</b></div>
     <dl class="ds-dl">${list.map(([what, how]) => html`<dt>${what}</dt><dd>${how}</dd>`)}</dl></div>`);

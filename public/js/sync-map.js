@@ -73,14 +73,15 @@ export function maySet(s, o, k, src) {
   const had = o.src && o.src[k];
   /* Only if empty: a value already there stays, whoever wrote it (its own earlier value too). */
   if (fieldMode(s, k, src) === 'fill') return false;
-  /* Newest value wins (Settings → Data sources): among the sources in the order, the one whose report is newer replaces
-     the value, whatever their places; a source keeps its own value up to date. Same day, or a time not known: the order
-     decides, as below. A value set by hand stays. */
+  /* Newest value wins (Settings → Data sources): among the sources in the order that update the field, the one whose
+     report is newer than all the others' sets it, whatever its place; one that another's newer report outdates leaves
+     it. Same day, or a time not known: the order decides, as below. A value set by hand stays. */
   if (newestWins(s, k) && had && had !== 'hand' && order.includes(had)) {
-    if (had === src) return true;
-    const mine = asOfDay(o, k, src), theirs = asOfDay(o, k, had);
-    if (mine && (!theirs || mine > theirs)) return !sameValue(k, o.vals[k][src][0], o[k]);
-    if (mine && theirs && mine < theirs) return false;
+    const mine = asOfDay(o, k, src);
+    const writes = x => x !== src && fieldMode(s, k, x) !== 'fill' && !(x === 'graph' && s.fillGraph === false) && !(x === 'ad' && s.fillAd === false) && o.vals && o.vals[k] && o.vals[k][x];
+    const others = order.filter(writes).map(x => asOfDay(o, k, x));
+    if (mine && others.some(d => d && d > mine)) return false;
+    if (mine && others.every(d => d && d < mine)) return had === src || !sameValue(k, o.vals[k][src][0], o[k]);
   }
   /* On a device linked to Lansweeper, a field it comes before src for is left to it once it has a value: its next push
      decides. A value src set itself, while Lansweeper reports none for the field, src keeps up to date. */
@@ -93,8 +94,11 @@ export function maySet(s, o, k, src) {
   const j = order.indexOf(had);
   return j < 0 ? !!(s && s.fieldOrder && Array.isArray(s.fieldOrder[k])) : j > i;
 }
-/* The fields where the newest value wins over the order (s.fieldNewest, a list of fields; Settings → Data sources). */
-export const newestWins = (s, k) => !!(s && Array.isArray(s.fieldNewest) && s.fieldNewest.includes(k));
+/* The fields where the newest value wins over the order (s.fieldNewest, a list of fields; Settings → Data sources). Not
+   set: the operating system, which the sources update at different times. An empty list: none. */
+export const NEWEST_DEFAULT = ['os'];
+export const newestList = s => s && Array.isArray(s.fieldNewest) ? s.fieldNewest : NEWEST_DEFAULT;
+export const newestWins = (s, k) => newestList(s).includes(k);
 /* The day a source's value of field k is from (o.vals[k][src][1]: Lansweeper's last scan, Intune's last check-in, the
    last AD logon), as YYYY-MM-DD so a day and a time compare; '' when not known. */
 export function asOfDay(o, k, src){
