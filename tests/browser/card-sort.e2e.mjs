@@ -18,8 +18,8 @@ const s0 = loadState(db);
 const dev = (id, name, added, more = {}) => ({ id, code: 'INV-' + id, type: 'pc', name, status: 'active', loc: '', ovr: {}, feed: null, added, ...more });
 saveState(db, { ...s0, objs: [
   dev('3', 'PC-10', '2026-03-01T08:00:00.000Z', { purpose: 'Front desk', warranty: inYears(2), user: 'Alex Example', loc: 'HQ / Office' }),
-  dev('1', 'PC-2', '2026-05-01T08:00:00.000Z', { warranty: inYears(1) }),
-  dev('2', 'PC-1', '2026-01-01T08:00:00.000Z'),
+  dev('1', 'PC-2', '2026-05-01T08:00:00.000Z', { warranty: inYears(1), ad: { location: 'Zebra Office' } }),
+  dev('2', 'PC-1', '2026-01-01T08:00:00.000Z', { ad: { location: 'Alpha Room' } }),
   { id: 'm', code: 'INV-m', type: 'monitor', name: 'MON-1', status: 'active', loc: '', ovr: {}, feed: null, added: '2026-02-01T08:00:00.000Z' },
 ], rels: [{ id: 'r1', from: 'm', to: '3', kind: 'attached' }], history: {} });
 
@@ -69,6 +69,11 @@ try {
   assert.match(await p.getAttribute('#cards .card[data-open="3"] .card-open', 'title'), /Front desk/);
   await p.click('[data-csort="user"]'); await p.click('[data-csort="user"]');
   await until(p, () => !document.querySelector('.lh-sort.on'));
+  // by location: as the column reads, a room or where AD says the device is (no room yet), in one order
+  await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.tab = 'cards'; (await import('/js/07-render.js')).render(); });
+  await p.waitForSelector('[data-csort="loc"]');
+  while (!/ascending/.test(await p.getAttribute('[data-csort="loc"]', 'aria-label') || '')) await p.click('[data-csort="loc"]');
+  assert.deepEqual(await order(), ['PC-1', 'PC-10', 'PC-2'], 'Alpha Room (AD), HQ / Office, Zebra Office (AD)');
   assert.deepEqual(errors, [], 'no page errors');
   console.log('card sort: all checks passed');
 } finally { await browser.close(); server.close(); }

@@ -257,13 +257,17 @@ const twinChip = o => html`<span class="chip rv-twin"${isAdmin() ? html` data-re
 /* Sort by, for the cards: [label, value of a card, direction it starts in]. Default keeps the list's own order (the
    inventory as kept; pending devices the most recently seen first). Cards without a value go last, either way. Kept per
    browser, like the other view choices here. */
+/* The relations, indexed once for a sort (the Location key looks up the device each one hangs on). */
+let sortIdx = null;
 const CARD_SORTS = {
   '': ['Default', null, 1],
   name: ['Name', o => o.name, 1],
   added: ['Date added', o => addedTime(o) || null, -1],
   seen: ['Last seen', o => { const s = lastSeenOf(o); return s ? s.day : null; }, -1],
   type: ['Type', o => typeText(o), 1],
-  loc: ['Location', o => o.loc || null, 1],
+  /* What the column shows: its room, else the room of the device it hangs on, else where AD, the print queue or the
+     user's office says it is (a suggestion, not a room yet). */
+  loc: ['Location', o => o.loc || (hostOf(o, sortIdx || (sortIdx = relIndex())) || {}).loc || (dirLocOf(o) || {}).text || null, 1],
   user: ['User', o => o.user || null, 1],
   warranty: ['Warranty end', o => /^\d{4}-\d{2}-\d{2}$/.test(o.warranty || '') ? o.warranty : null, 1],
   code: ['Inventory code', o => o.code || null, 1],
@@ -287,7 +291,9 @@ const byText = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base'
 export function sortCards(list){
   const f = CARD_SORTS[cardSort.k] && CARD_SORTS[cardSort.k][1];
   if (!f) return list;
+  sortIdx = null;
   const vals = new Map(list.map(o => [o, f(o)])), d = cardSort.dir;
+  sortIdx = null;
   return [...list].sort((a, b) => {
     const x = vals.get(a), y = vals.get(b);
     if (x == null || x === '') return y == null || y === '' ? 0 : 1;
