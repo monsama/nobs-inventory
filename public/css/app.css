@@ -2758,6 +2758,8 @@ table.sw-sub td,table.sw-sub th{vertical-align:middle}
 .ls-item.ls-mode select{width:100%}
 .ds-ed-foot{display:flex;align-items:center;gap:12px;padding:8px 12px;border-top:1px solid var(--bd2);font-size:12.5px;color:var(--muted)}
 .ds-ed-foot .ds-ed-says{flex:1;min-width:0}
+.ds-newest-row{display:flex;align-items:flex-start;gap:10px;padding:8px 12px;border-top:1px solid var(--bd2);cursor:pointer}.ds-newest-row .switch{flex:none;margin-top:1px}.ds-newest-row>span:last-child{display:flex;flex-direction:column;gap:2px;min-width:0}.ds-newest-row small{color:var(--muted);font-size:12px;line-height:1.4}
+.chip.ds-newest{font-size:11px;margin-left:6px;vertical-align:middle}
 .ds-ed-foot b{color:var(--fg);font-weight:600}
 .ds-act .mini.on{background:var(--accent);border-color:var(--accent);color:var(--accentfg)}
 @media (max-width:760px){.ls-item.ls-mode{grid-template-columns:28px minmax(0,1fr) 64px 40px}.ls-item.ls-mode>span:nth-child(3){grid-column:2/-1;grid-row:2}

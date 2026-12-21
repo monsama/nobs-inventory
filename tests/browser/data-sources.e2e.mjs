@@ -186,6 +186,17 @@ try {
   assert.match(await row('Operating system').locator('.ds-chain').textContent(), /only if empty/);
   await p.click('[data-dsdef="os"]');
   await stored(st => !(st.fieldMode || {}).os);
+  // Newest value wins: a switch under the sources; the row and the sentence say it, Back to the default clears it
+  if (!(await p.locator('.ds-edrow [data-dsfield="os"]').count())) await openEd('Operating system');
+  await p.click('.ds-newest-row');
+  if (await p.locator('#dpOk').count()) await p.click('#dpOk');
+  await stored(st => JSON.stringify(st.fieldNewest) === '["os"]');
+  assert.match(await edSays(), /The newest value wins/);
+  assert.match(await row('Operating system').locator('.ds-chain').textContent(), /newest wins/);
+  assert.match(await row('Operating system').locator('th').textContent(), /Custom/);
+  assert.equal(await p.isChecked('[data-dsnew=os]'), true);
+  await p.click('[data-dsdef="os"]');
+  await stored(st => !(st.fieldNewest || []).length);
   // a value set by hand: counted on its row, opened as a list, given back to the sources (with Undo)
   saveState(db, { ...loadState(db), objs: loadState(db).objs.map(o => o.id === 'e' ? { ...o, os: 'Typed', src: { os: 'hand' } } : o) });
   await p.reload(); await until(p, async () => !!(await import('/js/01-core.js')).st.meId);

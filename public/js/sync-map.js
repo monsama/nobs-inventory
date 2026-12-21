@@ -73,6 +73,15 @@ export function maySet(s, o, k, src) {
   const had = o.src && o.src[k];
   /* Only if empty: a value already there stays, whoever wrote it (its own earlier value too). */
   if (fieldMode(s, k, src) === 'fill') return false;
+  /* Newest value wins (Settings → Data sources): among the sources in the order, the one whose report is newer replaces
+     the value, whatever their places; a source keeps its own value up to date. Same day, or a time not known: the order
+     decides, as below. A value set by hand stays. */
+  if (newestWins(s, k) && had && had !== 'hand' && order.includes(had)) {
+    if (had === src) return true;
+    const mine = asOfDay(o, k, src), theirs = asOfDay(o, k, had);
+    if (mine && (!theirs || mine > theirs)) return !sameValue(k, o.vals[k][src][0], o[k]);
+    if (mine && theirs && mine < theirs) return false;
+  }
   /* On a device linked to Lansweeper, a field it comes before src for is left to it once it has a value: its next push
      decides. A value src set itself, while Lansweeper reports none for the field, src keeps up to date. */
   const lsHas = !!(o.vals && o.vals[k] && o.vals[k].ls);
@@ -83,6 +92,35 @@ export function maySet(s, o, k, src) {
   /* A source left out of an order set here gives way; without a set order, values stay as they were before orders. */
   const j = order.indexOf(had);
   return j < 0 ? !!(s && s.fieldOrder && Array.isArray(s.fieldOrder[k])) : j > i;
+}
+/* The fields where the newest value wins over the order (s.fieldNewest, a list of fields; Settings → Data sources). */
+export const newestWins = (s, k) => !!(s && Array.isArray(s.fieldNewest) && s.fieldNewest.includes(k));
+/* The day a source's value of field k is from (o.vals[k][src][1]: Lansweeper's last scan, Intune's last check-in, the
+   last AD logon), as YYYY-MM-DD so a day and a time compare; '' when not known. */
+export function asOfDay(o, k, src){
+  const v = o && o.vals && o.vals[k] && o.vals[k][src];
+  const d = v && /^\d{4}-\d{2}-\d{2}/.exec(String(v[1] || ''));
+  return d ? d[0] : '';
+}
+/* Whether two values of field k say the same, so a newer report does not swap one spelling for another at every sync.
+   An operating system is the same when its name agrees (a name that only says less agrees: "Windows 11" and "Windows 11
+   Pro") and its build too, as far as both give one: "Windows 11 Pro (10.0.26100)" is "Windows 11 (10.0.26100.4652)". */
+const osWords = v => v.toLowerCase().replace(/^microsoft\s+/, '').replace(/\([^)]*\)/g, ' ').replace(/\b\d+(\.\d+)+\b/g, ' ').replace(/\s+/g, ' ').trim();
+const osBuild = v => { const m = String(v).match(/\d+(?:\.\d+)+/g); return m ? m[m.length - 1].split('.').map(Number) : []; };
+export function sameValue(k, a, b){
+  const x = String(a ?? '').trim(), y = String(b ?? '').trim();
+  if (x.toLowerCase() === y.toLowerCase()) return true;
+  if (k !== 'os' || !x || !y) return false;
+  const w1 = osWords(x), w2 = osWords(y);
+  if (!(w1 === w2 || w1.startsWith(w2 + ' ') || w2.startsWith(w1 + ' '))) return false;
+  const b1 = osBuild(x), b2 = osBuild(y);
+  return b1.slice(0, b2.length).join('.') === b2.slice(0, b1.length).join('.');
+}
+/* What Settings → Data sources may save as s.fieldNewest: fields the sources set, each once. */
+export function fieldNewestProblem(v){
+  if (v === undefined || v === null) return '';
+  if (!Array.isArray(v) || v.length > ORDER_FIELDS.length || new Set(v).size !== v.length || v.some(k => !ORDER_FIELDS.includes(k) || SOURCES_OF(k).length < 2)) return 'Newest value wins is a list of fields that several sources set.';
+  return '';
 }
 /* What Settings → Data sources may save as s.fieldOrder: per field, the sources that set it, each once. */
 export function fieldOrderProblem(v) {
