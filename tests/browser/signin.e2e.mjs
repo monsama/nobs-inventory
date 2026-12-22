@@ -18,7 +18,13 @@ await context.addInitScript(() => localStorage.setItem('ni-started', '1'));
 const page = await context.newPage();
 const errors = []; page.on('pageerror', e => errors.push(e.message));
 try {
-  await page.goto(base + '/'); await page.waitForSelector('#lgUser');
+  /* While the server has not said who is signed in, nothing of the page shows (no flash of it before the sign-in). */
+  let release; const held = new Promise(r => { release = r; });
+  await page.route('**/api/me', async route => { await held; await route.continue(); });
+  await page.goto(base + '/', { waitUntil: 'domcontentloaded' }); await page.waitForSelector('#side', { state: 'attached' });
+  assert.equal(await page.evaluate(() => ['#side', '#tabsbar', 'header, .topbar, #top'].map(s => document.querySelector(s)).filter(Boolean).every(el => getComputedStyle(el).visibility === 'hidden')), true, 'the page shows before the sign-in');
+  release();
+  await page.waitForSelector('#lgUser');
   assert.equal(await page.locator('.card').count(), 0, 'no devices are shown before sign-in');
   await page.mouse.click(5, 450); await page.keyboard.press('Escape'); await page.waitForTimeout(150);
   assert.ok(await page.locator('#lgUser').isVisible(), 'the sign-in dialog cannot be closed by clicking outside or Escape');
