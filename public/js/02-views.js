@@ -147,8 +147,6 @@ function sideSummaries(){
   /* Under Sources & data quality, each part with a filter in force is marked too. */
   document.querySelectorAll('#moreFilters > .hdr').forEach(h => { const g = h.nextElementSibling; h.classList.toggle('has-sel', !!(g && g.querySelector('.item.sel'))); });
 }
-/* The type clicked last, and when: a second click on it soon after is a double-click. */
-let lastTypeClick = { k: '', t: 0 };
 $('#side').addEventListener('click', e => {
   /* A saved view is opened, renamed or deleted by views-saved.js. */
   if (e.target.closest('#viewList')) return;
@@ -157,14 +155,12 @@ $('#side').addEventListener('click', e => {
   const b = e.target.closest('.item'); if (!b) return;
   /* A type clicked again goes back to all types. */
   /* A double-click on a type starts afresh: only that type, every other filter, the search and the column filters off.
-     Told by time, as the first click draws the list anew (the second lands on a new button). */
-  if ('type' in b.dataset && lastTypeClick.k === b.dataset.type && Date.now() - lastTypeClick.t < 450){
-    lastTypeClick = { k: '', t: 0 };
+     Told by the click's count, as the first click draws the list anew (the second lands on a new button). */
+  if ('type' in b.dataset && e.detail === 2){
     resetFilters(); delete st.retiredFor; st.type = b.dataset.type || null;
     if (!['cards','table','map'].includes(st.tab)) st.tab = 'cards';
     document.body.classList.remove('side-open'); view(); return;
   }
-  if ('type' in b.dataset) lastTypeClick = { k: b.dataset.type, t: Date.now() };
   if ('type' in b.dataset){ st.type = b.dataset.type && (st.type !== b.dataset.type || st.srvKind) ? b.dataset.type : null; st.srvKind = null; }
   if ('srvkind' in b.dataset){ const k = b.dataset.srvkind; st.srvKind = st.type === 'server' && st.srvKind === k ? null : k; st.type = 'server'; }
   if ('loc' in b.dataset) st.loc = st.loc === b.dataset.loc ? null : b.dataset.loc;

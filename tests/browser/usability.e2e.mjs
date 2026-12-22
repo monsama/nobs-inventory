@@ -56,7 +56,7 @@ try {
   await p.click('#typeList [data-type=notebook]');
   await p.fill('#search', 'NB-0002'); await p.press('#search', 'Escape');
   await p.waitForSelector('#fbar:not([hidden])');
-  assert.match(await p.textContent('#fbar'), /Type: Notebook.*Filter: “NB-0002”.*Clear all/s);
+  assert.match(await p.textContent('#fbar'), /Type: Notebook.*Search: “NB-0002”.*Clear all/s);
   assert.equal(await core(() => document.activeElement.id), 'search', 'typing keeps the cursor in the filter');
   assert.equal(await p.locator('#typeList .item.sel[data-type=""]').count(), 0, '"All objects" is not marked while a filter is on');
   await p.click('#fbar [data-fx=type]');

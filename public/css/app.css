@@ -1376,7 +1376,7 @@ table.grid a.rowopen:hover{text-decoration:underline}
 .chip.kept{color:var(--muted);background:transparent;border-color:var(--bd)}
 .item.sel{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--fg);box-shadow:inset 2px 0 0 var(--accent)}
 .item.sel .cnt{color:var(--linktext);opacity:1}
-.item.zero .lbl,.item.zero .cnt,.item.zero .tico,.item.zero .dot{opacity:.45}
+.item.zero .lbl,.item.zero .cnt{color:var(--muted)}.item.zero .tico,.item.zero .dot{opacity:.45}
 .tab{position:relative;display:inline-flex;align-items:center;gap:6px;height:var(--ctl);padding:0 12px;border:1px solid var(--bd);border-radius:var(--r-s);cursor:pointer;white-space:nowrap;background:transparent;border-color:transparent;color:var(--muted)}
 .tab:hover{background:var(--hover);color:var(--fg)}
 /* The tab shown: a box of its own, no line under it. */
