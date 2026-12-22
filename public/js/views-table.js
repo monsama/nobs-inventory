@@ -4,12 +4,15 @@ import { dueOf, lifeOf } from './lifecycle.js';
 import { nextTask } from './maintenance.js';
 import { respText } from './11-contacts.js';
 import { linkHref, linkKind } from './links.js';
+import { setColChips, setColsFilter } from './01-core.js';
 import { registeredOnly, typeSelLabel, sourceMark, sourcesDisagree, vmsOn, dirLocOf, SRV_KIND_TEXT, kindOf, GRAPH_TYPES, joinBadges, typeText, listCount, listCountShown, retiredLeftOut, retiredHidden, listTotal, MORE_DOTS, closeMoreOnPick, SEEN_FILTERS, sourcesOf, QUALITY, menuHtml, REVIEW_SRC, FIELD_LABEL, sourceText, lastSeenOf, GRAPH_STALE_DAYS, scanOld, scanChip, LS_USED, relIndex, warrantyState, dayText, markHtml, $, STATUS, byId, filtered, leftFilters, objs, portLabel, rels, st, syncChip, tico, toast } from './01-core.js';
 import { SERVER, viewSig } from './07-render.js';
 import { TBL, cmpCells, saveTBL } from './06-topbar.js';
 import { reportsModal } from './21-reports.js';
 import { isAdmin, rackOf } from './04-settings.js';
-import { hiddenHits, bindHiddenHits, renderFilterBar, retiredHintHtml, retiredSwitchHtml } from './02-views.js';
+import { hiddenHits, bindHiddenHits, renderFilterBar, renderSide, retiredHintHtml, retiredSwitchHtml } from './02-views.js';
+/* The column filters the sidebar last counted with. */
+let sideColsSig = '';
 import { bindScopeActs, keepScroll, pickedInPool, scopeActs, tableBulkBar, bindTableBulk } from './views-bulk.js';
 import { alsoIn, SHOW_FIRST } from './views-cards.js';
 import { exportCsv, importCsvModal } from './views-csv.js';
@@ -267,6 +270,11 @@ export function renderTable(){
   const textOf = html => html.replace(/<span class="mk\b[^"]*"[^>]*>[^<]*<\/span>/g, '').replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, m => ({'&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'"})[m]).trim();
   const colOf = ci => shown[ci - 1];
   const byCols = arr => { for (const [ci, q] of Object.entries(tv.filters || {})) { const c = colOf(+ci), want = String(q || '').trim().toLowerCase(); if (c && want) arr = arr.filter(o => textOf(c.cell(o, idx)).toLowerCase().includes(want)); } return arr; };
+  /* The sidebar's counts take the column filters in too (facetPool). */
+  setColsFilter(byCols);
+  setColChips(Object.entries(tv.filters || {}).map(([ci, q]) => [ci, (colOf(+ci) || {}).label || 'Column', String(q || '').trim()]).filter(([, , q]) => q).map(([ci, l, q]) => [ci, `Column ${l}`, q]));
+  /* Typing under a column draws only the Table: the counts on the left follow once the column filters change. */
+  if ((st.retiredCols || '') !== sideColsSig){ sideColsSig = st.retiredCols || ''; queueMicrotask(renderSide); }
   const colsSig = st.retiredCols;
   list = byCols(list);
   /* The retired devices the column filters let through too, while left out: the switch counts them, the hint says so. */

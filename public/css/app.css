@@ -367,7 +367,7 @@ table.grid td .chip.usrc{display:inline-flex;align-items:center;width:100%;min-w
 #side{width:250px;flex:0 0 auto;display:flex;flex-direction:column;background:var(--bg);border-right:1px solid var(--bd);overflow:auto}
 .hdr button{height:24px;font-size:11px;padding:0 6px;text-transform:none;letter-spacing:0}
 /* A header's button keeps its own small size in every browser: never stretched to the header's height. */
-#side .hdr>#clearF{flex:none;align-self:center;height:24px;min-height:0;max-height:24px;line-height:22px;margin:0;box-sizing:border-box}
+
 .item{display:flex;align-items:center;gap:8px;min-height:var(--ctl);padding:2px 10px 2px 12px;cursor:pointer;white-space:nowrap;border:none;background:none;width:100%;height:auto;justify-content:flex-start;border-radius:0;color:var(--fg);text-align:left}
 .item:hover{background:var(--hover);filter:none}
 
@@ -1376,6 +1376,7 @@ table.grid a.rowopen:hover{text-decoration:underline}
 .chip.kept{color:var(--muted);background:transparent;border-color:var(--bd)}
 .item.sel{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--fg);box-shadow:inset 2px 0 0 var(--accent)}
 .item.sel .cnt{color:var(--linktext);opacity:1}
+.item.zero .lbl,.item.zero .cnt,.item.zero .tico,.item.zero .dot{opacity:.45}
 .tab{position:relative;display:inline-flex;align-items:center;gap:6px;height:var(--ctl);padding:0 12px;border:1px solid var(--bd);border-radius:var(--r-s);cursor:pointer;white-space:nowrap;background:transparent;border-color:transparent;color:var(--muted)}
 .tab:hover{background:var(--hover);color:var(--fg)}
 /* The tab shown: a box of its own, no line under it. */
@@ -2023,6 +2024,9 @@ details.how[open]>summary{margin-bottom:4px}
 .ov-stats[open]>summary{margin-bottom:10px}
 .more-filters>summary{cursor:pointer;padding:10px 12px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .more-filters>summary .muted{text-transform:none;letter-spacing:0;font-weight:400;margin-left:4px;color:var(--linktext)}
+/* A section, or a part of Sources & data quality, with a filter in force: a dot after its name. */
+#moreFilters>.hdr.has-sel{justify-content:flex-start}
+.sidesec.has-sel>.hdr>.sec-t::after,#moreFilters>.hdr.has-sel::after{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-left:6px;vertical-align:middle}
 .xadd{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px;padding:10px 12px;border:1px dashed var(--bd);border-radius:var(--r-m)}
 .xadd>.muted{margin-right:4px}
 .vswitch{display:inline-flex;border:1px solid var(--bd);border-radius:var(--r-m);overflow:hidden;flex:none}
@@ -2327,7 +2331,7 @@ table.grid.prns td{white-space:normal;vertical-align:top}
 /* Cards: Sort by and the direction it runs in, beside Group by. */
 .sort-dir{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .sort-dir .i{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#clearF[hidden]{display:none}
+
 .fbar .fb-x{min-width:28px;padding:0 8px;font-size:16px;line-height:1;color:var(--muted)}
 .card .kv dd.none{font-weight:400}
 .card .nm{font-family:inherit;font-size:14px;letter-spacing:.005em}
