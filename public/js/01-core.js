@@ -1063,11 +1063,56 @@ export const notHiddenRetired = o => o.status !== 'retired' || !retiredHidden();
 /* The retired devices the filters and the search would show if retired devices were shown: for the switch's count and
    the hint under a search. [] while they are shown. */
 export const retiredLeftOut = () => retiredHidden() ? filteredAsIs(st.q.trim().toLowerCase(), true).filter(o => o.status === 'retired') : [];
+/* The filters on the left, one test per section (a section's own filter left out, its counts say what each choice
+   would give with all the others: see facetPool). Each passes every device while its filter is off. */
+const FILTER_TESTS = {
+  type: o => ofTypeSel(o, st.type) && (!st.srvKind || st.type !== 'server' || kindOf(o) === st.srvKind),
+  loc: o => !st.loc || (st.loc.includes(' / ') ? o.loc === st.loc : String(o.loc || '').split(' / ')[0] === st.loc),
+  status: o => (!st.status || o.status === st.status) && (!st.live || o.status !== 'retired'),
+  newWeek: o => !st.newWeek || addedRecently(o),
+  warranty: o => !st.warranty || warrantyState(o) === st.warranty,
+  seen: o => !st.seen || !SEEN_FILTERS[st.seen] || SEEN_FILTERS[st.seen][1](o),
+  gone: o => !st.gone || !GONE_FILTERS[st.gone] || GONE_FILTERS[st.gone][1](o),
+  where: o => !st.where || !!whereSignOf(o),
+  scanOld: o => !st.scanOld || scanOld(o),
+  twins: o => !st.twins || !!twinOf(o),
+  intune: o => !st.intune || !GRAPH_FILTERS[st.intune] || (!SYNC.graph && GRAPH_FILTERS[st.intune][1] !== 'join') || GRAPH_FILTERS[st.intune][2](o),
+  osFam: o => !st.osFam || osFamily(o) === st.osFam,
+  resp: o => !st.resp || o.respIn === st.resp || o.respEx === st.resp,
+  person: o => !st.person || !personOf(st.person) || o.uid === st.person,
+  ids: o => !st.ids || st.ids.ids.includes(o.id),
+  handField: o => !st.handField || (o.pick && o.pick[st.handField] === 'hand') || (o.src && o.src[st.handField] === 'hand'),
+  adGroup: o => !st.adGroup || (o.adGroups || []).some(g => g.toLowerCase() === st.adGroup.toLowerCase()),
+  quality: o => !st.quality || !QUALITY[st.quality] || QUALITY[st.quality][2](o),
+};
+const FILTER_KEYS = Object.keys(FILTER_TESTS);
+/* Whether o passes the filters on the left, but the one of section except (a key of FILTER_TESTS). */
+const passesLeft = (o, except = '') => FILTER_KEYS.every(k => k === except || FILTER_TESTS[k](o));
+/* The table's column filters, given by the Table (views-table.js) while it is the view: a list in, the rows they keep out. */
+let colsFilter = /** @type {null | ((list: any[]) => any[])} */ (null);
+export const setColsFilter = f => { colsFilter = f; };
+/* The column filters in force, for the chips over the list: [column index, column name, text], given by the Table. */
+let colChipsNow = /** @type {[string, string, string][]} */ ([]);
+export const setColChips = l => { colChipsNow = l; };
+export const colChips = () => st.tab === 'table' ? colChipsNow : [];
+/* What the sidebar counts for a section: the devices the list would show with every other filter as it is (the search,
+   the table's column filters, retired devices left out or not), its own filter left out. withRetired: retired devices
+   counted too (for Status, whose Retired choice shows them). Returns a function of the section, each computed once. */
+export function facetPool(every){
+  const q = st.q.trim().toLowerCase();
+  let base = every.filter(o => matchesQ(o, q));
+  if (colsFilter && st.tab === 'table') base = colsFilter(base);
+  const memo = new Map();
+  return (except, withRetired = false) => {
+    const key = except + (withRetired ? '+r' : '');
+    if (!memo.has(key)) memo.set(key, base.filter(o => (withRetired || notHiddenRetired(o)) && passesLeft(o, except)));
+    return memo.get(key);
+  };
+}
 function filteredAsIs(q, withRetired = false){
   const live = withRetired ? () => true : notHiddenRetired;
   /* A search looks within the type, place and status picked on the left; with All objects it looks through every object. */
-  return scopePool().filter(o => live(o) && ((ofTypeSel(o, st.type) && (!st.srvKind || st.type !== 'server' || kindOf(o) === st.srvKind) && (!st.loc || (st.loc.includes(' / ') ? o.loc === st.loc : String(o.loc || '').split(' / ')[0] === st.loc)) && (!st.status || o.status === st.status) && (!st.newWeek || addedRecently(o)) && (!st.warranty || warrantyState(o) === st.warranty) && (!st.seen || !SEEN_FILTERS[st.seen] || SEEN_FILTERS[st.seen][1](o)) && (!st.gone || !GONE_FILTERS[st.gone] || GONE_FILTERS[st.gone][1](o)) && (!st.where || !!whereSignOf(o)) && (!st.scanOld || scanOld(o)) && (!st.twins || !!twinOf(o)) && (!st.intune || !GRAPH_FILTERS[st.intune] || (!SYNC.graph && GRAPH_FILTERS[st.intune][1] !== 'join') || GRAPH_FILTERS[st.intune][2](o)) && (!st.osFam || osFamily(o) === st.osFam) && (!st.live || o.status !== 'retired') && (!st.resp || o.respIn === st.resp || o.respEx === st.resp) && (!st.person || !personOf(st.person) || o.uid === st.person) && (!st.ids || st.ids.ids.includes(o.id)) && (!st.handField || (o.pick && o.pick[st.handField] === 'hand') || (o.src && o.src[st.handField] === 'hand')) && (!st.adGroup || (o.adGroups || []).some(g => g.toLowerCase() === st.adGroup.toLowerCase())) && (!st.quality || !QUALITY[st.quality] || QUALITY[st.quality][2](o))))
-    && matchesQ(o, q));
+  return scopePool().filter(o => live(o) && passesLeft(o) && matchesQ(o, q));
 }
 
 /* The way up from a device to the core: follow outgoing relations; through a patch panel, the cord of the port it came

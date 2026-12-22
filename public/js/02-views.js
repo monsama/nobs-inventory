@@ -2,7 +2,7 @@
    the ports are in views-*.js, re-exported at the end. */
 import './side-sections.js';
 import { syncButtonHtml } from './16-sync.js';
-import { REGISTERED, REGISTERED_LABEL, registeredOnly, typeSelLabel, dirLocOf, SRV_KINDS, kindOf, ofTypeSel, listTypes, scanSpan, whereSignOf, NEW_DAYS, addedRecently, SEEN_FILTERS, GONE_FILTERS, sourcesOf, evEl, $$, QUALITY, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, REVIEW, contactOf, osFamily, JOIN_INFO, SYNC, GRAPH_FILTERS, scanOld, LS_ON, LS_USED, WARRANTY_SOON_DAYS, warrantyState, hasPorts, $, LOCS, SITES, STATUS, byId, filtered, hist, leftFilters, now, objs, restoreSnapshot, searchAll, snapshot, toastUndo, st, tcol, tico, toast, newSeen, withDrawCache, notHiddenRetired, retiredLeftOut, retiredHidden } from './01-core.js';
+import { colChips, facetPool, notHiddenRetired, REGISTERED, REGISTERED_LABEL, registeredOnly, typeSelLabel, dirLocOf, SRV_KINDS, kindOf, ofTypeSel, listTypes, scanSpan, whereSignOf, NEW_DAYS, addedRecently, SEEN_FILTERS, GONE_FILTERS, sourcesOf, evEl, $$, QUALITY, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, REVIEW, contactOf, osFamily, JOIN_INFO, SYNC, GRAPH_FILTERS, scanOld, LS_ON, LS_USED, WARRANTY_SOON_DAYS, warrantyState, hasPorts, $, LOCS, SITES, STATUS, byId, filtered, hist, leftFilters, now, objs, restoreSnapshot, searchAll, snapshot, toastUndo, st, tcol, tico, toast, newSeen, withDrawCache, retiredLeftOut, retiredHidden } from './01-core.js';
 import { SERVER, flushSave, reloadFromServer, render, view } from './07-render.js';
 import { TBL, saveTBL } from './06-topbar.js';
 import { flushSearch } from './14-global-search.js';
@@ -40,9 +40,11 @@ function drawSide(){
   $('#scopeHdr').hidden = $('#scopeList').hidden = true; $('#scopeList').innerHTML = '';
   /* The sidebar counts what the list shows: in Pending devices only while Cards, Table or the map show it. */
   /* Retired devices count only where they are shown (the Status section says how many there are). */
-  const every = LIST_TABS.includes(st.tab) ? scopePool() : objs, pool = every.filter(notHiddenRetired), cnt = f => pool.filter(f).length, cntEvery = f => every.filter(f).length;
-  /* With an object type selected, the locations count only objects of that type. */
-  const ofType = f => o => ofTypeSel(o, st.type) && f(o);
+  const every = LIST_TABS.includes(st.tab) ? scopePool() : objs;
+  /* Each section counts what its choices would show with every other filter as it is (the search and the table's column
+     filters too): picked PC, In stock says how many PCs are in stock. A choice that would show nothing is dimmed. */
+  const F = facetPool(every), on = sec => F(sec), cntIn = (sec, withRetired = false) => (/** @type {(o: any) => boolean} */ f) => F(sec, withRetired).filter(f).length;
+  const pool = on('type');
   /* Types without a device are folded away ("+ 8 more types"), so the places and states below come into view; the type
      picked stays. "All devices" is marked only when nothing at all narrows the list. */
   const byType = pool.reduce((m, o) => (registeredOnly(o) ? 0 : m[o.type] = (m[o.type] || 0) + 1, m), {});
@@ -51,28 +53,29 @@ function drawSide(){
   const regBtn = nReg || st.type === REGISTERED ? html`<button class="item ${st.type === REGISTERED ? 'sel' : ''}" data-type="${REGISTERED}" title="${JOIN_INFO['Entra registered'] || 'Registered in Entra only, not joined'}: kept out of the types above"><span class="dot jdot j-registered"></span><span class="lbl">${REGISTERED_LABEL}</span><span class="cnt">${nReg}</span></button>` : '';
   /* Under Server: its Kind (virtual, physical, not known), the way rooms are under a site. */
   const kinds = k => k !== 'server' || !byType.server ? '' : html`${Object.entries(SRV_KINDS).map(([kk, l]) => html`<button class="item sub ${st.type === 'server' && st.srvKind === kk ? 'sel' : ''}" data-srvkind="${kk}"><span class="lbl">${l}</span><span class="cnt">${pool.filter(o => !registeredOnly(o) && kindOf(o) === kk).length}</span></button>`)}`;
-  const typeBtn = ([k, v]) => html`<button class="item ${st.type===k && !(k === 'server' && st.srvKind)?'sel':''}" data-type="${k}">${rawHtml(tico(k,'tico sm'))}<span class="lbl">${v.label}</span><span class="cnt">${byType[k] || 0}</span></button>${kinds(k)}`;
-  const types = listTypes(), shown = types.filter(([k]) => byType[k] || st.type === k || st.sideAllTypes), folded = types.length - shown.length;
+  const typeBtn = ([k, v]) => html`<button class="item ${st.type===k && !(k === 'server' && st.srvKind)?'sel':''}" data-type="${k}" title="Double-click: only this type, every other filter off">${rawHtml(tico(k,'tico sm'))}<span class="lbl">${v.label}</span><span class="cnt">${byType[k] || 0}</span></button>${kinds(k)}`;
+  /* Which types are listed goes by the inventory (a type another filter leaves at 0 stays, dimmed); the counts by the filters. */
+  const hasType = every.filter(notHiddenRetired).reduce((m, o) => (registeredOnly(o) ? 0 : m[o.type] = 1, m), {});
+  const types = listTypes(), shown = types.filter(([k]) => hasType[k] || st.type === k || st.sideAllTypes), folded = types.length - shown.length;
   /* Clear filters only while something is filtered: an idle button is noise. */
-  $('#clearF').hidden = !leftFilters() && !st.q.trim() && !colFiltered();
   $('#typeList').innerHTML = html`<button class="item ${!st.type && !leftFilters() && !st.q.trim() ? 'sel' : ''}" data-type=""><span class="lbl">All devices</span><span class="cnt">${pool.length}</span></button>${
     shown.map(typeBtn)}${
     folded ? html`<button class="side-more" data-alltypes="1">+ ${folded} more type${folded === 1 ? '' : 's'} without devices</button>`
-      : st.sideAllTypes && types.some(([k]) => !byType[k] && st.type !== k) ? html`<button class="side-more" data-alltypes="0">Fewer types</button>` : ''}${regBtn}`;
+      : st.sideAllTypes && types.some(([k]) => !hasType[k] && st.type !== k) ? html`<button class="side-more" data-alltypes="0">Fewer types</button>` : ''}${regBtn}`;
   const limit = seenSites(), sites = [...new Set([...SITES, ...LOCS.map(l => l.split(' / ')[0])])].filter(s => !limit || limit.includes(s));
-  $('#locList').innerHTML = html`${sites.map(s => html`<button class="item ${st.loc===s?'sel':''}" data-loc="${s}"><span class="lbl">${s}</span><span class="cnt">${cnt(ofType(o=>String(o.loc||'').split(' / ')[0]===s))}</span></button>${
-    LOCS.filter(l => l.startsWith(s + ' / ')).map(l => html`<button class="item sub ${st.loc===l?'sel':''}" data-loc="${l}"><span class="lbl">${l.split(' / ')[1]}</span><span class="cnt">${cnt(ofType(o=>o.loc===l))}</span></button>`)}`)}`;
+  $('#locList').innerHTML = html`${sites.map(s => html`<button class="item ${st.loc===s?'sel':''}" data-loc="${s}"><span class="lbl">${s}</span><span class="cnt">${cntIn('loc')(o=>String(o.loc||'').split(' / ')[0]===s)}</span></button>${
+    LOCS.filter(l => l.startsWith(s + ' / ')).map(l => html`<button class="item sub ${st.loc===l?'sel':''}" data-loc="${l}"><span class="lbl">${l.split(' / ')[1]}</span><span class="cnt">${cntIn('loc')(o=>o.loc===l)}</span></button>`)}`)}`;
   /* Warranty: devices whose warranty ends within 90 days, and those whose has ended. */
-  $('#wtyList').innerHTML = html`${[['soon', `Ends within ${WARRANTY_SOON_DAYS} days`, 'off'], ['ended', 'Ended', 'off']].map(([k, l, c]) => html`<button class="item ${st.warranty===k?'sel':''}" data-warranty="${k}"><span class="dot ${c}"></span><span class="lbl">${l}</span><span class="cnt">${cnt(o => warrantyState(o) === k)}</span></button>`)}`;
-  $('#seenList').innerHTML = html`${Object.entries(SEEN_FILTERS).map(([k, [l, f]]) => html`<button class="item ${st.seen===k?'sel':''}" data-seen="${k}"><span class="dot ${k === 'd30' ? 'warn' : 'bad'}"></span><span class="lbl">${l}</span><span class="cnt">${cnt(f)}</span></button>`)}<button class="item ${st.where ? 'sel' : ''}" data-where="1" title="Gone from every source, not seen or not scanned for long (Settings → Data sources)"><span class="dot bad"></span><span class="lbl">Where are they?</span><span class="cnt">${cnt(o => o.status !== 'retired' && !!whereSignOf(o))}</span></button>`;
+  $('#wtyList').innerHTML = html`${[['soon', `Ends within ${WARRANTY_SOON_DAYS} days`, 'off'], ['ended', 'Ended', 'off']].map(([k, l, c]) => html`<button class="item ${st.warranty===k?'sel':''}" data-warranty="${k}"><span class="dot ${c}"></span><span class="lbl">${l}</span><span class="cnt">${cntIn('warranty')(o => warrantyState(o) === k)}</span></button>`)}`;
+  $('#seenList').innerHTML = html`${Object.entries(SEEN_FILTERS).map(([k, [l, f]]) => html`<button class="item ${st.seen===k?'sel':''}" data-seen="${k}"><span class="dot ${k === 'd30' ? 'warn' : 'bad'}"></span><span class="lbl">${l}</span><span class="cnt">${cntIn('seen')(f)}</span></button>`)}<button class="item ${st.where ? 'sel' : ''}" data-where="1" title="Gone from every source, not seen or not scanned for long (Settings → Data sources)"><span class="dot bad"></span><span class="lbl">Where are they?</span><span class="cnt">${cntIn('where')(o => o.status !== 'retired' && !!whereSignOf(o))}</span></button>`;
   /* Gone from a source: one source in particular (only the sources some device has been in), any of them, or all of
      the ones the device was in. Hidden while no device has ever been in a source. */
   const inSrc = new Set(objs.flatMap(o => sourcesOf(o).map(x => x.src)));
   const goneRows = Object.entries(GONE_FILTERS).filter(([k]) => k === 'any' || k === 'all' ? inSrc.size > 0 : inSrc.has(k));
   $('#goneHdr').hidden = $('#goneList').hidden = !goneRows.length;
-  $('#goneList').innerHTML = html`${goneRows.map(([k, [l, f]]) => html`<button class="item ${st.gone===k?'sel':''}" data-gone="${k}"><span class="dot ${k === 'all' ? 'bad' : 'warn'}"></span><span class="lbl">${l}</span><span class="cnt">${cnt(f)}</span></button>`)}`;
+  $('#goneList').innerHTML = html`${goneRows.map(([k, [l, f]]) => html`<button class="item ${st.gone===k?'sel':''}" data-gone="${k}"><span class="dot ${k === 'all' ? 'bad' : 'warn'}"></span><span class="lbl">${l}</span><span class="cnt">${cntIn('gone')(f)}</span></button>`)}`;
   /* Lansweeper: devices it has not scanned for three months, to be checked by hand. Shown while Lansweeper is in use. */
-  const nOld = LS_USED() ? cnt(o => scanOld(o)) : 0;
+  const nOld = LS_USED() ? cntIn('scanOld')(o => scanOld(o)) : 0;
   $('#chkHdr').hidden = $('#chkList').hidden = !LS_USED();
   $('#chkList').innerHTML = LS_USED() ? html`<button class="item ${st.scanOld?'sel':''}" data-scanold="1" title="${`Lansweeper has not scanned them for over ${scanSpan()}`}"><span class="dot warn"></span><span class="lbl">Check by hand</span><span class="cnt">${nOld}</span></button>` : '';
   /* Duplicates, whatever found them: a second record by DNS name (Lansweeper, e.g. a docking station), more than one record
@@ -82,7 +85,7 @@ function drawSide(){
     ['twins', 'By DNS name', 'Named by a DNS name, with no serial number, beside a device of that name: most likely a second record of it, e.g. from a docking station', o => !!twinOf(o), st.twins, () => LS_ON()],
     ['duplicates', 'More than one in Entra', GRAPH_TIPS.duplicates, GRAPH_FILTERS.duplicates[2], st.intune === 'duplicates', () => SYNC.graph],
     ['ambiguous', 'Name or serial used twice', GRAPH_TIPS.ambiguous, GRAPH_FILTERS.ambiguous[2], st.intune === 'ambiguous', () => SYNC.graph],
-  ]).map(([k, l, tip, f, on, live]) => [k, l, tip, live() ? cnt(f) : 0, on]).filter(([, , , n, on]) => n || on);
+  ]).map(([k, l, tip, f, sel, live]) => [k, l, tip, live() ? cntIn(k === 'twins' ? 'twins' : 'intune')(f) : 0, sel]).filter(([, , , n, on]) => n || on);
   $('#dupHdr').hidden = $('#dupList').hidden = !dups.length;
   $('#dupList').innerHTML = html`${dups.map(([k, l, tip, n, on]) => html`<button class="item ${on ? 'sel' : ''}" ${k === 'twins' ? html`data-twins="1"` : html`data-intune="${k}"`} title="${tip}"><span class="dot warn"></span><span class="lbl">${l}</span><span class="cnt">${n}</span></button>`)}`;
   /* Microsoft Graph: devices that are not compliant, not encrypted, not heard of for a while, or not in Entra and Intune.
@@ -92,7 +95,7 @@ function drawSide(){
   /* The join kinds sit under their own heading, before the first one shown, each with its colour from the Overview. */
   let joinHead = false;
   $('#grList').innerHTML = SYNC.graph ? Object.entries(GRAPH_FILTERS).map(([k, [l, c, f, onlyWhenSome, fromOverview]]) => {
-    const n = cnt(f), join = c === 'join';
+    const n = cntIn('intune')(f), join = c === 'join';
     if (fromOverview && st.intune !== k) return '';
     if (k === 'duplicates' || k === 'ambiguous') return '';   /* under Duplicates */
     if ((join || onlyWhenSome) && !n && st.intune !== k) return '';
@@ -101,41 +104,48 @@ function drawSide(){
   }).join('') : '';
   /* An operating system picked on the Overview: shown here while it filters, with a way out. */
   $('#osHdr').hidden = $('#osList').hidden = !st.osFam;
-  $('#osList').innerHTML = st.osFam ? html`<button class="item sel" data-osfam="" title="Show all devices again"><span class="lbl">${st.osFam}</span><span class="cnt">${cnt(o => osFamily(o) === st.osFam)}</span><span aria-hidden="true">×</span></button>` : '';
+  $('#osList').innerHTML = st.osFam ? html`<button class="item sel" data-osfam="" title="Show all devices again"><span class="lbl">${st.osFam}</span><span class="cnt">${cntIn('osFam')(o => osFamily(o) === st.osFam)}</span><span aria-hidden="true">×</span></button>` : '';
   /* A contact's devices, opened from Contacts: shown here while it filters, with a way out. */
   const rc = contactOf(st.resp);
   $('#respHdr').hidden = $('#respList').hidden = !rc;
-  $('#respList').innerHTML = rc ? html`<button class="item sel" data-resp="" title="Show all devices again"><span class="lbl">${rc.name}</span><span class="cnt">${cnt(o => o.respIn === rc.id || o.respEx === rc.id)}</span><span aria-hidden="true">×</span></button>` : '';
+  $('#respList').innerHTML = rc ? html`<button class="item sel" data-resp="" title="Show all devices again"><span class="lbl">${rc.name}</span><span class="cnt">${cntIn('resp')(o => o.respIn === rc.id || o.respEx === rc.id)}</span><span aria-hidden="true">×</span></button>` : '';
   /* An AD group picked on a device: shown here while it filters, with a way out. */
   $('#adgHdr').hidden = $('#adgList').hidden = !st.adGroup;
-  $('#adgList').innerHTML = st.adGroup ? html`<button class="item sel" data-adgroup="" title="Show all devices again"><span class="lbl">${st.adGroup}</span><span class="cnt">${cnt(o => (o.adGroups || []).some(g => g.toLowerCase() === st.adGroup.toLowerCase()))}</span><span aria-hidden="true">×</span></button>` : '';
+  $('#adgList').innerHTML = st.adGroup ? html`<button class="item sel" data-adgroup="" title="Show all devices again"><span class="lbl">${st.adGroup}</span><span class="cnt">${cntIn('adGroup')(o => (o.adGroups || []).some(g => g.toLowerCase() === st.adGroup.toLowerCase()))}</span><span aria-hidden="true">×</span></button>` : '';
   /* Warranty, Lansweeper checks, duplicates and Entra & Intune under More filters: open while one of them filters, and
      once opened (this browser). */
   const mf = $('#moreFilters');
   if (mf){
     const on = mf.querySelectorAll('.item.sel').length;
-    $('#moreFiltersOn').textContent = on ? `${on} on` : '';
+    $('#moreFiltersOn').textContent = on ? `· ${on}` : ''; $('#moreFiltersOn').title = on ? `${on} ${on === 1 ? 'filter' : 'filters'} in force here` : '';
     if (on || moreOpen()) mf.open = true;
     mf.ontoggle = () => { try { if (mf.open) localStorage.setItem(MORE_KEY, '1'); else if (!mf.querySelector('.item.sel')) localStorage.removeItem(MORE_KEY); } catch { /* not kept */ } };
   }
   /* Retired devices left out, as the Overview counts: shown while it filters, with a way out. */
-  $('#statList').innerHTML = html`${st.live ? html`<button class="item sel" data-live title="Retired devices are left out, as on the Overview. Click to show them too"><span class="dot"></span><span class="lbl">Not retired</span><span class="cnt">${cnt(o => o.status !== 'retired')}</span><span aria-hidden="true">×</span></button>` : ''}${Object.entries(STATUS).map(([k,v]) => html`<button class="item ${st.status===k?'sel':''}" data-status="${k}"><span class="dot ${k==='active'?'':k==='retired'?'gone':'off'}"></span><span class="lbl">${v.label}</span><span class="cnt">${cntEvery(o=>o.status===k)}</span></button>`)}${
-    !st.scope && (st.newWeek || cnt(addedRecently)) ? html`<button class="item ${st.newWeek ? 'sel' : ''}" data-newweek title="Came into the inventory in the last ${NEW_DAYS} days: from a sync, taken from Pending devices, or added by hand"><span class="dot new"></span><span class="lbl">Added this week</span><span class="cnt">${cnt(addedRecently)}</span></button>` : ''}`;
+  $('#statList').innerHTML = html`${st.live ? html`<button class="item sel" data-live title="Retired devices are left out, as on the Overview. Click to show them too"><span class="dot"></span><span class="lbl">Not retired</span><span class="cnt">${cntIn('status', true)(o => o.status !== 'retired')}</span><span aria-hidden="true">×</span></button>` : ''}${Object.entries(STATUS).map(([k,v]) => html`<button class="item ${st.status===k?'sel':''}" data-status="${k}"><span class="dot ${k==='active'?'':k==='retired'?'gone':'off'}"></span><span class="lbl">${v.label}</span><span class="cnt">${cntIn('status', true)(o=>o.status===k)}</span></button>`)}${
+    !st.scope && (st.newWeek || cntIn('newWeek')(addedRecently)) ? html`<button class="item ${st.newWeek ? 'sel' : ''}" data-newweek title="Came into the inventory in the last ${NEW_DAYS} days: from a sync, taken from Pending devices, or added by hand"><span class="dot new"></span><span class="lbl">Added this week</span><span class="cnt">${cntIn('newWeek')(addedRecently)}</span></button>` : ''}`;
   /* The saved views (views-saved.js). */
   renderSavedViews();
   sideSummaries();
+  /* A choice that would show nothing with the other filters: dimmed, still there to pick. */
+  document.querySelectorAll('#side .item').forEach(b => { const c = b.querySelector('.cnt'); b.classList.toggle('zero', !!c && c.textContent.trim() === '0' && !b.classList.contains('sel')); });
 }
 /* A folded section says the filter it holds, beside its name ("Types · PC"), so a filter in force is never hidden. */
 function sideSummaries(){
   const rc = st.resp ? contactOf(st.resp) : null;
   const said = { types: typeSelLabel(st.type), locs: st.loc || '', status: st.status && STATUS[st.status] ? STATUS[st.status].label : st.live ? 'Not retired' : '',
+    wty: st.warranty === 'soon' ? `ends within ${WARRANTY_SOON_DAYS} days` : st.warranty === 'ended' ? 'ended' : '',
     os: st.osFam || '', resp: rc ? rc.name : '', adg: st.adGroup || '' };
   for (const [sec, txt] of Object.entries(said)){
     const h = document.querySelector(`#side .sidesec[data-sec="${sec}"] > .hdr`); if (!h) continue;
     let sp = /** @type {HTMLElement|null} */ (h.querySelector('.sec-sum'));
     if (!sp){ sp = document.createElement('span'); sp.className = 'sec-sum'; const t = h.querySelector('.sec-t'); if (t) t.after(sp); else h.append(sp); }
     sp.textContent = txt ? `· ${txt}` : ''; sp.title = txt ? `Filtered: ${txt}` : '';
+    /* A section with a filter in force is marked, open or folded. */
+    h.closest('.sidesec')?.classList.toggle('has-sel', !!txt);
   }
+  /* Under Sources & data quality, each part with a filter in force is marked too. */
+  document.querySelectorAll('#moreFilters > .hdr').forEach(h => { const g = h.nextElementSibling; h.classList.toggle('has-sel', !!(g && g.querySelector('.item.sel'))); });
 }
 $('#side').addEventListener('click', e => {
   /* A saved view is opened, renamed or deleted by views-saved.js. */
@@ -144,6 +154,13 @@ $('#side').addEventListener('click', e => {
   if (more){ st.sideAllTypes = more.dataset.alltypes === '1'; renderSide(); return; }
   const b = e.target.closest('.item'); if (!b) return;
   /* A type clicked again goes back to all types. */
+  /* A double-click on a type starts afresh: only that type, every other filter, the search and the column filters off.
+     Told by the click's count, as the first click draws the list anew (the second lands on a new button). */
+  if ('type' in b.dataset && e.detail === 2){
+    resetFilters(); delete st.retiredFor; st.type = b.dataset.type || null;
+    if (!['cards','table','map'].includes(st.tab)) st.tab = 'cards';
+    document.body.classList.remove('side-open'); view(); return;
+  }
   if ('type' in b.dataset){ st.type = b.dataset.type && (st.type !== b.dataset.type || st.srvKind) ? b.dataset.type : null; st.srvKind = null; }
   if ('srvkind' in b.dataset){ const k = b.dataset.srvkind; st.srvKind = st.type === 'server' && st.srvKind === k ? null : k; st.type = 'server'; }
   if ('loc' in b.dataset) st.loc = st.loc === b.dataset.loc ? null : b.dataset.loc;
@@ -201,7 +218,6 @@ export function resetFilters(){
 }
 /** A filter typed under a column of the device table counts too: Clear filters clears it. */
 export const colFiltered = () => st.tab === 'table' && Object.values((TBL['view:table:0'] || {}).filters || {}).some(v => String(v || '').trim());
-$('#clearF').onclick = () => { resetFilters(); view(); };
 /* Clear filters in a list's "Nothing matches": the list's own filters go too. */
 document.addEventListener('click', e => {
   if (!(evEl(e).closest && evEl(e).closest('#view [data-clearall]'))) return;
@@ -225,7 +241,7 @@ export function renderFilterBar(){
   /* The other lists the search filters (Floor plans, Software, Contracts, Contacts) show its chip too, so a list
      narrowed by text typed on another one is not read as everything. */
   const qOnly = !list && ['plans', 'queues', 'sw', 'contracts', 'contacts'].includes(st.tab) && st.q.trim();
-  const chips = qOnly ? [['q', 'Filter', '“' + st.q.trim() + '”']] : !list ? [] : [
+  const chips = qOnly ? [['q', 'Search', '“' + st.q.trim() + '”']] : !list ? [] : [
     typeSelLabel(st.type) && ['type', 'Type', typeSelLabel(st.type)],
     st.type === 'server' && st.srvKind && SRV_KINDS[st.srvKind] && ['srvKind', 'Kind', SRV_KINDS[st.srvKind]],
     st.loc && ['loc', 'Location', st.loc],
@@ -248,7 +264,12 @@ export function renderFilterBar(){
     st.ids && ['ids', 'List', st.ids.label],
     st.handField && ['handField', 'Set by hand', SYNC_FIELD_LABEL[st.handField] || st.handField],
     st.newWeek && ['newWeek', 'Added', `in the last ${NEW_DAYS} days`],
-    st.q.trim() && ['q', 'Filter', '“' + st.q.trim() + '”'],
+    st.q.trim() && ['q', 'Search', '“' + st.q.trim() + '”'],
+    /* The Table's column filters, one chip each, named by their column. */
+    ...colChips().map(([ci, label, v]) => ['col:' + ci, label, '“' + v + '”']),
+    /* Retired devices shown (they are left out by default): it widens the list, said all the same. */
+    st.showRetired && st.status !== 'retired' && !st.scope && ['showRetired', '', 'Retired devices shown'],
+    !st.showRetired && st.retiredFor && retiredHidden() === false && st.status !== 'retired' && !st.scope && ['retiredFor', '', 'Retired devices shown for this search'],
   ].filter(Boolean);
   const pool = list && st.scope ? scopePool().length : 0;
   /* Pending devices, a list of its own: what it is, and its filters (why they wait, which source found them, the ignored ones),
@@ -306,7 +327,7 @@ export function renderFilterBar(){
   const goneN = list && !st.scope && (st.gone || st.where) && isAdmin() ? goneShown().length : 0;
   const goneBar = !goneN ? '' : html`<div class="fb-person fb-wait"><b>${goneN} ${goneN === 1 ? 'device' : 'devices'} ${st.gone ? 'gone' : 'may no longer be there'}</b><span class="muted">check where they are, then retire the ones no longer there</span><span class="grow"></span><button type="button" data-goneretire="1">Retire these ${goneN}…</button></div>`;
   bar.hidden = !chips.length && !scope && !who && !qbar && !hf && !goneBar && !locBar && !cmpBar;
-  bar.innerHTML = html`${who}${qbar}${cmpBar}${locBar}${hf}${scope}${goneBar}${chips.length ? html`<span class="fb-l">Showing only</span>${chips.map(([k, l, v]) => html`<button type="button" class="fchip" data-fx="${k}" title="Take this filter off"><span>${l ? html`${l}: ` : ''}<b>${v}</b></span><span class="x" aria-hidden="true">×</span></button>`)}${chips.length > 1 ? html`<button type="button" class="fb-clear" data-fx="all">Clear all</button>` : ''}` : ''}`;
+  bar.innerHTML = html`${who}${qbar}${cmpBar}${locBar}${hf}${scope}${goneBar}${chips.length ? html`<span class="fb-l">Filters</span>${chips.map(([k, l, v]) => html`<button type="button" class="fchip" data-fx="${k}" title="Take this filter off"><span>${l ? html`${l}: ` : ''}<b>${v}</b></span><span class="x" aria-hidden="true">×</span></button>`)}<button type="button" class="fb-clear" id="clearF" data-fx="all" title="Show everything again: every filter, the search and the column filters off">Clear all</button>` : ''}`;
 }
 /* The devices a Gone from list shows, not retired: in the Table only the rows its column filters leave. */
 const goneShown = () => ((st.tab === 'table' && tableShownList()) || filtered()).filter(o => o.status !== 'retired');
@@ -348,7 +369,10 @@ $('#fbar').addEventListener('click', e => {
   }
   const b = e.target.closest('[data-fx]'); if (!b) return;
   const k = b.dataset.fx;
-  if (k === 'all') resetFilters();
+  if (k === 'all'){ resetFilters(); delete st.retiredFor; if (st.showRetired) setShowRetired(false); }
+  else if (k.startsWith('col:')){ const tv = TBL['view:table:0']; if (tv && tv.filters) { tv.filters[k.slice(4)] = ''; saveTBL(); } }
+  else if (k === 'showRetired') setShowRetired(false);
+  else if (k === 'retiredFor') delete st.retiredFor;
   else if (k === 'q') st.q = '';
   else if (k === 'scope'){ st.scope = null; st.rvSrc = ''; st.rvKnown = false; st.rvOld = false; st.bulk = new Set(); }
   else if (k === 'scanOld' || k === 'where' || k === 'twins' || k === 'live' || k === 'rvKnown' || k === 'rvOld' || k === 'newWeek') st[k] = false;
