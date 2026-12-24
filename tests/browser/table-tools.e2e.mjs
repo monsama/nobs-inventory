@@ -16,6 +16,8 @@ seedBasics(db);
 const server = await new Promise(r => { const s = createApp({ db }).listen(0, '127.0.0.1', () => r(s)); });
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, args: ['--no-sandbox'] });
+/* The Table's filter row shown and no description under the name, as before 0.9.228: this test checks those. */
+{ const nc = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await nc(o); await c.addInitScript(() => { try { localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } }); return c; }; }
 const errors = [];
 try {
   const p = await (await browser.newContext({ viewport: { width: 1300, height: 900 } })).newPage();
