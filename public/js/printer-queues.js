@@ -112,7 +112,7 @@ export function renderQueues(){
   const sv = r => r.server ? html`<div class="prn-sub muted">on ${r.server}</div>` : r.users.length === 1 ? html`<div class="prn-sub muted">on ${r.users[0].pc.name}</div>` : '';
   const head = html`<thead><tr><th>Print queue</th><th>Printer</th><th>Connection</th><th>Address or port</th><th>Location</th><th>Comment</th><th>Used by</th>${acts ? html`<th></th>` : ''}</tr></thead>`;
   const body = rows.length ? rows.map((r, i) => html`<tr data-qrow="${r.key}">
-      <td data-label="Print queue"><div><span class="mono">${r.name}</span>${r.p.driver ? html`<div class="muted prn-sub">${r.p.driver}</div>` : ''}</div></td>
+      <td data-label="Print queue"><div><b class="q-name">${r.name}</b>${r.p.driver ? html`<div class="muted prn-sub">${r.p.driver}</div>` : ''}</div></td>
       <td data-label="Printer">${r.d ? html`<div><span class="q-dev">${rawHtml(tico(r.d.type, 'tico sm'))}<a class="link mono" data-open="${r.d.id}" title="${`Open ${r.d.name}`}">${r.d.name}</a></span><div class="prn-sub muted">${FOUND[r.by] || ''}</div></div>` : html`<span class="muted">Not linked</span>`}</td>
       <td data-label="Connection"><div><span class="chip prn-${r.p.kind}">${HOW[r.p.kind] || r.p.kind}</span>${sv(r)}</div></td>
       <td data-label="Address or port" class="mono">${whereOf(r)}</td>

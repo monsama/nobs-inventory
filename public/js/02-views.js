@@ -605,7 +605,7 @@ export function renderTabs(){
   /* The tabs scroll in a strip of their own; the caption and Close all stay where they are. */
   $('#objbar').innerHTML = (objs.length ? '<span class="tabs-cap">Open devices</span>' : '') + '<span class="objtabs">' + objs.map(id => {
     const o = byId(id);
-    return html`<span class="tab objtab ${st.tab===id?'active':''}" draggable="true" data-tab="${id}" role="button" tabindex="0"><span class="tsw" style="background:${tcol(o.type)}"></span><span class="mono" title="${o.name}">${o.name}</span><span class="x" data-close="${id}" title="Close (middle-click also closes)">×</span></span>`;
+    return html`<span class="tab objtab ${st.tab===id?'active':''}" draggable="true" data-tab="${id}" role="button" tabindex="0"><span class="tsw" style="background:${tcol(o.type)}"></span><span class="ot-name" title="${o.name}">${o.name}</span><span class="x" data-close="${id}" title="Close (middle-click also closes)">×</span></span>`;
   }).join('') + '</span>' + (objs.length > 1 ? '<button class="objbar-close" id="closeAllTabs" title="Close all open devices">Close all</button>' : '');
   { const strip = /** @type {HTMLElement|null} */ ($('#objbar .objtabs')), on = strip && /** @type {HTMLElement|null} */ (strip.querySelector('.tab.active'));
     if (on && strip.scrollWidth > strip.clientWidth) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }

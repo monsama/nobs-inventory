@@ -412,7 +412,7 @@ table.grid td .chip.usrc{display:inline-flex;align-items:center;width:100%;min-w
 #objbar>.objtabs>*{flex:none}
 #objbar>.objbar-close{margin-left:4px}
 #objbar .tab.objtab{height:24px}
-#objbar .tab.objtab .mono{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+#objbar .tab.objtab .ot-name{max-width:220px;overflow:hidden;text-overflow:ellipsis}
 #objbar .grow{flex:1 1 auto}
 .objbar-close{height:24px;padding:0 10px;font-size:12px;flex:none;white-space:nowrap}
 .tabs-cap{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap;align-self:center;padding:0 4px;flex:none}
@@ -3276,3 +3276,27 @@ table.grid td.n .n-desc{display:block;font-size:12px;color:var(--muted);font-wei
   .lrow .c-chips{gap:6px}
   .lrow .c-chips .chip.compl-ico{width:24px;height:24px;border-radius:50%}
 }
+
+/* ---------- One look across the app (0.9.232) ----------
+   What the device list started: boxes with the same rounder corners and a faint shadow on the card colour; tables with
+   quiet small-capital headings, no lines between columns and light lines between rows, a little more room in a row;
+   the code font kept for addresses, ports, serial numbers and versions, not for names. */
+.panelbox{border-color:var(--card-bd);border-radius:12px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.panelbox>.hdr{border-radius:12px 12px 0 0}
+.panelbox .panelbox{box-shadow:none}
+.gridwrap>table.grid,.panelbox table.grid{background:var(--card)}
+table.grid thead tr:first-child th{background:var(--card);border-right:0;box-shadow:inset 0 -1px 0 var(--bd2);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:9px 10px}
+/* The device Table can be resized by its headings: a faint line between them shows where. */
+table.grid[data-data] thead tr:first-child th{border-right:1px solid color-mix(in srgb,var(--bd2) 70%,transparent)}
+table.grid thead tr:first-child th.over{box-shadow:inset 3px 0 0 var(--accent),inset 0 -1px 0 var(--bd2)}
+table.grid td{border-right:0;border-bottom:1px solid color-mix(in srgb,var(--bd2) 60%,transparent);padding:6px 10px}
+table.grid tbody tr{contain-intrinsic-size:auto 33px}
+table.grid tbody tr:hover td{background:color-mix(in srgb,var(--accent) 5%,var(--card))}
+table.grid tr.fr th{background:var(--card);border-right:0;box-shadow:inset 0 -1px 0 var(--bd2)}
+.q-name{font-weight:600}
+/* A device's name in its heading and its tab: the text font, as everywhere else (the code font stays for numbers). */
+.obj-title{font-size:15px;font-weight:700}
+#objbar .ot-name{font-weight:500}
+/* The Overview's figures: one card like the boxes, with soft dividers. */
+.ov-kpis{border-color:var(--card-bd);border-radius:12px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.ov-kpis>.ov-tile{border-left-color:color-mix(in srgb,var(--bd2) 60%,transparent);padding:12px 18px}
