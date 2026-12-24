@@ -91,7 +91,7 @@ try {
   await p.fill('#colFind', 'mac');
   assert.deepEqual(await p.$$eval('.colpick-i:not([hidden])', l => l.map(x => x.textContent.trim())), ['MAC']);
   await p.keyboard.press('Escape');
-  // a fresh browser: the List is the devices view, with Table beside it in the switch; the Table opened shows the List's
+  // a fresh browser: the List is the devices view, no Table tab; the Table opened (for a job) shows the List's
   // columns at first, the filter row on request and the description under the name
   {
     const c2 = await browser.newContext({ viewport: { width: 1400, height: 900 } });
@@ -101,8 +101,9 @@ try {
     await q.fill('#lgUser', 'admin'); await q.fill('#lgPw', 'adminpass123'); await q.click('#lgOk');
     await q.waitForSelector('#cards .lrow');
     assert.equal(await q.evaluate(async () => (await import('/js/01-core.js')).st.tab), 'cards');
-    assert.equal(await q.locator('#toolbar [data-vsw="table"]').count(), 1, 'Table beside the List in the switch');
-    await q.click('#toolbar [data-vsw="table"]');
+    assert.equal(await q.locator('#toolbar [data-vsw="table"]').count(), 0, 'no Table tab in the switch');
+    await q.evaluate(async () => { (await import('/js/01-core.js')).st.tab = 'table'; (await import('/js/07-render.js')).render(); });
+    await q.waitForSelector('#toolbar [data-vsw="table"].on');   /* opened for a job: in the switch while open, to go back */
     await q.waitForSelector('table.grid th[data-ck]');
     assert.ok(await q.locator('table.grid th[data-ck="chips"]').count(), 'the Table shows the List\'s columns at first');
     assert.equal(await q.locator('table.grid th[data-ck="code"]').count(), 0);

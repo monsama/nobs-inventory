@@ -539,7 +539,9 @@ export const tabAllowed = id => !FIXED_TABS[id] || (!partHidden(id) && (ownOnly(
 /** @type {Record<string, [string, string[]]>} */
 export const TAB_GROUPS = { devices: ['Devices', ['cards', 'table', 'queues']], network: ['Network', ['net', 'ips']], business: ['Contracts & software', ['contracts', 'sw', 'contacts']] };
 const TAB_GROUP_OF = Object.fromEntries(Object.entries(TAB_GROUPS).flatMap(([g, [, m]]) => m.map(id => [id, g])));
-const groupLast = g => { const m = TAB_GROUPS[g][1], l = (st.tabLast || {})[g]; return m.includes(l) && tabAllowed(l) ? l : m.find(tabAllowed) || m[0]; };
+/* The Table is no tab of its own (0.9.231): it opens where it does a job (a data-quality fix, "Show them in the Table",
+   choosing columns for an export) and is in the switch only while it is open, to show where one is and to go back. */
+const groupLast = g => { const m = TAB_GROUPS[g][1].filter(id => id !== 'table'), l = (st.tabLast || {})[g]; return m.includes(l) && tabAllowed(l) ? l : m.find(tabAllowed) || m[0]; };
 /* The switch over a grouped view (Cards | Table, Contracts | Software | Contacts): put first in the toolbar. */
 export function viewSwitch(){
   const g = TAB_GROUP_OF[st.tab]; if (!g) return;
@@ -547,7 +549,7 @@ export function viewSwitch(){
   /* Print queues only once some are known (Lansweeper's printers of the computers, or AD's), or while it is shown.
      (printer-queues.js queuesKnown, here: that module is loaded after this one.) */
   const queuesKnown = () => objs.some(o => Array.isArray(o.lsPrinters) && o.lsPrinters.length && o.status !== 'retired') || (Array.isArray(st.adPrintQueues) && st.adPrintQueues.length > 0);
-  const m = TAB_GROUPS[g][1].filter(id => tabAllowed(id) && (id !== 'queues' || st.tab === 'queues' || queuesKnown())); if (m.length < 2) return;
+  const m = TAB_GROUPS[g][1].filter(id => tabAllowed(id) && (id !== 'queues' || st.tab === 'queues' || queuesKnown()) && (id !== 'table' || st.tab === 'table')); if (m.length < 2) return;
   const tb = $('#toolbar'); if (!tb || tb.querySelector('.vswitch')) return;
   tb.insertAdjacentHTML('afterbegin', html`<span class="vswitch" role="group" aria-label="${TAB_GROUPS[g][0]}">${m.map(id => html`<button type="button" class="${id === st.tab ? 'on' : ''}" aria-pressed="${String(id === st.tab)}" data-vsw="${id}">${FIXED_TABS[id]}</button>`)}</span>`);
   tb.querySelectorAll('[data-vsw]').forEach(b => b.onclick = () => { flushSearch(); if (b.dataset.vsw !== st.tab){ st.tab = b.dataset.vsw; view(); } });
