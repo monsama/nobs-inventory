@@ -20,7 +20,7 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 const errors = [], asked = [];
 try {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); } catch { /* none */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });
   const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
   p.on('request', r => { if (/\/api\/(state|history)/.test(r.url())) asked.push(new URL(r.url()).pathname + new URL(r.url()).search); });
   await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForSelector('#lgUser');

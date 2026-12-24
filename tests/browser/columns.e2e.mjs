@@ -15,7 +15,7 @@ const server = await new Promise(r => { const s = createApp({ db }).listen(0, '1
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, args: ['--no-sandbox'] });
 /* The List stays the devices view here, and the Table keeps the columns it had at first before 0.9.228: this test checks those. */
-{ const nc = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await nc(o); await c.addInitScript(() => { try { localStorage.setItem('ni-list-view', '1'); if (!localStorage.getItem('ni-hidden-cols')) { localStorage.setItem('ni-hidden-cols', '["detail","chips","kind","host","vms","dir","dloc","rack","price","supplier","invoice","resp","urls","purchased","due","replPrice","maint","secureBoot"]'); localStorage.setItem('ni-cols-v', '11'); } } catch { /* none */ } }); return c; }; }
+{ const nc = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await nc(o); await c.addInitScript(() => { try { localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); if (!localStorage.getItem('ni-hidden-cols')) { localStorage.setItem('ni-hidden-cols', '["detail","chips","kind","host","vms","dir","dloc","rack","price","supplier","invoice","resp","urls","purchased","due","replPrice","maint","secureBoot"]'); localStorage.setItem('ni-cols-v', '11'); } } catch { /* none */ } }); return c; }; }
 const errors = [];
 try {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });

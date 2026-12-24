@@ -34,7 +34,7 @@ const signIn = async p => {
 };
 try {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); } catch { /* none */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });
   const p = await ctx.newPage(); await signIn(p);
   await p.click('#tabsbar [data-tab=cards]'); await p.waitForSelector('#cards .card[data-open="p2"]');
 
@@ -74,7 +74,7 @@ try {
 
   // 4. Phone: the filter drawer closes on Escape and on a tap beside it
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  await phone.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); } catch { /* none */ } });
+  await phone.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });
   const m = await phone.newPage(); await signIn(m);
   const open = () => m.evaluate(() => document.body.classList.contains('side-open'));
   await m.click('#sideBtn'); assert.equal(await open(), true, 'the drawer did not open');

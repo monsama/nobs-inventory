@@ -28,7 +28,8 @@ import { bindTableEdit, editableCell } from './table-edit.js';
 export const TABLE_COLS = [
   {k:'code', w:100, label:'Code', cell: o => String(html`<td class="code">${o.code}</td>`)},
   /* The name opens the device, from the keyboard too (Tab to it, Enter): one stop per row, not the whole row as well. */
-  {k:'name', w:200, label:'Name', fixed: true, cell: o => String(html`<td class="n"><a class="link rowopen" data-open="${o.id}"><b>${o.name}</b></a>${rawHtml(markHtml(o))}</td>`)},
+  {k:'name', w:200, label:'Name', fixed: true, cell: o => { const d = nameDesc() ? String(o.purpose || '').trim() : '';
+    return String(html`<td class="n"><a class="link rowopen" data-open="${o.id}"><b>${o.name}</b></a>${rawHtml(markHtml(o))}${d ? html`<small class="n-desc" title="${d}">${d}</small>` : ''}</td>`); }},
   {k:'type', w:120, label:'Type', cell: o => String(html`<td><span class="tdot">${isAdmin() && !o.review ? html`<span class="drag-type" draggable="true" data-dragid="${o.id}" title="${`Drag onto a type on the left to change it`}">${rawHtml(tico(o.type, 'tico xs'))}</span>` : rawHtml(tico(o.type, 'tico xs'))}${typeText(o)}</span></td>`)},   /* the type's icon, as in the List */
   /* A server's Kind (virtual, physical, not known); empty for the other types. */
   {k:'kind', w:140, label:'Kind', cell: o => String(html`<td>${o.type === 'server' ? SRV_KIND_TEXT[kindOf(o)] : ''}</td>`)},
@@ -127,12 +128,38 @@ const COL_PRESETS = {
   costs: ['Costs', ['type', 'price', 'supplier', 'invoice', 'purchased', 'replPrice', 'resp']],
 };
 let colPickOpen = false;
+/* The columns by topic in Choose columns…, the way the device page and the sidebar group them; a column a topic does
+   not name lands in Other. */
+/** @type {[string, string[]][]} */
+const COL_TOPICS = [
+  ['Device', ['code', 'name', 'type', 'kind', 'host', 'vms', 'model', 'serial', 'status', 'purpose', 'detail', 'chips', 'urls']],
+  ['Place and people', ['loc', 'user', 'resp', 'rack', 'dloc']],
+  ['Network', ['ip', 'mac', 'conn', 'dir']],
+  ['Purchase and lifecycle', ['purchased', 'warranty', 'due', 'replPrice', 'maint', 'price', 'supplier', 'invoice']],
+  ['Sources', ['seen', 'gone', 'ls', 'secureBoot', 'why', 'found']],
+];
+/** @returns {[string, any[]][]} */
+const colGroups = () => { const cols = tableCols(), named = COL_TOPICS.flatMap(t => t[1]);
+  const out = /** @type {[string, any[]][]} */ (COL_TOPICS.map(([g, ks]) => [g, ks.map(k => cols.find(c => c.k === k)).filter(Boolean)]));
+  out.push(['Other', cols.filter(c => !named.includes(c.k))]);
+  return out.filter(g => g[1].length); };
+/* This browser's choices for the Table: the description in grey under the name (as the List had it; on at first), the
+   row height, and the row of filter boxes under the headings (shown on request, or while one of them filters). */
+const pref = (k, on) => { try { const v = localStorage.getItem(k); return v === null ? on : v === '1'; } catch { return on; } };
+const setPref = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch { /* not kept */ } };
+export const nameDesc = () => pref('ni-name-desc', true);
+const rowsComfy = () => pref('ni-rows-comfy', false);
+const filterRow = () => pref('ni-tbl-filters', false);
+const colsFiltered = () => Object.values((TBL['view:table:0'] || {}).filters || {}).some(v => String(v || '').trim());
 const presetOn = (shown, hidden) => tableCols().filter(c => !c.fixed).every(c => shown.includes(c.k) !== hidden.includes(c.k));
 export function columnsMenu(){
   const hidden = hiddenCols();
   return menuHtml('Columns', html`
     <div class="colpresets" role="group" aria-label="Column sets">${Object.entries(COL_PRESETS).map(([k, [l, shown]]) => html`<button type="button" data-colpreset="${k}" class="${presetOn(shown, hidden) ? 'on' : ''}" aria-pressed="${String(presetOn(shown, hidden))}">${l}</button>`)}</div>
-    <details class="colpick" id="colPick" ${colPickOpen ? 'open' : ''}><summary>Choose columns…</summary><div class="colpick-list">${tableCols().map(c => html`<label style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" data-col="${c.k}" ${c.fixed ? 'disabled' : ''} ${c.fixed || !hidden.includes(c.k) ? 'checked' : ''}> ${c.label}</label>`)}</div></details>`, { id: 'colMenu', boxCls: 'colmenu' });
+    <div class="colopts"><label class="pchk"><input type="checkbox" id="colDesc" ${nameDesc() ? 'checked' : ''}> Description under the name</label>
+      <span class="colrows" role="group" aria-label="Row height"><span class="muted">Rows</span><button type="button" data-rows="compact" aria-pressed="${String(!rowsComfy())}" class="${rowsComfy() ? '' : 'on'}">Compact</button><button type="button" data-rows="comfy" aria-pressed="${String(rowsComfy())}" class="${rowsComfy() ? 'on' : ''}">Comfortable</button></span></div>
+    <details class="colpick" id="colPick" ${colPickOpen ? 'open' : ''}><summary>Choose columns…</summary><input type="search" id="colFind" placeholder="Find a column" aria-label="Find a column" autocomplete="off">
+      <div class="colpick-list">${colGroups().map(([g, cols]) => html`<div class="colgrp" data-colgrp="${g}"><div class="colgrp-h">${g}</div>${cols.map(c => html`<label class="colpick-i" data-colname="${c.label.toLowerCase()}"><input type="checkbox" data-col="${c.k}" ${c.fixed ? 'disabled' : ''} ${c.fixed || !hidden.includes(c.k) ? 'checked' : ''}> ${c.label}</label>`)}</div>`)}</div></details>`, { id: 'colMenu', boxCls: 'colmenu' });
 }
 
 /* A field's cell says where its value came from in its hover text (the device page shows it as a mark). */
@@ -199,12 +226,14 @@ export function renderTable(){
   const n = st.bulk.size;
   const impCsv = isAdmin() && !st.scope, impPatch = isAdmin() && objs.some(o => o.type === 'patch');
   $('#toolbar').innerHTML = html`<span class="muted" id="tblCount">${listCountShown(list.length, listTotal())}</span><span class="tbsep"></span>
-    ${rawHtml(columnsMenu())}<span class="tb-grp"><label class="muted" for="tgrp">Group by</label><select id="tgrp"><option value="none">Nothing</option><option value="type">Type</option><option value="loc">Location</option><option value="user">User</option></select></span><span id="tblRetired">${rawHtml(retiredSwitchHtml())}</span>${rawHtml(menuHtml(MORE_DOTS, String(html`${SERVER.on ? html`<button type="button" id="xlsxShown">Excel<span class="muted">, the columns shown</span></button>` : ''}<button type="button" id="csvShown">CSV<span class="muted">, the columns shown</span></button><button type="button" id="csvBtn">CSV, all fields<span class="muted">, to import again</span></button><hr class="msep">${rawHtml(printItems())}${impCsv || impPatch ? html`<hr class="msep">` : ''}${impCsv ? html`<button type="button" id="csvImp">Import CSV…</button>` : ''}${impPatch ? html`<button type="button" id="patchImp" title="Outlets and patch cords of patch panels, from a CSV file">Import patch list…</button>` : ''}${saveViewBtn() || (!st.scope && SERVER.on) ? html`<hr class="msep">` : ''}${rawHtml(saveViewBtn())}${st.scope || !SERVER.on ? '' : html`<button type="button" id="rpBtn" title="The inventory or lifecycle report, of the devices listed here if filtered">Report…</button>`}`), { id: 'csvMenu', cls: 'tb-more', btn: moreBtnAttrs(['export', 'print', (impCsv || impPatch) && 'import', saveViewBtn() && 'save view', !st.scope && SERVER.on && 'report']) }))}${!n && st.scope ? html`<span class="grow"></span>${rawHtml(scopeActs(list, true))}` : ''}${rawHtml(tableBulkBar(list, n))}`;
+    ${rawHtml(columnsMenu())}<button type="button" id="fltBtn" class="${filterRow() || colsFiltered() ? 'on' : ''}" aria-pressed="${String(filterRow() || colsFiltered())}" ${colsFiltered() && !filterRow() ? 'disabled' : ''} title="${colsFiltered() && !filterRow() ? 'A column filters: its box stays shown while it does (the chip above takes it off)' : 'A filter box under each heading, to narrow a column by its text'}">Filter</button><span class="tb-grp"><label class="muted" for="tgrp">Group by</label><select id="tgrp"><option value="none">Nothing</option><option value="type">Type</option><option value="loc">Location</option><option value="user">User</option></select></span><span id="tblRetired">${rawHtml(retiredSwitchHtml())}</span>${rawHtml(menuHtml(MORE_DOTS, String(html`${SERVER.on ? html`<button type="button" id="xlsxShown">Excel<span class="muted">, the columns shown</span></button>` : ''}<button type="button" id="csvShown">CSV<span class="muted">, the columns shown</span></button><button type="button" id="csvBtn">CSV, all fields<span class="muted">, to import again</span></button><hr class="msep">${rawHtml(printItems())}${impCsv || impPatch ? html`<hr class="msep">` : ''}${impCsv ? html`<button type="button" id="csvImp">Import CSV…</button>` : ''}${impPatch ? html`<button type="button" id="patchImp" title="Outlets and patch cords of patch panels, from a CSV file">Import patch list…</button>` : ''}${saveViewBtn() || (!st.scope && SERVER.on) ? html`<hr class="msep">` : ''}${rawHtml(saveViewBtn())}${st.scope || !SERVER.on ? '' : html`<button type="button" id="rpBtn" title="The inventory or lifecycle report, of the devices listed here if filtered">Report…</button>`}`), { id: 'csvMenu', cls: 'tb-more', btn: moreBtnAttrs(['export', 'print', (impCsv || impPatch) && 'import', saveViewBtn() && 'save view', !st.scope && SERVER.on && 'report']) }))}${!n && st.scope ? html`<span class="grow"></span>${rawHtml(scopeActs(list, true))}` : ''}${rawHtml(tableBulkBar(list, n))}`;
   if (colOpen) $('#colMenu .menubox').showPopover();
   bindScopeActs(list);
   const cp = $('#colPick'); if (cp) cp.ontoggle = () => { colPickOpen = cp.open; };
   $('#toolbar').querySelectorAll('[data-colpreset]').forEach(b => b.onclick = () => {
     const shown = COL_PRESETS[b.dataset.colpreset][1];
+    /* Like the List: the description under the name, as the List showed it; another set leaves it as it is. */
+    if (b.dataset.colpreset === 'list') setPref('ni-name-desc', true);
     setHiddenCols(tableCols().filter(c => !c.fixed && !shown.includes(c.k)).map(c => c.k));
     /* A set is a whole choice: the menu closes on it, so the table (and a selection bar under it) shows. */
     $('#colMenu .menubox').hidePopover(); renderTable();
@@ -214,6 +243,13 @@ export function renderTable(){
     setHiddenCols(c.checked ? hidden.filter(x => x !== k) : [...hidden, k]);
     renderTable();
   });
+  const cd = /** @type {HTMLInputElement|null} */ ($('#colDesc')); if (cd) cd.onchange = () => { setPref('ni-name-desc', cd.checked); renderTable(); };
+  $('#toolbar').querySelectorAll('[data-rows]').forEach(b => b.onclick = () => { setPref('ni-rows-comfy', /** @type {HTMLElement} */ (b).dataset.rows === 'comfy'); renderTable(); });
+  const cfind = /** @type {HTMLInputElement|null} */ ($('#colFind'));
+  if (cfind) cfind.oninput = () => { const q = cfind.value.trim().toLowerCase();
+    $('#toolbar').querySelectorAll('.colpick-i').forEach(l => { /** @type {HTMLElement} */ (l).hidden = !!q && !String(/** @type {HTMLElement} */ (l).dataset.colname).includes(q); });
+    $('#toolbar').querySelectorAll('.colgrp').forEach(g => { /** @type {HTMLElement} */ (g).hidden = !g.querySelector('.colpick-i:not([hidden])'); }); };
+  const ftb = $('#fltBtn'); if (ftb) ftb.onclick = () => { setPref('ni-tbl-filters', !filterRow()); renderTable(); if (filterRow()) /** @type {HTMLElement|null} */ ($('#view table.grid tr.fr input'))?.focus(); else $('#fltBtn')?.focus(); };
   $('#csvBtn').onclick = () => { $('#csvMenu .menubox').hidePopover(); exportCsv(list, null, fileName()); };
   /* The columns in the order they are shown (moved by their heading too), each cell's text as it is seen. */
   const shownRows = () => {
@@ -275,7 +311,7 @@ export function renderTable(){
     }
   }
   /* A cell's text as data: marks beside the value (Edited, the source badges) are not part of it. */
-  const textOf = html => html.replace(/<span class="mk\b[^"]*"[^>]*>[^<]*<\/span>/g, '').replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, m => ({'&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'"})[m]).trim();
+  const textOf = html => html.replace(/<span class="mk\b[^"]*"[^>]*>[^<]*<\/span>/g, '').replace(/<small class="n-desc"[^>]*>[^<]*<\/small>/g, '').replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, m => ({'&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'"})[m]).trim();
   const colOf = ci => shown[ci - 1];
   const byCols = arr => { for (const [ci, q] of Object.entries(tv.filters || {})) { const c = colOf(+ci), want = String(q || '').trim().toLowerCase(); if (c && want) arr = arr.filter(o => textOf(c.cell(o, idx)).toLowerCase().includes(want)); } return arr; };
   /* The sidebar's counts take the column filters in too (facetPool). */
@@ -315,7 +351,7 @@ export function renderTable(){
       return String(html`<tr class="tgrp${closed ? ' shut' : ''}"><td colspan="${shown.length + 1}"><button type="button" class="grphdr" data-tgrp="${g}" aria-expanded="${String(!closed)}">${g} <span class="muted">${items.length}</span></button></td></tr>`) + (closed ? '' : items.map(rowHtml).join('')); }).join('');
   }
   const cf = !!colsSig, hintTop = retiredHintHtml(false, retiredHere.length, cf);
-  $('#view').innerHTML = html`${list.length ? rawHtml(hintTop) : ''}<div class="gridwrap"><table class="grid" data-data="1"><thead><tr>
+  $('#view').innerHTML = html`${list.length ? rawHtml(hintTop) : ''}<div class="gridwrap"><table class="grid${filterRow() || colsFiltered() ? '' : ' nofr'}${rowsComfy() ? ' comfy' : ''}${nameDesc() ? ' ndesc' : ''}" data-data="1"><thead><tr>
     <th data-w="52" data-pin="1" class="selcol"><input type="checkbox" id="selAll" aria-label="Select all shown rows" style="height:auto"></th>
     ${shown.map(c => html`<th data-ck="${c.k}" data-w="${c.w || 140}"${c.k === 'code' || c.k === 'name' ? html` data-pin="1"` : ''}>${c.label}</th>`)}</tr></thead><tbody>
     ${rawHtml(tbodyHtml)}

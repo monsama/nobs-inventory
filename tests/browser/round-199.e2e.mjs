@@ -26,7 +26,7 @@ const go = (p, t, x = {}) => p.evaluate(async ([t, x]) => { const c = await impo
 const typeOf = (p, id) => p.evaluate(async id => (await import('/js/01-core.js')).byId(id).type, id);
 try {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 800 } });
-  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); } catch { /* none */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });
   const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
   await p.goto(base); await p.waitForSelector('#lgUser'); await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk'); await p.waitForSelector('#cards .lrow');
 

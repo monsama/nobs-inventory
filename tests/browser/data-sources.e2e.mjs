@@ -29,7 +29,7 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 const errors = [];
 try {
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 900 } });
-  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); } catch { /* none */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });
   const p = await ctx.newPage();
   /* The field-by-field table is under Advanced: opened once, it stays open while Settings is. */
   const openAdv = async () => { await p.waitForSelector('#dsAdv'); if (!(await p.$eval('#dsAdv', d => d.open))) await p.click('#dsAdv > summary'); await p.waitForSelector('.ds-matrix', { state: 'visible' }); };

@@ -30,7 +30,7 @@ const wait = (check, ms = 8000) => eventually(check, ms);
 const obj = id => loadState(db).objs.find(o => o.id === id);
 try {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 }, acceptDownloads: true });
-  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); } catch { /* none */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });
   const p = await ctx.newPage();
   p.on('pageerror', e => errors.push(e.message));
   // the sign-in says why Microsoft's sign-in did not let someone in; no Microsoft button while it is off

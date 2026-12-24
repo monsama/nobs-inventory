@@ -21,7 +21,7 @@ const server = await new Promise(r => { const x = createApp({ db }).listen(0, '1
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, args: ['--no-sandbox'] });
 try {
   const lctx = await browser.newContext({ viewport: { width: 1500, height: 900 } });
-  await lctx.addInitScript(() => { try { localStorage.setItem('ni-list-view', '1'); } catch { /* none */ } });   /* the List, not the Table, on a wide screen */
+  await lctx.addInitScript(() => { try { localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });   /* the List, not the Table, on a wide screen */
   const p = await lctx.newPage();
   await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForSelector('#lgUser');
   await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk');
