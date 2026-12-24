@@ -3224,4 +3224,6 @@ button.chip.chip-q .i{width:14px;height:14px;flex:none}
 .ds-now{margin:0;padding:8px 12px 10px;font-size:13px;color:var(--muted)}.ds-now b{color:var(--fg)}
 td.t-chips .chip,td.t-chips .c-st{vertical-align:middle;margin:1px 4px 1px 0}td.t-chips{white-space:normal}
 tr.tgrp>td{padding:0;background:var(--hover)}tr.tgrp .grphdr{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none;padding:6px 10px;min-height:0;font-weight:600;cursor:pointer}tr.tgrp .grphdr::before{content:'▾';display:inline-block;width:14px;color:var(--muted)}tr.tgrp.shut .grphdr::before{content:'▸'}
-table.grid td.t-chips .st-ico{width:18px;height:18px}table.grid td.t-chips .st-ico .i{width:12px;height:12px}table.grid td.t-chips .chip,table.grid td.t-chips .c-st{margin:0 4px 0 0;line-height:16px}
+table.grid td.t-chips .st-ico{width:18px;height:18px}table.grid td.t-chips .st-ico .i{width:12px;height:12px}table.grid td.t-chips .chip,table.grid td.t-chips .c-st{margin:0 4px 0 0}
+table.grid td.t-chips{white-space:normal;overflow:visible;text-overflow:clip}
+table.grid td.t-chips .chip.compl-ico{display:inline-flex;align-items:center;justify-content:center;line-height:1}table.grid td.t-chips .chip.compl-ico .i{display:block;margin:0;flex:none}

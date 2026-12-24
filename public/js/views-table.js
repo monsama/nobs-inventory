@@ -29,7 +29,7 @@ export const TABLE_COLS = [
   {k:'code', w:100, label:'Code', cell: o => String(html`<td class="code">${o.code}</td>`)},
   /* The name opens the device, from the keyboard too (Tab to it, Enter): one stop per row, not the whole row as well. */
   {k:'name', w:200, label:'Name', fixed: true, cell: o => String(html`<td class="n"><a class="link rowopen" data-open="${o.id}"><b>${o.name}</b></a>${rawHtml(markHtml(o))}</td>`)},
-  {k:'type', w:150, label:'Type', cell: o => String(html`<td><span class="tdot">${isAdmin() && !o.review ? html`<span class="drag-type" draggable="true" data-dragid="${o.id}" title="${`Drag onto a type on the left to change it`}">${rawHtml(tico(o.type, 'tico xs'))}</span>` : rawHtml(tico(o.type, 'tico xs'))}${typeText(o)}</span></td>`)},   /* the type's icon, as in the List */
+  {k:'type', w:120, label:'Type', cell: o => String(html`<td><span class="tdot">${isAdmin() && !o.review ? html`<span class="drag-type" draggable="true" data-dragid="${o.id}" title="${`Drag onto a type on the left to change it`}">${rawHtml(tico(o.type, 'tico xs'))}</span>` : rawHtml(tico(o.type, 'tico xs'))}${typeText(o)}</span></td>`)},   /* the type's icon, as in the List */
   /* A server's Kind (virtual, physical, not known); empty for the other types. */
   {k:'kind', w:140, label:'Kind', cell: o => String(html`<td>${o.type === 'server' ? SRV_KIND_TEXT[kindOf(o)] : ''}</td>`)},
   /* The host a virtual machine runs on. */
@@ -67,9 +67,9 @@ export const TABLE_COLS = [
   {k:'resp', w:200, label:'Responsible', cell: o => String(html`<td>${respText(o)}</td>`)},
   /* The date first, so the column sorts by it. */
   /* As the List shows them: the type's detail, and the notes (state icons and chips, with their cards). */
-  {k:'detail', w:180, label:'Detail', cell: (o, idx) => String(html`<td class="t-det">${rawHtml(detailHtml(o, idx))}</td>`)},
-  {k:'chips', w:150, label:'Notes', cell: (o, idx) => String(html`<td class="t-chips">${rawHtml(notesHtml(o, idx))}</td>`)},
-  {k:'seen', w:190, label:'Last seen', cell: o => { const s = lastSeenOf(o); return String(html`<td>${s ? html`<span class="${s.days > GRAPH_STALE_DAYS ? 'wty soon' : ''}" title="Last seen ${s.at} by ${s.src}">${dayText(s.day)}</span> <span class="muted">· ${s.src}</span>` : ''}</td>`); }},
+  {k:'detail', w:170, label:'Detail', cell: (o, idx) => String(html`<td class="t-det">${rawHtml(detailHtml(o, idx))}</td>`)},
+  {k:'chips', w:190, label:'Notes', cell: (o, idx) => String(html`<td class="t-chips">${rawHtml(notesHtml(o, idx))}</td>`)},
+  {k:'seen', w:150, label:'Last seen', cell: o => { const s = lastSeenOf(o); return String(html`<td>${s ? html`<span class="${s.days > GRAPH_STALE_DAYS ? 'wty soon' : ''}" title="Last seen ${s.at} by ${s.src}">${dayText(s.day)}</span> <span class="muted">· ${s.src}</span>` : ''}</td>`); }},
   /* The sources that no longer list it, or every one it was in. */
   {k:'gone', w:200, label:'Gone from', cell: o => { const all = o.status === 'retired' ? [] : sourcesOf(o), g = all.filter(x => x.gone);
     return String(html`<td>${g.length ? html`<span class="wty soon" title="${g.map(x => `${x.name}: ${x.when}`).join('\n')}">${g.length === all.length && all.length > 1 ? 'All: ' : ''}${g.map(x => x.name).join(', ')}</span>` : ''}</td>`); }},
