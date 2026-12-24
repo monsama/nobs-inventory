@@ -95,7 +95,9 @@ try {
   // 5. Data quality: no responsible is a tip, not a gap
   await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.person = null; c.st.tab = 'overview'; (await import('/js/07-render.js')).view(); });
   await p.waitForSelector('#ovQuality');
-  assert.match(await p.textContent('#ovQuality'), /No responsible · a tip\s*Not counted in the score/);
+  await p.evaluate(() => document.querySelectorAll('#ovQuality details').forEach(d => { d.open = true; }));
+  assert.match(await p.textContent('#ovQuality [data-ovq="noresp"]'), /No responsible\s*tip/);
+  assert.match(await p.getAttribute('#ovQuality [data-ovq="noresp"]', 'title'), /^A tip, not counted in the score/);
   assert.doesNotMatch(await p.textContent('#ovQuality .hdr'), /0 of/);
 
   // 6. the search at the top: lifetimes and the password, kept outside Settings
