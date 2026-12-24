@@ -89,7 +89,7 @@ function renderSwitches(all){
     };
     const card = o => {
       const n = portTotal(o), u = used(o), ups = GEAR_T.includes(o.type) ? rels.filter(r => r.from === o.id && GEAR_T.includes((byId(r.to) || {}).type) && !isAttached(r.kind)) : [];
-      return html`<button type="button" class="sw-card${o.status === 'retired' ? ' is-retired' : ''}" data-swgo="${o.id}"><span class="sw-ct">${rawHtml(tico(o.type, 'tico sm'))}<b class="mono">${o.name}</b><span class="muted sw-model">${o.model || ''}</span><span class="muted sw-place">${placeOf(o)}</span></span>
+      return html`<button type="button" class="sw-card${o.status === 'retired' ? ' is-retired' : ''}" data-swgo="${o.id}"><span class="sw-ct">${rawHtml(tico(o.type, 'tico sm'))}<b class="sw-n">${o.name}</b><span class="muted sw-model">${o.model || ''}</span><span class="muted sw-place">${placeOf(o)}</span></span>
         ${n ? html`${mini(o)}<span class="sw-meter" aria-hidden="true"><i style="width:${Math.round(u / Math.max(1, n) * 100)}%"></i></span>` : ''}
         <span class="sw-foot"><span>${n ? `${u} of ${n} in use` : 'No ports set up yet'}</span>${ups.map(r => html`<span class="chip">uplink to ${byId(r.to).name}${r.port != null ? ' · ' + pfxOf(byId(r.to)) + r.port : ''}</span>`)}${o.status === 'retired' ? html`<span class="chip warn">retired</span>` : ''}<span class="sw-go">Ports →</span></span></button>`;
     };
