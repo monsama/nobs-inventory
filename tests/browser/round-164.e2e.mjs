@@ -44,6 +44,7 @@ try {
 
   // the Overview: two data quality items, which open the devices in the Table with the AD location column's words
   await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.tab = 'overview'; (await import('/js/07-render.js')).view(); });
+  await p.waitForSelector('#ovQuality'); await p.evaluate(() => document.querySelectorAll('#ovQuality details').forEach(d => { d.open = true; }));   /* Show all */
   await p.waitForSelector('[data-ovq="locnew"]');
   assert.match(await p.textContent('[data-ovq="locnew"]'), /^3/);
   assert.match(await p.textContent('[data-ovq="locdiff"]'), /^1/);

@@ -301,7 +301,12 @@ export function renderSetSources(){
   /* Three common setups, each one click (with the preview and Undo); the one the fields follow now is marked. */
   const same = (a, b) => JSON.stringify(a || {}) === JSON.stringify(b || {});
   const presetNow = custom ? ['ls', 'graph', 'fill'].find(p => { const n = presetOf(p); return same(n.fieldOrder, st.fieldOrder) && same(n.fieldMode, st.fieldMode); }) : '';
-  const presets = edit ? html`<div class="ds-presets"><span class="muted">Quick setup:</span>${Object.entries(PRESETS).map(([k, [l, tip]]) => html`<button type="button" data-dspreset="${k}" title="${tip}" aria-pressed="${String(presetNow === k)}" class="${presetNow === k ? 'on' : ''}">${l}</button>`)}</div>` : '';
+  /* What is set now, in one line: a quick setup, the defaults, or fields set one by one (then Advanced has them). */
+  const nCustom = new Set([...Object.keys(st.fieldOrder || {}), ...Object.keys(st.fieldMode || {}), ...ORDER_FIELDS.filter(k => newestWins(st, k) !== NEWEST_DEFAULT.includes(k))]).size;
+  const nowText = presetNow ? html`<b>${PRESETS[presetNow][0]}</b>: ${PRESETS[presetNow][1]}.`
+    : custom ? html`<b>Set field by field</b>: ${nCustom} ${nCustom === 1 ? 'field differs' : 'fields differ'} from the defaults, listed under Advanced.`
+    : html`<b>The defaults</b>: Lansweeper first where it reports a field, then Entra & Intune, then AD; the operating system takes the newest value.`;
+  const presets = html`<p class="ds-now">Now: ${nowText}</p>${edit ? html`<div class="ds-presets"><span class="muted">Quick setup:</span>${Object.entries(PRESETS).map(([k, [l, tip]]) => html`<button type="button" data-dspreset="${k}" title="${tip}" aria-pressed="${String(presetNow === k)}" class="${presetNow === k ? 'on' : ''}">${l}</button>`)}</div>` : ''}`;
   const nSet = new Set([...Object.keys(st.fieldOrder || {}), ...Object.keys(st.fieldMode || {}), ...ORDER_FIELDS.filter(newestSet)]).size;
   const reset = edit && custom ? html`<div class="ds-foot"><span class="muted">${nSet} field${nSet === 1 ? '' : 's'} set here (Custom)</span><button type="button" id="dsReset">Back to the defaults</button></div>` : '';
   const extras = Object.entries(SOURCE_EXTRAS).map(([src, list]) => html`<div class="ds-card${on[src] ? '' : ' off'}"><div class="ds-head"><b>${SOURCE_LABEL[src]}</b></div>

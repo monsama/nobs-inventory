@@ -41,6 +41,7 @@ try {
 
   // a VM on a retired host: one data quality item
   await view({ tab: 'overview' });
+  await p.waitForSelector('#ovQuality'); await p.evaluate(() => document.querySelectorAll('#ovQuality details').forEach(d => { d.open = true; }));   /* Show all */
   await p.waitForSelector('[data-ovq="hostgone"]');
   assert.match(await p.textContent('[data-ovq="hostgone"]'), /^1/);
 
