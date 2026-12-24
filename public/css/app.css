@@ -3267,3 +3267,11 @@ table.grid td.n .n-desc{display:block;font-size:12px;color:var(--muted);font-wei
   .lrow .c-ip{color:var(--muted)}
 }
 .lrow .c-desc .mono{font-family:inherit;font-size:12px;letter-spacing:0}
+
+/* A row's state icons (in stock, warranty ended, gone), round like the type icon, packed from the left of the column. */
+@media (min-width:761px){
+  .lrow .st-ico{width:24px;height:24px;border-radius:50%}
+  .lrow .st-ico .i{width:13px;height:13px}
+  .lrow .c-chips{gap:6px}
+  .lrow .c-chips .chip.compl-ico{width:24px;height:24px;border-radius:50%}
+}

@@ -155,9 +155,10 @@ function stateIcons(o){
   const gone = GONE_FILTERS.all[1](o) ? goneFrom(o) : [];
   /* Nothing to say: no cell at all, so the row stays as short as it can (on a phone the chips take a line of their own). */
   if (!hasSt && !hasW && !gone.length) return '';
-  const st = hasSt ? stIcon(o.status === 'retired' ? 'retired' : 'stock', o.status, s.label, s.label) : html`<span class="st-ico"></span>`;
-  const w = hasW ? stIcon('wty', 'wty-ended', `Warranty ended on ${dayText(o.warranty)}`, 'Warranty ended') : html`<span class="st-ico"></span>`;
-  const g = gone.length ? stIcon('gone', 'gone', `No longer in any source: ${gone.map(x => `${x.name} (${x.when})`).join(', ')}`, 'Gone from every source') : html`<span class="st-ico"></span>`;
+  /* Side by side from the left of the column, without gaps: every row's icons start in the same place. */
+  const st = hasSt ? stIcon(o.status === 'retired' ? 'retired' : 'stock', o.status, s.label, s.label) : '';
+  const w = hasW ? stIcon('wty', 'wty-ended', `Warranty ended on ${dayText(o.warranty)}`, 'Warranty ended') : '';
+  const g = gone.length ? stIcon('gone', 'gone', `No longer in any source: ${gone.map(x => `${x.name} (${x.when})`).join(', ')}`, 'Gone from every source') : '';
   return html`<span class="c-st">${st}${w}${g}</span>`;
 }
 /* A print queue: a page in a tray, as the chip of a printer's queues and in their card. */

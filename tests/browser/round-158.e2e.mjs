@@ -43,12 +43,12 @@ try {
   const heights = await p.$$eval('#cards .lrow', rs => rs.map(r => r.clientHeight));
   assert.equal(new Set(heights).size, 1, 'every row as tall: ' + heights.join(', '));
 
-  // the state as icons in fixed places, named
+  // the state as icons, named, side by side from the same left edge in every row
   assert.equal(await p.getAttribute(`${row('b')} .st-ico.stock`, 'aria-label'), 'In stock');
   assert.match(await p.getAttribute(`${row('d')} .st-ico.wty-ended`, 'aria-label'), /Warranty ended on/);
   assert.equal(await p.locator(`${row('a')} .st-ico[role=img]`).count(), 0, 'In use and in warranty: no icon');
   const xOf = sel => p.$eval(sel, el => Math.round(el.getBoundingClientRect().left));
-  assert.equal(await xOf(`${row('c')} .st-ico.wty-ended`), await xOf(`${row('d')} .st-ico.wty-ended`), 'the warranty icon in the same place with or without a status');
+  assert.equal(await xOf(`${row('b')} .c-st .st-ico`), await xOf(`${row('d')} .c-st .st-ico`), 'the first icon of each row in the same place');
   assert.equal(await p.locator('#cards .chip', { hasText: /Warranty ended|In stock/ }).count(), 0, 'no word chips any more');
   assert.equal(await p.$eval(`${row('a')} .c-chips`, el => el.innerHTML.trim()), '', 'nothing to say: no state cell (on a phone no empty line)');
 
