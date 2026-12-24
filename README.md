@@ -9,7 +9,7 @@ Inventory for PCs, servers, storage, phones, network gear, PLCs, patch panels an
 
 Each version is a tag (`v0.2.0`) with a downloadable archive and checksum on the GitHub releases page, and a Docker image `ghcr.io/monsama/nobs-inventory:<version>`. The install pulls that image; it builds from source only if the pull fails.
 
-To release, raise the version on main (`npm run bump 0.9.7`), then either push the tag with `scripts/release.sh 0.9.7`, or run the **release** workflow by hand on main (Actions → release → Run workflow): it tags the version in `VERSION` and publishes it. A version that is already tagged is refused.
+To release, raise the version in a pull request (`npm run bump 0.9.7`) and merge it: a merge to main that changes `VERSION` starts the **release** workflow, which tags the version and publishes it. It skips the unit tests when the pull request's CI already passed on the same files. `scripts/release.sh 0.9.7` does the same from a local main, and the workflow can still be run by hand (Actions → release → Run workflow). A version that is already tagged is refused.
 
 ## Set up
 

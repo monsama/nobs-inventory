@@ -1,12 +1,15 @@
 name: release
 
-# Runs on a version tag such as v0.2.0, or by hand (Actions -> release -> Run workflow) on main, which tags the
-# version in the VERSION file first. Tests must pass first. Then it publishes:
+# Runs when a merge to main changes the VERSION file (a release pull request), on a version tag such as v0.2.0, or by
+# hand (Actions -> release -> Run workflow) on main. On main it tags the version in the VERSION file itself. Tests must
+# pass first. Then it publishes:
 #  - a downloadable archive with a checksum, attached to the GitHub release
 #  - the Docker image ghcr.io/<owner>/nobs-inventory:<version>
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: [VERSION]
   workflow_dispatch:
 
 # Read only by default; only the publishing job may write (tags, the release, the image).
@@ -23,17 +26,46 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # By hand, only main is released: a release from another branch would publish code that is not on main.
-    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      # To find the pull request this commit was merged from, and the results of its CI.
+      pull-requests: read
+      checks: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # Merged from a pull request whose CI passed on the very same files (its last commit has the same tree as this
+      # one): those tests are not run a second time. Anything else (a tag, no pull request, other files, a check that did
+      # not pass, a lookup that fails) runs the unit tests below.
+      - name: Tested already as its pull request
+        id: pr
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tested=false
+          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[] | select(.merged_at != null)][0].head.sha // ""' || true)"
+          if [ -n "$head" ] && git fetch -q --depth=1 origin "$head" && [ "$(git rev-parse "$head^{tree}")" = "$(git rev-parse 'HEAD^{tree}')" ]; then
+            runs="$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/check-runs?per_page=100" --jq '[.check_runs[] | select(.app.slug == "github-actions")]' || echo '[]')"
+            all="$(echo "$runs" | jq 'length')"
+            bad="$(echo "$runs" | jq '[.[] | select(.conclusion != "success" and .conclusion != "skipped")] | length')"
+            if [ "$all" -gt 0 ] && [ "$bad" = 0 ]; then tested=true; fi
+            echo "Pull request head $head: $all checks, $bad not passed."
+          fi
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        if: steps.pr.outputs.tested != 'true'
         with:
           node-version: 26
           cache: npm
       # A dropped connection to the npm registry (ECONNRESET) is tried once more before the job fails.
-      - run: npm ci || (sleep 15 && npm ci)
+      - if: steps.pr.outputs.tested != 'true'
+        run: npm ci || (sleep 15 && npm ci)
       # The unit tests gate the release. The browser tests run in CI on every push to main, so they are not repeated here.
-      - run: npm test
+      - if: steps.pr.outputs.tested != 'true'
+        run: npm test
 
   publish:
     needs: test
@@ -53,14 +85,14 @@ jobs:
         id: v
         run: |
           v="$(cat VERSION)"
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then
             [ "${GITHUB_REF_NAME#v}" = "$v" ] || { echo "Tag $GITHUB_REF_NAME does not match VERSION $v"; exit 1; }
           fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
-      # Run by hand: a version that is already tagged is refused, so a release is never published twice. Checked first;
-      # the tag itself is set only once the image is scanned and pushed.
+      # From main (a merge or by hand): a version that is already tagged is refused, so a release is never published
+      # twice. Checked first; the tag itself is set only once the image is scanned and pushed.
       - name: The version is not released yet
-        if: github.event_name == 'workflow_dispatch'
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         run: |
           t="v${{ steps.v.outputs.version }}"
           if git ls-remote --exit-code --tags origin "refs/tags/$t" > /dev/null; then echo "$t is already released. Raise VERSION first."; exit 1; fi
@@ -104,7 +136,7 @@ jobs:
       - name: Push the scanned image
         run: docker push "ghcr.io/${{ github.repository }}:${{ steps.v.outputs.version }}"
       - name: Tag the version
-        if: github.event_name == 'workflow_dispatch'
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         run: |
           t="v${{ steps.v.outputs.version }}"
           git tag "$t" "$GITHUB_SHA" && git push origin "$t"
