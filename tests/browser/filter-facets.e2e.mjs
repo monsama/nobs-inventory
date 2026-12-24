@@ -83,11 +83,11 @@ try {
   await p.waitForSelector('table.grid thead');
   await p.evaluate(async () => { const t = await import('/js/06-topbar.js'); const tv = t.TBL['view:table:0']; const cols = [...document.querySelectorAll('table.grid thead tr:first-child th')].map(th => th.textContent.trim());
     const ci = cols.findIndex(x => /^Name/.test(x)); tv.filters = { [ci]: 'NB' }; t.saveTBL(); (await import('/js/07-render.js')).render(); });
-  await until(p, () => /Column Name: “NB”/.test(document.querySelector('#fbar').textContent));
+  await until(p, () => /Name: “NB”/.test(document.querySelector('#fbar').textContent));
   await until(p, () => document.querySelector('#typeList [data-type="pc"] .cnt').textContent.trim() === '0');
   assert.equal(await count('#typeList [data-type="notebook"]'), '3');
   await p.click('#fbar .fchip[data-fx^="col:"]');
-  await until(p, () => !/Column Name/.test(document.querySelector('#fbar').textContent));
+  await until(p, () => !/Name: “NB”/.test(document.querySelector('#fbar').textContent));
   await until(p, () => document.querySelector('#typeList [data-type="pc"] .cnt').textContent.trim() === '3');
   // a double-click on a type: only that type, every other filter off
   await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.tab = 'cards'; c.st.status = 'stock'; c.st.loc = 'Bern / EG'; (await import('/js/07-render.js')).render(); });

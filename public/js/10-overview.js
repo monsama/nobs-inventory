@@ -109,7 +109,7 @@ export function renderOverview(){
      means is its tooltip, so the box stays short. */
   qRows.sort((a, b) => Number(a.tip) - Number(b.tip) || b.n - a.n);
   const qShown = qRows.slice(0, 4), qMore = qRows.slice(4);
-  const qRow = r => html`<button class="ov-row" data-ovq="${r.key}" title="${(r.tip ? 'A tip, not counted in the score. ' : '') + r.hint}"><span class="chip ${r.tip ? 'info' : 'warn'}">${compact(r.n)}</span><span><b>${r.label}${r.tip ? html` <span class="ov-tip">tip</span>` : ''}</b></span></button>`;
+  const qRow = r => html`<button class="ov-row" data-ovq="${r.key}" title="${(r.tip ? 'A tip, not counted in the score. ' : '') + r.hint}"><span class="chip ${r.tip ? 'info' : 'warn'}">${compact(r.n)}</span><span><b>${r.label}${r.tip ? html` <span class="ov-tip">tip</span>` : ''}</b><small class="ov-qhint">${r.hint}</small></span></button>`;
   /* Print queues and printers the computers use, or AD lists, that no printer here stands for. */
   const prnLoose = unlinked().length;
   const qPct = live.length ? Math.round(complete / live.length * 100) : 100;

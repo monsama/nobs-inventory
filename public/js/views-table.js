@@ -68,8 +68,8 @@ export const TABLE_COLS = [
   {k:'resp', w:200, label:'Responsible', cell: o => String(html`<td>${respText(o)}</td>`)},
   /* The date first, so the column sorts by it. */
   /* As the List shows them: the type's detail, and the notes (state icons and chips, with their cards). */
-  {k:'detail', w:170, label:'Detail', cell: (o, idx) => String(html`<td class="t-det">${rawHtml(detailHtml(o, idx))}</td>`)},
-  {k:'chips', w:190, label:'Notes', cell: (o, idx) => String(html`<td class="t-chips">${rawHtml(notesHtml(o, idx))}</td>`)},
+  {k:'detail', w:0, label:'Detail', cell: (o, idx) => String(html`<td class="t-det">${rawHtml(detailHtml(o, idx))}</td>`)},
+  {k:'chips', w:0, label:'Notes', cell: (o, idx) => String(html`<td class="t-chips">${rawHtml(notesHtml(o, idx))}</td>`)},
   {k:'seen', w:150, label:'Last seen', cell: o => { const s = lastSeenOf(o); return String(html`<td>${s ? html`<span class="${s.days > GRAPH_STALE_DAYS ? 'wty soon' : ''}" title="Last seen ${s.at} by ${s.src}">${dayText(s.day)}</span> <span class="muted">· ${s.src}</span>` : ''}</td>`); }},
   /* The sources that no longer list it, or every one it was in. */
   {k:'gone', w:200, label:'Gone from', cell: o => { const all = o.status === 'retired' ? [] : sourcesOf(o), g = all.filter(x => x.gone);
@@ -226,7 +226,7 @@ export function renderTable(){
   const n = st.bulk.size;
   const impCsv = isAdmin() && !st.scope, impPatch = isAdmin() && objs.some(o => o.type === 'patch');
   $('#toolbar').innerHTML = html`<span class="muted" id="tblCount">${listCountShown(list.length, listTotal())}</span><span class="tbsep"></span>
-    ${rawHtml(columnsMenu())}<button type="button" id="fltBtn" class="${filterRow() || colsFiltered() ? 'on' : ''}" aria-pressed="${String(filterRow() || colsFiltered())}" ${colsFiltered() && !filterRow() ? 'disabled' : ''} title="${colsFiltered() && !filterRow() ? 'A column filters: its box stays shown while it does (the chip above takes it off)' : 'A filter box under each heading, to narrow a column by its text'}">Filter</button><span class="tb-grp"><label class="muted" for="tgrp">Group by</label><select id="tgrp"><option value="none">Nothing</option><option value="type">Type</option><option value="loc">Location</option><option value="user">User</option></select></span><span id="tblRetired">${rawHtml(retiredSwitchHtml())}</span>${rawHtml(menuHtml(MORE_DOTS, String(html`${SERVER.on ? html`<button type="button" id="xlsxShown">Excel<span class="muted">, the columns shown</span></button>` : ''}<button type="button" id="csvShown">CSV<span class="muted">, the columns shown</span></button><button type="button" id="csvBtn">CSV, all fields<span class="muted">, to import again</span></button><hr class="msep">${rawHtml(printItems())}${impCsv || impPatch ? html`<hr class="msep">` : ''}${impCsv ? html`<button type="button" id="csvImp">Import CSV…</button>` : ''}${impPatch ? html`<button type="button" id="patchImp" title="Outlets and patch cords of patch panels, from a CSV file">Import patch list…</button>` : ''}${saveViewBtn() || (!st.scope && SERVER.on) ? html`<hr class="msep">` : ''}${rawHtml(saveViewBtn())}${st.scope || !SERVER.on ? '' : html`<button type="button" id="rpBtn" title="The inventory or lifecycle report, of the devices listed here if filtered">Report…</button>`}`), { id: 'csvMenu', cls: 'tb-more', btn: moreBtnAttrs(['export', 'print', (impCsv || impPatch) && 'import', saveViewBtn() && 'save view', !st.scope && SERVER.on && 'report']) }))}${!n && st.scope ? html`<span class="grow"></span>${rawHtml(scopeActs(list, true))}` : ''}${rawHtml(tableBulkBar(list, n))}`;
+    ${rawHtml(columnsMenu())}<button type="button" id="fltBtn" class="${filterRow() ? 'on' : ''}" aria-pressed="${String(filterRow())}" title="A filter box under each heading, to narrow a column by its text">Filter</button><span class="tb-grp"><label class="muted" for="tgrp">Group by</label><select id="tgrp"><option value="none">Nothing</option><option value="type">Type</option><option value="loc">Location</option><option value="user">User</option></select></span><span id="tblRetired">${rawHtml(retiredSwitchHtml())}</span>${rawHtml(menuHtml(MORE_DOTS, String(html`${SERVER.on ? html`<button type="button" id="xlsxShown">Excel<span class="muted">, the columns shown</span></button>` : ''}<button type="button" id="csvShown">CSV<span class="muted">, the columns shown</span></button><button type="button" id="csvBtn">CSV, all fields<span class="muted">, to import again</span></button><hr class="msep">${rawHtml(printItems())}${impCsv || impPatch ? html`<hr class="msep">` : ''}${impCsv ? html`<button type="button" id="csvImp">Import CSV…</button>` : ''}${impPatch ? html`<button type="button" id="patchImp" title="Outlets and patch cords of patch panels, from a CSV file">Import patch list…</button>` : ''}${saveViewBtn() || (!st.scope && SERVER.on) ? html`<hr class="msep">` : ''}${rawHtml(saveViewBtn())}${st.scope || !SERVER.on ? '' : html`<button type="button" id="rpBtn" title="The inventory or lifecycle report, of the devices listed here if filtered">Report…</button>`}`), { id: 'csvMenu', cls: 'tb-more', btn: moreBtnAttrs(['export', 'print', (impCsv || impPatch) && 'import', saveViewBtn() && 'save view', !st.scope && SERVER.on && 'report']) }))}${!n && st.scope ? html`<span class="grow"></span>${rawHtml(scopeActs(list, true))}` : ''}${rawHtml(tableBulkBar(list, n))}`;
   if (colOpen) $('#colMenu .menubox').showPopover();
   bindScopeActs(list);
   const cp = $('#colPick'); if (cp) cp.ontoggle = () => { colPickOpen = cp.open; };
@@ -238,18 +238,29 @@ export function renderTable(){
     /* A set is a whole choice: the menu closes on it, so the table (and a selection bar under it) shows. */
     $('#colMenu .menubox').hidePopover(); renderTable();
   });
+  /* A change in the Columns menu draws the table again with the menu as it was: open, the search typed, the focus on the
+     control just used. */
+  const keepMenu = sel => { const q = /** @type {HTMLInputElement|null} */ ($('#colFind'))?.value || '';
+    renderTable();
+    const f = /** @type {HTMLInputElement|null} */ ($('#colFind')); if (f && q){ f.value = q; f.dispatchEvent(new Event('input')); }
+    /** @type {HTMLElement|null} */ ($('#toolbar ' + sel))?.focus(); };
   $('#toolbar').querySelectorAll('[data-col]').forEach(c => c.onchange = () => {
     const k = c.dataset.col, hidden = hiddenCols();
     setHiddenCols(c.checked ? hidden.filter(x => x !== k) : [...hidden, k]);
-    renderTable();
+    keepMenu(`[data-col="${CSS.escape(k)}"]`);
   });
-  const cd = /** @type {HTMLInputElement|null} */ ($('#colDesc')); if (cd) cd.onchange = () => { setPref('ni-name-desc', cd.checked); renderTable(); };
-  $('#toolbar').querySelectorAll('[data-rows]').forEach(b => b.onclick = () => { setPref('ni-rows-comfy', /** @type {HTMLElement} */ (b).dataset.rows === 'comfy'); renderTable(); });
+  const cd = /** @type {HTMLInputElement|null} */ ($('#colDesc')); if (cd) cd.onchange = () => { setPref('ni-name-desc', cd.checked); keepMenu('#colDesc'); };
+  $('#toolbar').querySelectorAll('[data-rows]').forEach(b => b.onclick = () => { const r = /** @type {HTMLElement} */ (b).dataset.rows; setPref('ni-rows-comfy', r === 'comfy'); keepMenu(`[data-rows="${r}"]`); });
   const cfind = /** @type {HTMLInputElement|null} */ ($('#colFind'));
   if (cfind) cfind.oninput = () => { const q = cfind.value.trim().toLowerCase();
     $('#toolbar').querySelectorAll('.colpick-i').forEach(l => { /** @type {HTMLElement} */ (l).hidden = !!q && !String(/** @type {HTMLElement} */ (l).dataset.colname).includes(q); });
     $('#toolbar').querySelectorAll('.colgrp').forEach(g => { /** @type {HTMLElement} */ (g).hidden = !g.querySelector('.colpick-i:not([hidden])'); }); };
-  const ftb = $('#fltBtn'); if (ftb) ftb.onclick = () => { setPref('ni-tbl-filters', !filterRow()); renderTable(); if (filterRow()) /** @type {HTMLElement|null} */ ($('#view table.grid tr.fr input'))?.focus(); else $('#fltBtn')?.focus(); };
+  const ftb = $('#fltBtn'); if (ftb) ftb.onclick = () => {
+    const on = !filterRow(); setPref('ni-tbl-filters', on); renderTable();
+    /* The filter row is added once the table is in the page (setupTable): the focus goes there after it. */
+    requestAnimationFrame(() => { if (on) /** @type {HTMLElement|null} */ ($('#view table.grid tr.fr input'))?.focus(); else $('#fltBtn')?.focus(); });
+    if (!on && colsFiltered()) toast('A column filter is on, so its row stays shown. Take it off with its chip under the toolbar.');
+  };
   $('#csvBtn').onclick = () => { $('#csvMenu .menubox').hidePopover(); exportCsv(list, null, fileName()); };
   /* The columns in the order they are shown (moved by their heading too), each cell's text as it is seen. */
   const shownRows = () => {
@@ -316,7 +327,7 @@ export function renderTable(){
   const byCols = arr => { for (const [ci, q] of Object.entries(tv.filters || {})) { const c = colOf(+ci), want = String(q || '').trim().toLowerCase(); if (c && want) arr = arr.filter(o => textOf(c.cell(o, idx)).toLowerCase().includes(want)); } return arr; };
   /* The sidebar's counts take the column filters in too (facetPool). */
   setColsFilter(byCols);
-  setColChips(Object.entries(tv.filters || {}).map(([ci, q]) => [ci, (colOf(+ci) || {}).label || 'Column', String(q || '').trim()]).filter(([, , q]) => q).map(([ci, l, q]) => [ci, `Column ${l}`, q]));
+  setColChips(Object.entries(tv.filters || {}).map(([ci, q]) => [ci, (colOf(+ci) || {}).label || 'Column', String(q || '').trim()]).filter(([, , q]) => q).map(([ci, l, q]) => [ci, l, q]));
   /* Typing under a column draws only the Table: the counts on the left follow once the column filters change. */
   if ((st.retiredCols || '') !== sideColsSig){ sideColsSig = st.retiredCols || ''; queueMicrotask(renderSide); }
   const colsSig = st.retiredCols;
@@ -348,12 +359,12 @@ export function renderTable(){
     const groups = [...new Set(rowsOf.map(key))].sort((a, b) => none(a) ? 1 : none(b) ? -1 : a.localeCompare(b));
     st.groupsClosed ??= {};
     tbodyHtml = groups.map(g => { const closed = !!st.groupsClosed['t:' + grp + ':' + g], items = rowsOf.filter(o => key(o) === g);
-      return String(html`<tr class="tgrp${closed ? ' shut' : ''}"><td colspan="${shown.length + 1}"><button type="button" class="grphdr" data-tgrp="${g}" aria-expanded="${String(!closed)}">${g} <span class="muted">${items.length}</span></button></td></tr>`) + (closed ? '' : items.map(rowHtml).join('')); }).join('');
+      return String(html`<tr class="tgrp${closed ? ' shut' : ''}"><td colspan="${shown.length + 1}"><button type="button" class="grphdr" data-tgrp="${g}" aria-expanded="${String(!closed)}" aria-label="${`Group ${g}, ${items.length} ${items.length === 1 ? 'device' : 'devices'}`}">${g} <span class="muted">${items.length}</span></button></td></tr>`) + (closed ? '' : items.map(rowHtml).join('')); }).join('');
   }
   const cf = !!colsSig, hintTop = retiredHintHtml(false, retiredHere.length, cf);
   $('#view').innerHTML = html`${list.length ? rawHtml(hintTop) : ''}<div class="gridwrap"><table class="grid${filterRow() || colsFiltered() ? '' : ' nofr'}${rowsComfy() ? ' comfy' : ''}${nameDesc() ? ' ndesc' : ''}" data-data="1"><thead><tr>
     <th data-w="52" data-pin="1" class="selcol"><input type="checkbox" id="selAll" aria-label="Select all shown rows" style="height:auto"></th>
-    ${shown.map(c => html`<th data-ck="${c.k}" data-w="${c.w || 140}"${c.k === 'code' || c.k === 'name' ? html` data-pin="1"` : ''}>${c.label}</th>`)}</tr></thead><tbody>
+    ${shown.map(c => html`<th data-ck="${c.k}" data-w="${c.w ?? 140}"${c.k === 'code' || c.k === 'name' ? html` data-pin="1"` : ''}>${c.label}</th>`)}</tr></thead><tbody>
     ${rawHtml(tbodyHtml)}
     </tbody></table>${list.length ? '' : rawHtml(retiredHintHtml(true, retiredHere.length, cf) + hiddenHits())}${cut ? html`<div class="more-rows"><span class="muted">Showing the first ${SHOW_FIRST} of ${list.length} rows. Search or filter a column to narrow them down.</span><button id="tableAll">Show all ${list.length}</button></div>` : ''}</div>`;
   const ta = $('#tableAll'); if (ta) ta.onclick = () => { st.tableAll = viewSig(); renderTable(); };
