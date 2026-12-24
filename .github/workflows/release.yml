@@ -55,7 +55,7 @@ jobs:
             echo "Pull request head $head: $all checks, $bad not passed."
           fi
           echo "tested=$tested" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         if: steps.pr.outputs.tested != 'true'
         with:
           node-version: 26
