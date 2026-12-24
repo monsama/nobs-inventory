@@ -551,6 +551,8 @@ export function viewSwitch(){
   const queuesKnown = () => objs.some(o => Array.isArray(o.lsPrinters) && o.lsPrinters.length && o.status !== 'retired') || (Array.isArray(st.adPrintQueues) && st.adPrintQueues.length > 0);
   const m = TAB_GROUPS[g][1].filter(id => tabAllowed(id) && (id !== 'queues' || st.tab === 'queues' || queuesKnown()) && (id !== 'table' || st.tab === 'table')); if (m.length < 2) return;
   const tb = $('#toolbar'); if (!tb || tb.querySelector('.vswitch')) return;
+  /* The switch, then a separator, unless the toolbar already starts with one. */
+  if (!(tb.firstElementChild && tb.firstElementChild.classList.contains('tbsep'))) tb.insertAdjacentHTML('afterbegin', '<span class="tbsep"></span>');
   tb.insertAdjacentHTML('afterbegin', html`<span class="vswitch" role="group" aria-label="${TAB_GROUPS[g][0]}">${m.map(id => html`<button type="button" class="${id === st.tab ? 'on' : ''}" aria-pressed="${String(id === st.tab)}" data-vsw="${id}">${FIXED_TABS[id]}</button>`)}</span>`);
   tb.querySelectorAll('[data-vsw]').forEach(b => b.onclick = () => { flushSearch(); if (b.dataset.vsw !== st.tab){ st.tab = b.dataset.vsw; view(); } });
 }

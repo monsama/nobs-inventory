@@ -341,7 +341,8 @@ export function renderCardsBody(){
   let list = sortCards(filtered());
   const pool = scopePool().filter(notHiddenRetired);
   const count = listCountShown(list.length, listTotal());
-  $('#toolbar').innerHTML = html`${count ? html`<span class="muted">${count}</span>` : ''}<span class="tbsep"></span>
+  /* A separator only after something: a toolbar with no count and no view switch starts with Group by itself. */
+  $('#toolbar').innerHTML = html`${count ? html`<span class="muted">${count}</span><span class="tbsep"></span>` : ''}
     <span class="tb-grp"><label class="muted" for="grp">Group by</label><select id="grp"><option value="none">Nothing</option><option value="type">Type</option><option value="loc">Location</option><option value="user">User</option></select></span>
     <span class="tb-grp ph-only"><label class="muted" for="cardSortM">Sort by</label><select id="cardSortM">${[['', 'Default'], ...(st.scope ? PEND_HEADS : HEADS).filter(h => h[0]).flatMap(([k, l]) => [[k + ':1', l + (k === 'seen' ? ', oldest first' : ', A to Z')], [k + ':-1', l + (k === 'seen' ? ', newest first' : ', Z to A')]])].map(([v, l]) => html`<option value="${v}" ${(cardSort.k ? cardSort.k + ':' + cardSort.dir : '') === v ? 'selected' : ''}>${l}</option>`)}</select></span>
     ${list.length ? html`<button type="button" class="ph-only" data-pickall="1">${st.bulk && st.bulk.size ? 'Clear selection' : 'Select all'}</button>` : ''}

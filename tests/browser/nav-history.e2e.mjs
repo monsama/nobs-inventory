@@ -33,7 +33,9 @@ try {
   const st = () => p.evaluate(async () => { const { st } = await import('/js/01-core.js'); return { tab: st.tab, type: st.type, q: st.q, open: [...st.open] }; });
   /* A tab, or the Cards | Table switch of the Devices tab. */
   const tab = async t => {
-    if (['cards', 'table'].includes(t)){
+    /* The Table has no tab of its own (0.9.231): it is opened for a job, as the app's links do. */
+    if (t === 'table' && !(await p.locator('[data-vsw="table"]').count())) await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.tab = 'table'; (await import('/js/07-render.js')).view(); });
+    else if (['cards', 'table'].includes(t)){
       /* From another view: the Devices tab opens the one used last, so make that the one wanted (one step back, not two). */
       if (!(await p.locator(`[data-vsw="${t}"]`).count())){ await p.evaluate(async t => { const c = await import('/js/01-core.js'); (c.st.tabLast = c.st.tabLast || {}).devices = t; (await import('/js/02-views.js')).renderTabs(); }, t); await p.click('#tabsbar .tab:text-is("Devices")'); }
       if (await p.locator(`[data-vsw="${t}"]:not(.on)`).count()) await p.click(`[data-vsw="${t}"]`);
@@ -105,11 +107,12 @@ try {
   await p.goBack(); await until(p, async () => !(await import('/js/01-core.js')).st.where);
   await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.where = false; (await import('/js/07-render.js')).view(); });
 
-  // V goes to the next view of the tab: Cards ↔ Table
-  await tab('cards');
+  // V goes to the next view in the switch: from the Table (opened for a job, so in the switch) back to the List; with
+  // nothing else to switch to, it stays
+  await tab('table');
   await p.evaluate(() => document.activeElement && document.activeElement.blur());
-  await p.keyboard.press('v'); await until(p, async () => (await import('/js/01-core.js')).st.tab === 'table');
   await p.keyboard.press('v'); await until(p, async () => (await import('/js/01-core.js')).st.tab === 'cards');
+  if (!(await p.locator('[data-vsw]').count())) { await p.keyboard.press('v'); await p.waitForTimeout(200); assert.equal(await p.evaluate(async () => (await import('/js/01-core.js')).st.tab), 'cards'); }
   // a grouped tab dragged moves with all its views (Devices opened last on Table: Cards goes along)
   const order = await p.evaluate(async () => { const c = await import('/js/01-core.js'), v = await import('/js/02-views.js');
     c.st.tabIds = ['mine', 'overview', 'review', 'cards', 'table', 'map', 'plans', 'net', 'prn', 'rack', 'sw', 'contracts', 'contacts'];
