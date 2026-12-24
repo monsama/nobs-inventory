@@ -105,6 +105,11 @@ export function renderOverview(){
   const qRows = Object.entries(QUALITY).map(([k, [label, hint, test]]) => ({ key: k, label, hint, tip: QUALITY_TIPS.includes(k), n: live.filter(test).length })).filter(r => r.n);
   /* The tips (a responsible) are listed, but do not make a device incomplete. */
   const complete = live.filter(o => !qualityGap(o)).length;
+  /* The checks with the most devices first (tips last), four of them shown: the others behind Show all. What each one
+     means is its tooltip, so the box stays short. */
+  qRows.sort((a, b) => Number(a.tip) - Number(b.tip) || b.n - a.n);
+  const qShown = qRows.slice(0, 4), qMore = qRows.slice(4);
+  const qRow = r => html`<button class="ov-row" data-ovq="${r.key}" title="${(r.tip ? 'A tip, not counted in the score. ' : '') + r.hint}"><span class="chip ${r.tip ? 'info' : 'warn'}">${compact(r.n)}</span><span><b>${r.label}${r.tip ? html` <span class="ov-tip">tip</span>` : ''}</b></span></button>`;
   /* Print queues and printers the computers use, or AD lists, that no printer here stands for. */
   const prnLoose = unlinked().length;
   const qPct = live.length ? Math.round(complete / live.length * 100) : 100;
@@ -184,9 +189,9 @@ export function renderOverview(){
       ${planHtml(live)}
       <div class="panelbox" id="ovQuality"><div class="hdr">Data quality <span class="cnt">${compact(complete)} of ${compact(live.length)} complete</span></div>
         <div class="ov-q"><div class="ov-qbar ${qPct >= 90 ? 'ok' : qPct >= 60 ? 'warn' : 'bad'}" role="img" aria-label="${qPct}% of the devices are complete"><span style="width:${qPct}%"></span></div><b>${qPct}%</b></div>
-        ${qRows.length ? html`<div class="ov-att">${qRows.map(r => html`<button class="ov-row" data-ovq="${r.key}"><span class="chip ${r.tip ? 'info' : 'warn'}">${compact(r.n)}</span><span title="${r.hint}"><b>${r.label}${r.tip ? ' · a tip' : ''}</b><small>${r.tip ? 'Not counted in the score. ' : ''}${r.hint}</small></span></button>`)}</div>`
+        ${qRows.length ? html`<div class="ov-att">${qShown.map(qRow)}</div>${qMore.length ? html`<details class="ov-done ov-qmore"><summary>Show all ${qRows.length}</summary><div class="ov-att">${qMore.map(qRow)}</div></details>` : ''}`
           : html`<div class="chain"><span class="muted">${live.length ? 'Every device has its location, serial number and people, and its sources agree.' : 'No devices yet.'}</span></div>`}
-        ${prnLoose ? html`<div class="ov-att"><button class="ov-row" data-ovprn="1"><span class="chip info">${compact(prnLoose)}</span><span title="Computers print to them, or AD lists them, and no printer here is found for them"><b>Print queues not linked to a printer · a tip</b><small>Not counted in the score. Link each to its printer in Devices → Print queues: its location on the print server then becomes the printer's.</small></span></button></div>` : ''}</div>
+        ${prnLoose ? html`<div class="ov-att"><button class="ov-row" data-ovprn="1"><span class="chip info">${compact(prnLoose)}</span><span title="Computers print to them, or AD lists them, and no printer here is found for them. A tip, not counted in the score: link each to its printer in Devices → Print queues."><b>Print queues not linked to a printer <span class="ov-tip">tip</span></b></span></button></div>` : ''}</div>
     </div>
     <details class="ov-stats" id="ovStats" ${statsOpen() ? 'open' : ''}><summary>Statistics <span class="muted">by type, site, status, operating system${showJoin || intuneGroups.length ? ', Entra and Intune' : ''}</span></summary><div class="ov-cols">
       <div class="panelbox"><div class="hdr">Devices by type <span class="cnt">${compact(live.length)} not retired</span></div>${byType.length ? bars(byType, 'data-ovt') : html`<div class="chain"><span class="muted">No devices yet.</span></div>`}</div>

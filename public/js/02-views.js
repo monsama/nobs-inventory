@@ -525,7 +525,10 @@ export const FIXED_TABS = {mine:'My devices', overview:'Overview', review:'Pendi
 /* The views someone gets: My devices only for a viewer who sees only their own devices, and for them only it and the
    lists (Cards, Table); the others show nothing they can use. */
 const OWN_TABS = ['mine', 'cards', 'table'];
-export const tabAllowed = id => !FIXED_TABS[id] || (ownOnly() ? OWN_TABS.includes(id) : id !== 'mine');
+/* The part of the app a view belongs to, where it can be turned off (Settings → Company → Parts of the app). */
+export const PART_OF = { plans: 'plans', net: 'network', ips: 'network', rack: 'racks' };
+export const partHidden = id => !!PART_OF[id] && (st.hiddenParts || []).includes(PART_OF[id]);
+export const tabAllowed = id => !FIXED_TABS[id] || (!partHidden(id) && (ownOnly() ? OWN_TABS.includes(id) : id !== 'mine'));
 /** @type {Record<string, [string, string[]]>} */
 export const TAB_GROUPS = { devices: ['Devices', ['cards', 'table', 'queues']], network: ['Network', ['net', 'ips']], business: ['Contracts & software', ['contracts', 'sw', 'contacts']] };
 const TAB_GROUP_OF = Object.fromEntries(Object.entries(TAB_GROUPS).flatMap(([g, [, m]]) => m.map(id => [id, g])));

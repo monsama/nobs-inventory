@@ -330,6 +330,8 @@ export function renderSetUsers(){
 }
 /* The company the inventory belongs to: its name and logo, printed on entry sheets instead of NOBS Inventory. A logo is
    scaled to fit 600 × 200 and kept as a PNG, so an SVG, WebP or GIF works as well. */
+/* The parts of the app that can be turned off as views: [key, name, what goes]. */
+const PARTS = [['plans', 'Floor plans', 'The Floor plans tab'], ['network', 'Network', 'The Network tab: ports and IP addresses'], ['racks', 'Racks', 'The Racks tab']];
 export function renderSetCompany(){
   const el = $('#setCompany'); if (!el) return;
   const edit = isAdmin();
@@ -341,7 +343,17 @@ export function renderSetCompany(){
         <span class="unit" style="display:flex;gap:6px;align-items:center"><button id="coPick" ${edit ? '' : 'disabled'}>${COMPANY.logo ? 'Replace logo…' : 'Choose logo…'}</button>${COMPANY.logo ? html`<button id="coDel" class="icon ghost" title="Remove the logo" aria-label="Remove the logo" ${edit ? '' : 'disabled'}>×</button>` : ''}</span>
         <input id="coFile" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif" hidden></div>
       <label for="ctCur">Currency</label><div class="ctlrow"><input id="ctCur" maxlength="5" value="${COSTS.currency || 'CHF'}" style="flex:none;width:90px" placeholder="CHF" ${edit ? '' : 'disabled'}><span class="muted">a short code such as CHF or EUR</span></div>
-    </div><p class="note" id="coMsg" role="status" style="padding:0 12px 10px"></p></div>`;
+    </div><p class="note" id="coMsg" role="status" style="padding:0 12px 10px"></p></div>
+    <div class="panelbox"><div class="hdr">Parts of the app</div>
+    <p class="note">The views everyone sees. One you do not use can be turned off: its tab goes, nothing is deleted, and turned on again it is as it was.</p>
+    <div class="pgrid" style="padding:4px 12px 12px">${PARTS.map(([k, l, tip]) => html`<label class="pchk" title="${tip}"><input type="checkbox" data-part="${k}" ${(st.hiddenParts || []).includes(k) ? '' : 'checked'} ${edit ? '' : 'disabled'}> ${l}</label>`)}</div></div>`;
+  el.querySelectorAll('[data-part]').forEach(c => c.onchange = () => {
+    const k = c.dataset.part, was = [...(st.hiddenParts || [])];
+    st.hiddenParts = c.checked ? was.filter(x => x !== k) : [...was.filter(x => x !== k), k];
+    queueServerSave(); render();
+    const label = (PARTS.find(p => p[0] === k) || [])[1];
+    toastUndo(`${label} ${c.checked ? 'shown' : 'turned off'}`, () => { st.hiddenParts = was; queueServerSave(); render(); renderSetCompany(); });
+  });
   $('#coName').onchange = e => { COMPANY.name = e.target.value.trim(); queueServerSave(); toast('Company name saved'); };
   $('#ctCur').onchange = e => { const v = e.target.value.trim().toUpperCase(); if (!/^[A-Z€$£¥]{1,5}$/.test(v)){ toast('The currency is a short code such as CHF or EUR.'); e.target.value = COSTS.currency; return; } COSTS.currency = v; queueServerSave(); render(); toast('Currency saved'); };
   $('#coPick').onclick = () => $('#coFile').click();
