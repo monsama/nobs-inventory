@@ -50,6 +50,13 @@ try {
   await p.selectOption('#tgrp', 'type');
   await until(p, () => document.querySelectorAll('tr.tgrp').length === 2);
   assert.deepEqual(await p.$$eval('tr.tgrp .grphdr', l => l.map(b => b.textContent.replace(/\s+/g, ' ').trim())), ['Notebook 3', 'PC 3']);
+  // Shift + click picks the rows between, in the order drawn: a folded group's rows are never picked
+  await p.click('[data-tgrp="PC"]');
+  await until(p, () => !document.querySelector('[data-sel="p1"]'));
+  await p.click('[data-sel="n1"]'); await p.click('[data-sel="n3"]', { modifiers: ['Shift'] });
+  assert.deepEqual(await p.evaluate(async () => [...(await import('/js/01-core.js')).st.bulk].sort()), ['n1', 'n2', 'n3'], 'only the rows shown between');
+  await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.bulk = new Set(); (await import('/js/07-render.js')).render(); });
+  await p.click('[data-tgrp="PC"]'); await p.waitForSelector('[data-sel="p1"]');
   await p.click('[data-tgrp="PC"]');
   await until(p, () => !document.querySelector('[data-sel="p1"]'));
   assert.equal(await p.isVisible('[data-tgrp="PC"]'), true, 'a folded group keeps its heading');

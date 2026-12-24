@@ -373,7 +373,11 @@ $('#fbar').addEventListener('click', e => {
   const k = b.dataset.fx;
   if (k === 'all'){ resetFilters(); delete st.retiredFor; if (st.showRetired) setShowRetired(false); }
   else if (k === 'onlytype'){ const t = st.type, sk = st.srvKind; resetFilters(); delete st.retiredFor; st.type = t; st.srvKind = sk; }
-  else if (k.startsWith('col:')){ const tv = TBL['view:table:0']; if (tv && tv.filters) { tv.filters[k.slice(4)] = ''; saveTBL(); } }
+  else if (k.startsWith('col:')){ const ci = k.slice(4), tv = TBL['view:table:0'], kept = TBL['view:table:0:keep'];
+    if (tv && tv.filters) tv.filters[ci] = '';
+    /* While a data-quality list lays out the Table, the user's own layout waits aside and comes back after: same filter off there. */
+    if (kept && kept.filters && tv && Array.isArray(tv.order) && Array.isArray(kept.order) && kept.order.length === tv.order.length) kept.filters[ci] = '';
+    saveTBL(); }
   else if (k === 'showRetired') setShowRetired(false);
   else if (k === 'retiredFor') delete st.retiredFor;
   else if (k === 'q') st.q = '';

@@ -84,7 +84,7 @@ export const TABLE_COLS = [
 let LAST = null;
 /* The rows the Table shows now, its column filters applied (null before it is drawn): what an action on "these" means. */
 export const tableShownList = () => LAST ? LAST.list : null;
-const cellText = h => String(h).replace(/<span class="mk\b[^"]*"[^>]*>[^<]*<\/span>/g, '').replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, m => ({'&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'"})[m]).replace(/\s+/g, ' ').trim();
+const cellText = h => String(h).replace(/<span class="mk\b[^"]*"[^>]*>[^<]*<\/span>/g, '').replace(/<small class="n-desc"[^>]*>[^<]*<\/small>/g, '').replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, m => ({'&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'"})[m]).replace(/\s+/g, ' ').trim();
 /* The Table's columns in the order shown and the text of each cell; from the Cards, the devices listed with the
    Table's columns. */
 export function tablePrintData(){
@@ -356,10 +356,10 @@ export function renderTable(){
   else {
     const key = grp === 'type' ? o => (TYPES[o.type] || { label: o.type }).label : grp === 'user' ? o => o.user || 'No user' : o => o.loc || 'No location';
     const none = g => g === 'No user' || g === 'No location';
-    const groups = [...new Set(rowsOf.map(key))].sort((a, b) => none(a) ? 1 : none(b) ? -1 : a.localeCompare(b));
+    const groups = [...new Set(list.map(key))].sort((a, b) => none(a) ? 1 : none(b) ? -1 : a.localeCompare(b));
     st.groupsClosed ??= {};
-    tbodyHtml = groups.map(g => { const closed = !!st.groupsClosed['t:' + grp + ':' + g], items = rowsOf.filter(o => key(o) === g);
-      return String(html`<tr class="tgrp${closed ? ' shut' : ''}"><td colspan="${shown.length + 1}"><button type="button" class="grphdr" data-tgrp="${g}" aria-expanded="${String(!closed)}" aria-label="${`Group ${g}, ${items.length} ${items.length === 1 ? 'device' : 'devices'}`}">${g} <span class="muted">${items.length}</span></button></td></tr>`) + (closed ? '' : items.map(rowHtml).join('')); }).join('');
+    tbodyHtml = groups.map(g => { const closed = !!st.groupsClosed['t:' + grp + ':' + g], items = rowsOf.filter(o => key(o) === g), total = cut ? list.filter(o => key(o) === g).length : items.length;
+      return String(html`<tr class="tgrp${closed ? ' shut' : ''}"><td colspan="${shown.length + 1}"><button type="button" class="grphdr" data-tgrp="${g}" aria-expanded="${String(!closed)}" aria-label="${`Group ${g}, ${total} ${total === 1 ? 'device' : 'devices'}`}">${g} <span class="muted">${total > items.length ? `${items.length} of ${total}` : items.length}</span></button></td></tr>`) + (closed ? '' : items.map(rowHtml).join('')); }).join('');
   }
   const cf = !!colsSig, hintTop = retiredHintHtml(false, retiredHere.length, cf);
   $('#view').innerHTML = html`${list.length ? rawHtml(hintTop) : ''}<div class="gridwrap"><table class="grid${filterRow() || colsFiltered() ? '' : ' nofr'}${rowsComfy() ? ' comfy' : ''}${nameDesc() ? ' ndesc' : ''}" data-data="1"><thead><tr>
@@ -376,7 +376,8 @@ export function renderTable(){
   bindHiddenHits();
   const selBox = el => el.addEventListener('click', e => e.stopPropagation());
   /* Shift + click ticks (or unticks) every row from the one ticked last to this one, in the order shown, as in the List. */
-  const order = rowsOf.map(o => o.id);
+  /* In the order drawn: by group with Group by, folded groups left out. */
+  const order = [...$('#view').querySelectorAll('table.grid tbody tr[data-open]')].map(r => /** @type {HTMLElement} */ (r).dataset.open);
   $('#view').querySelectorAll('[data-sel]').forEach(c => { selBox(c); c.onclick = e => {
     const id = c.dataset.sel, from = lastSel ? order.indexOf(lastSel) : -1, to = order.indexOf(id);
     const ids = e.shiftKey && from >= 0 && to >= 0 ? order.slice(Math.min(from, to), Math.max(from, to) + 1) : [id];

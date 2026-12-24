@@ -41,9 +41,9 @@ export async function boot(){
   await loadFromServer(info.user);
 }
 /* The page works only with its server. Without one nothing is shown; the dialog offers to try again. */
-function showUnreachable(){
+function showUnreachable(why = 'The inventory server cannot be reached. Check that it is running, then try again.'){
   document.body.classList.add('signed-out');
-  modal(html`<div class="mh">NOBS Inventory</div><div class="mb"><p class="note" style="color:var(--danger)">The inventory server cannot be reached. Check that it is running, then try again.</p></div>
+  modal(html`<div class="mh">NOBS Inventory</div><div class="mb"><p class="note" style="color:var(--danger)">${why}</p></div>
     <div class="mf"><button id="unTry" class="primary">Try again</button></div>`, 'sm free locked');
   $('#unTry').onclick = () => location.reload();
 }
@@ -56,7 +56,11 @@ function clearInventory(){
   st.open = []; st.tab = 'cards';
 }
 async function loadFromServer(user){
-  if (!(await reloadFromServer())) return;
+  /* The page stays hidden until the inventory is in: a load that fails (not a sign-in that ended) says so, with Try
+     again, instead of an empty page. */
+  let ok;
+  try { ok = await reloadFromServer(); } catch { ok = false; }
+  if (!ok){ if (!document.getElementById('mdl')) showUnreachable('The inventory could not be loaded.'); return; }
   document.body.classList.remove('signed-out');
   st.meId = user.id;
   /* Someone who sees only their own devices starts on them. */

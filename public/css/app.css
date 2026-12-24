@@ -1163,7 +1163,7 @@ a.link:hover{text-decoration:underline}
 
 /* modal */
 /* Signed out: nothing of the app is drawn behind the sign-in dialog, and the dialog has a solid backdrop. */
-body.signed-out>:not(#modalHost){visibility:hidden}
+body.signed-out>:not(#modalHost):not(#toast){visibility:hidden}
 body.signed-out #mdl::backdrop{background:var(--bg)}
 /* A native <dialog> shown modal (19-modal.js): it fills the window, centres its box and dims the page with its backdrop. */
 dialog.modal{position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;border:0;background:transparent;color:inherit;overflow:visible;display:flex;align-items:center;justify-content:center;padding:16px}
