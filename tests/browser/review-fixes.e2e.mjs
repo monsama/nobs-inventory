@@ -27,7 +27,7 @@ const server = await new Promise(r => { const x = createApp({ db }).listen(0, '1
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, args: ['--no-sandbox'] });
 /* The List stays the devices view here, as on a phone (on a wide screen the Table is): this test checks the List. */
-{ const nc = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await nc(o); await c.addInitScript(() => { try { localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } }); return c; }; }
+{ const nc = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await nc(o); await c.addInitScript(() => { try { localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } }); return c; }; }
 const errors = [];
 async function login(u, pw){
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });

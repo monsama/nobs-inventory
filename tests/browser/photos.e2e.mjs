@@ -27,7 +27,7 @@ const shots = process.env.NI_SHOTS;
 const errors = [];
 const signIn = async (login, pw) => {
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 900 } });
-  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none in previews */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none in previews */ } });
   const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
   await page.goto(base + '/'); await page.waitForSelector('#lgUser');
   await page.fill('#lgUser', login); await page.fill('#lgPw', pw); await page.click('#lgOk');

@@ -30,7 +30,7 @@ const signIn = async p => { await p.goto(base); await p.waitForSelector('#lgUser
 const go = (p, t) => p.evaluate(async t => { (await import('/js/01-core.js')).st.tab = t; (await import('/js/07-render.js')).view(); }, t);
 try {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });
   const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
   await signIn(p);
 
@@ -87,7 +87,7 @@ try {
 
   // 5. contracts on a phone: cards, nothing past the right edge, the cost on one line
   const phone = await browser.newContext({ ...devices['Pixel 7'] });
-  await phone.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });
+  await phone.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });
   const m = await phone.newPage(); m.on('pageerror', e => errors.push(e.message));
   await signIn(m); await go(m, 'contracts'); await m.waitForSelector('table.contracts tbody tr');
   const over = await m.evaluate(() => { const w = document.documentElement.clientWidth; return [...document.querySelectorAll('table.contracts td, table.contracts tr, .ct-sum *')].filter(e => e.getBoundingClientRect().right > w + 1).map(e => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right) + '/' + w + ' ' + e.textContent.slice(0, 30)).concat(document.documentElement.scrollWidth > w ? ['page ' + document.documentElement.scrollWidth] : []); });
