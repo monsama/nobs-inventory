@@ -214,7 +214,7 @@ function rowChips(o, idx){
 /* The headings of the list: each sorts by its column, a second click turns the order. [key, label, sort key]. */
 /* [sort key, label, the class of the column's cells]: a heading and its cells share the class, so a column left out on a
    narrow screen goes with its heading. */
-const HEADS = [['name', 'Name', 'c-name'], ['user', 'User', 'c-user'], ['loc', 'Location', 'c-loc'], ['ip', 'IP', 'c-ip'], ['detail', 'Detail', 'c-det'], ['', '', 'c-chips'], ['seen', 'Last seen', 'seen']];
+const HEADS = [['name', 'Name', 'c-name'], ['user', 'User', 'c-user'], ['loc', 'Location', 'c-loc'], ['ip', 'IP', 'c-ip'], ['detail', 'Detail', 'c-det'], ['', 'Notes', 'c-chips'], ['seen', 'Last seen', 'seen']];
 const PEND_HEADS = [['name', 'Name', 'c-name'], ['user', 'User', 'c-user'], ['loc', 'Location', 'c-loc'], ['ip', 'IP', 'c-ip'], ['src', 'Found by', 'c-src'], ['', 'Why it waits', 'c-chips'], ['seen', 'Last seen', 'seen'], ['', '', 'rv-acts']];
 export function listHead(pend = false, join = showJoin()){
   const cell = ([k, l, c]) => k ? html`<span class="${c}"><button type="button" class="lh-sort${cardSort.k === k ? ' on' : ''}" data-csort="${k}" title="Sort by ${l.toLowerCase()}" aria-label="${`Sort by ${l.toLowerCase()}` + (cardSort.k === k ? (cardSort.dir === 1 ? ', now ascending' : ', now descending') : '')}">${l}${cardSort.k === k ? rawHtml(sortIcon(cardSort.dir)) : ''}</button></span>` : html`<span class="${c}">${l}</span>`;

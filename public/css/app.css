@@ -3258,8 +3258,9 @@ table.grid td.n .n-desc{display:block;font-size:12px;color:var(--muted);font-wei
 @media (min-width:761px){
   #cards.lst{border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
   .lst .lhead{height:36px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;border-bottom-color:var(--bd2)}
-  .lst .lrow.card{min-height:62px;border-bottom:1px solid color-mix(in srgb,var(--bd2) 55%,transparent)}
-  .lst .lrow.card:last-child{border-bottom:0}
+  /* One light line between rows (the row's own top line), every row as tall; the compact setting keeps its rows. */
+  body:not(.dense) #cards.lst .card.lrow{min-height:61px;box-sizing:content-box;border-top-color:color-mix(in srgb,var(--bd2) 55%,transparent)}
+  body:not(.dense) #cards.lst article.card.lrow{contain-intrinsic-size:auto 62px}
   .lst .lrow.card:hover{background:color-mix(in srgb,var(--accent) 5%,var(--card))}
   .lrow .c-ico{width:30px}
   .lrow .c-ico .tico{width:30px;height:30px;border-radius:50%;flex:none}
