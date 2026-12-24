@@ -24,7 +24,9 @@ const server = await new Promise(r => { const x = createApp({ db }).listen(0, '1
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, args: ['--no-sandbox'] });
 const errors = [];
 try {
-  const p = await (await browser.newContext({ viewport: { width: 1500, height: 900 } })).newPage();
+  const lctx = await browser.newContext({ viewport: { width: 1500, height: 900 } });
+  await lctx.addInitScript(() => { try { localStorage.setItem('ni-list-view', '1'); } catch { /* none */ } });   /* the List, not the Table, on a wide screen */
+  const p = await lctx.newPage();
   p.on('pageerror', e => errors.push(e.message));
   await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForSelector('#lgUser');
   await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk');

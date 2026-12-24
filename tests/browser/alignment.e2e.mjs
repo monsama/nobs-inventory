@@ -144,7 +144,7 @@ const views = [['overview'], ['cards'], ['table'], ['plans'], ['net', { portsDev
 try {
   for (const [vp, tag, scheme] of [[{ width: 1440, height: 900 }, 'wide', 'light'], [{ width: 1440, height: 900 }, 'wide dark', 'dark'], [{ width: 1280, height: 800 }, 'touch', 'light'], [{ width: 1100, height: 800 }, 'narrow', 'light'], [{ width: 1180, height: 800 }, 'narrow side', 'light'], [{ width: 390, height: 844 }, 'phone', 'light']]) {
     const ctx = await browser.newContext({ viewport: vp, colorScheme: scheme, ...(tag === 'phone' ? { isMobile: true, hasTouch: true } : {}) });
-    await ctx.addInitScript(t => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-card-join', '1'); if (t === 'touch' || t === 'phone') localStorage.setItem('ni-touch', '1'); if (t === 'narrow side') localStorage.setItem('ni-side-pin', '1'); } catch { /* none */ } }, tag);
+    await ctx.addInitScript(t => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-card-join', '1'); if (t === 'touch' || t === 'phone') localStorage.setItem('ni-touch', '1'); if (t === 'narrow side') localStorage.setItem('ni-side-pin', '1'); } catch { /* none */ } }, tag);
     const p = await ctx.newPage(); p.on('pageerror', e => report.push(`${tag} page error ${e.message}`));
     await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForSelector('#lgUser');
     await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk');

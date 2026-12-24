@@ -97,7 +97,8 @@ export function tablePrintData(){
 }
 export const tableCols = () => TABLE_COLS.filter(c => (c.k !== 'ls' || LS_USED()) && (c.k !== 'found' || st.scope) && (c.k !== 'why' || st.scope === 'review'));
 /* Rack is hidden until it is wanted: most devices do not go in a rack. */
-export const DEFAULT_HIDDEN_COLS = ['detail', 'chips', 'kind', 'host', 'vms', 'dir', 'dloc', 'rack', 'price', 'supplier', 'invoice', 'resp', 'urls', 'purchased', 'due', 'replPrice', 'maint', 'secureBoot'];
+/* At first the Table shows what the List showed (COL_PRESETS.list); the rest is a click away in Columns. */
+export const DEFAULT_HIDDEN_COLS = ['code', 'model', 'status', 'mac', 'serial', 'warranty', 'purpose', 'conn', 'gone', 'ls', 'kind', 'host', 'vms', 'dir', 'dloc', 'rack', 'price', 'supplier', 'invoice', 'resp', 'urls', 'purchased', 'due', 'replPrice', 'maint', 'secureBoot'];
 /* Columns added after a browser kept its choice: hidden there too until they are picked. */
 const LATER_COLS = {2: ['price', 'supplier', 'invoice'], 3: ['resp'], 4: ['urls'], 5: ['purchased', 'due', 'replPrice'], 6: ['maint'], 7: ['secureBoot'], 8: ['kind', 'host', 'dir'], 9: ['dloc'], 10: ['vms'], 11: ['detail', 'chips']};
 export function hiddenCols(){

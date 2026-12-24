@@ -25,7 +25,7 @@ const errors = [];
 const signIn = async p => { await p.goto(base); await p.waitForSelector('#lgUser'); await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk'); await p.waitForSelector('#search'); };
 try {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); } catch { /* none */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); } catch { /* none */ } });
   const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
   await signIn(p);
 
@@ -62,7 +62,7 @@ try {
 
   // 3. phone: the Filters button stays, disabled, in a view without filters
   const phone = await browser.newContext({ ...devices['Pixel 7'] });
-  await phone.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); } catch { /* none */ } });
+  await phone.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); } catch { /* none */ } });
   const m = await phone.newPage(); m.on('pageerror', e => errors.push(e.message));
   await signIn(m);
   const btn = () => m.evaluate(() => { const b = document.getElementById('sideBtn'); return [b.disabled, getComputedStyle(b).display !== 'none', Math.round(document.getElementById('search').getBoundingClientRect().left)]; });
