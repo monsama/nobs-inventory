@@ -42,7 +42,7 @@ try {
   const nameFilter = page.locator('table.grid tr.fr th').nth(2).locator('input');
   await nameFilter.fill('PC-07');
   assert.equal(await page.locator('table.grid tbody tr').count(), 100, 'the filter sees every device');
-  assert.equal(await page.evaluate(() => document.activeElement.placeholder), 'filter', 'the cursor stays in the filter box');
+  assert.equal(await page.evaluate(() => document.activeElement.placeholder), 'Filter', 'the cursor stays in the filter box');
   assert.equal(await page.inputValue('table.grid tr.fr th:nth-child(3) input'), 'PC-07');
   await nameFilter.fill('');
 
