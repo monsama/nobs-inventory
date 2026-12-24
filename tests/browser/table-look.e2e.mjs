@@ -67,6 +67,9 @@ try {
   await until(p, () => !document.querySelector('tr.tgrp'));
   // the filter row on request: Filter hides and shows it (kept on here by the tests' choice)
   assert.equal(await p.isVisible('table.grid tr.fr'), true);
+  /* It sticks under the headings, never over them: its top is at least as low as their height. */
+  const [headH, filterTop] = await p.evaluate(() => [document.querySelector('table.grid thead tr:first-child th').getBoundingClientRect().height, parseFloat(getComputedStyle(document.querySelector('table.grid tr.fr th')).top)]);
+  assert.ok(filterTop >= headH - 0.5, `the filter row sticks at ${filterTop}px, under headings ${headH}px tall`);
   await p.click('#fltBtn');
   await until(p, () => !document.querySelector('table.grid tr.fr') || getComputedStyle(document.querySelector('table.grid tr.fr')).display === 'none');
   assert.equal(await p.getAttribute('#fltBtn', 'aria-pressed'), 'false');
