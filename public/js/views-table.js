@@ -5,7 +5,7 @@ import { nextTask } from './maintenance.js';
 import { respText } from './11-contacts.js';
 import { linkHref, linkKind } from './links.js';
 import { setColChips, setColsFilter } from './01-core.js';
-import { registeredOnly, typeSelLabel, sourceMark, sourcesDisagree, vmsOn, dirLocOf, SRV_KIND_TEXT, kindOf, GRAPH_TYPES, joinBadges, typeText, listCount, listCountShown, retiredLeftOut, retiredHidden, listTotal, MORE_DOTS, closeMoreOnPick, SEEN_FILTERS, sourcesOf, QUALITY, menuHtml, REVIEW_SRC, FIELD_LABEL, sourceText, lastSeenOf, GRAPH_STALE_DAYS, scanOld, scanChip, LS_USED, relIndex, warrantyState, dayText, markHtml, $, STATUS, byId, filtered, leftFilters, objs, portLabel, rels, st, syncChip, tico, toast } from './01-core.js';
+import { registeredOnly, typeSelLabel, sourceMark, sourcesDisagree, vmsOn, dirLocOf, SRV_KIND_TEXT, kindOf, GRAPH_TYPES, joinBadges, typeText, listCount, listCountShown, retiredLeftOut, retiredHidden, listTotal, MORE_DOTS, closeMoreOnPick, SEEN_FILTERS, sourcesOf, QUALITY, menuHtml, REVIEW_SRC, FIELD_LABEL, sourceText, lastSeenOf, GRAPH_STALE_DAYS, scanOld, scanChip, LS_USED, relIndex, warrantyState, dayText, markHtml, $, STATUS, TYPES, byId, filtered, leftFilters, objs, portLabel, rels, st, syncChip, tico, toast } from './01-core.js';
 import { SERVER, viewSig } from './07-render.js';
 import { TBL, cmpCells, saveTBL } from './06-topbar.js';
 import { reportsModal } from './21-reports.js';
@@ -14,7 +14,7 @@ import { hiddenHits, bindHiddenHits, renderFilterBar, renderSide, retiredHintHtm
 /* The column filters the sidebar last counted with. */
 let sideColsSig = '';
 import { bindScopeActs, keepScroll, pickedInPool, scopeActs, tableBulkBar, bindTableBulk } from './views-bulk.js';
-import { alsoIn, SHOW_FIRST } from './views-cards.js';
+import { alsoIn, bindPrinterCards, detailHtml, notesHtml, prepPrinterChips, SHOW_FIRST } from './views-cards.js';
 import { exportCsv, importCsvModal } from './views-csv.js';
 import { patchImportModal } from './24-patch.js';
 import { bindSaveView, saveViewBtn } from './views-saved.js';
@@ -66,6 +66,9 @@ export const TABLE_COLS = [
   {k:'urls', w:200, label:'Links', cell: o => String(html`<td>${(o.urls || []).map((l, i) => html`${i ? ' · ' : ''}<a class="lnk" href="${linkHref(l.url)}" target="_blank" rel="noopener noreferrer" title="${l.url}">${l.label || linkKind(l.url)}</a>`)}</td>`)},
   {k:'resp', w:200, label:'Responsible', cell: o => String(html`<td>${respText(o)}</td>`)},
   /* The date first, so the column sorts by it. */
+  /* As the List shows them: the type's detail, and the notes (state icons and chips, with their cards). */
+  {k:'detail', w:180, label:'Detail', cell: (o, idx) => String(html`<td class="t-det">${rawHtml(detailHtml(o, idx))}</td>`)},
+  {k:'chips', w:150, label:'Notes', cell: (o, idx) => String(html`<td class="t-chips">${rawHtml(notesHtml(o, idx))}</td>`)},
   {k:'seen', w:190, label:'Last seen', cell: o => { const s = lastSeenOf(o); return String(html`<td>${s ? html`<span class="${s.days > GRAPH_STALE_DAYS ? 'wty soon' : ''}" title="Last seen ${s.at} by ${s.src}">${dayText(s.day)}</span> <span class="muted">· ${s.src}</span>` : ''}</td>`); }},
   /* The sources that no longer list it, or every one it was in. */
   {k:'gone', w:200, label:'Gone from', cell: o => { const all = o.status === 'retired' ? [] : sourcesOf(o), g = all.filter(x => x.gone);
@@ -94,16 +97,16 @@ export function tablePrintData(){
 }
 export const tableCols = () => TABLE_COLS.filter(c => (c.k !== 'ls' || LS_USED()) && (c.k !== 'found' || st.scope) && (c.k !== 'why' || st.scope === 'review'));
 /* Rack is hidden until it is wanted: most devices do not go in a rack. */
-export const DEFAULT_HIDDEN_COLS = ['kind', 'host', 'vms', 'dir', 'dloc', 'rack', 'price', 'supplier', 'invoice', 'resp', 'urls', 'purchased', 'due', 'replPrice', 'maint', 'secureBoot'];
+export const DEFAULT_HIDDEN_COLS = ['detail', 'chips', 'kind', 'host', 'vms', 'dir', 'dloc', 'rack', 'price', 'supplier', 'invoice', 'resp', 'urls', 'purchased', 'due', 'replPrice', 'maint', 'secureBoot'];
 /* Columns added after a browser kept its choice: hidden there too until they are picked. */
-const LATER_COLS = {2: ['price', 'supplier', 'invoice'], 3: ['resp'], 4: ['urls'], 5: ['purchased', 'due', 'replPrice'], 6: ['maint'], 7: ['secureBoot'], 8: ['kind', 'host', 'dir'], 9: ['dloc'], 10: ['vms']};
+const LATER_COLS = {2: ['price', 'supplier', 'invoice'], 3: ['resp'], 4: ['urls'], 5: ['purchased', 'due', 'replPrice'], 6: ['maint'], 7: ['secureBoot'], 8: ['kind', 'host', 'dir'], 9: ['dloc'], 10: ['vms'], 11: ['detail', 'chips']};
 export function hiddenCols(){
   if (!st.hiddenCols){
     try {
       st.hiddenCols = JSON.parse(localStorage.getItem('ni-hidden-cols')) || DEFAULT_HIDDEN_COLS;
       const seen = +localStorage.getItem('ni-cols-v') || 1;
       for (const [v, cols] of Object.entries(LATER_COLS)) if (seen < +v) st.hiddenCols = [...new Set([...st.hiddenCols, ...cols])];
-      localStorage.setItem('ni-cols-v', '10');
+      localStorage.setItem('ni-cols-v', '11');
     } catch { st.hiddenCols = DEFAULT_HIDDEN_COLS; }
   }
   return st.hiddenCols;
@@ -114,6 +117,7 @@ export function setHiddenCols(list){
 }
 /* Column sets for the usual jobs, and each column on its own under Choose columns (kept open while the menu is). */
 const COL_PRESETS = {
+  list: ['Like the List', ['type', 'user', 'loc', 'ip', 'detail', 'chips', 'seen']],
   basic: ['Basic', ['code', 'type', 'model', 'serial', 'loc', 'user', 'status']],
   network: ['Network', ['type', 'ip', 'mac', 'loc', 'conn', 'status', 'seen']],
   lifecycle: ['Lifecycle', ['type', 'model', 'purchased', 'warranty', 'due', 'replPrice', 'maint', 'seen', 'gone', 'status']],
@@ -192,7 +196,7 @@ export function renderTable(){
   const n = st.bulk.size;
   const impCsv = isAdmin() && !st.scope, impPatch = isAdmin() && objs.some(o => o.type === 'patch');
   $('#toolbar').innerHTML = html`<span class="muted" id="tblCount">${listCountShown(list.length, listTotal())}</span><span class="tbsep"></span>
-    ${rawHtml(columnsMenu())}<span id="tblRetired">${rawHtml(retiredSwitchHtml())}</span>${rawHtml(menuHtml(MORE_DOTS, String(html`${SERVER.on ? html`<button type="button" id="xlsxShown">Excel<span class="muted">, the columns shown</span></button>` : ''}<button type="button" id="csvShown">CSV<span class="muted">, the columns shown</span></button><button type="button" id="csvBtn">CSV, all fields<span class="muted">, to import again</span></button><hr class="msep">${rawHtml(printItems())}${impCsv || impPatch ? html`<hr class="msep">` : ''}${impCsv ? html`<button type="button" id="csvImp">Import CSV…</button>` : ''}${impPatch ? html`<button type="button" id="patchImp" title="Outlets and patch cords of patch panels, from a CSV file">Import patch list…</button>` : ''}${saveViewBtn() || (!st.scope && SERVER.on) ? html`<hr class="msep">` : ''}${rawHtml(saveViewBtn())}${st.scope || !SERVER.on ? '' : html`<button type="button" id="rpBtn" title="The inventory or lifecycle report, of the devices listed here if filtered">Report…</button>`}`), { id: 'csvMenu', cls: 'tb-more', btn: moreBtnAttrs(['export', 'print', (impCsv || impPatch) && 'import', saveViewBtn() && 'save view', !st.scope && SERVER.on && 'report']) }))}${!n && st.scope ? html`<span class="grow"></span>${rawHtml(scopeActs(list, true))}` : ''}${rawHtml(tableBulkBar(list, n))}`;
+    ${rawHtml(columnsMenu())}<span class="tb-grp"><label class="muted" for="tgrp">Group by</label><select id="tgrp"><option value="none">Nothing</option><option value="type">Type</option><option value="loc">Location</option><option value="user">User</option></select></span><span id="tblRetired">${rawHtml(retiredSwitchHtml())}</span>${rawHtml(menuHtml(MORE_DOTS, String(html`${SERVER.on ? html`<button type="button" id="xlsxShown">Excel<span class="muted">, the columns shown</span></button>` : ''}<button type="button" id="csvShown">CSV<span class="muted">, the columns shown</span></button><button type="button" id="csvBtn">CSV, all fields<span class="muted">, to import again</span></button><hr class="msep">${rawHtml(printItems())}${impCsv || impPatch ? html`<hr class="msep">` : ''}${impCsv ? html`<button type="button" id="csvImp">Import CSV…</button>` : ''}${impPatch ? html`<button type="button" id="patchImp" title="Outlets and patch cords of patch panels, from a CSV file">Import patch list…</button>` : ''}${saveViewBtn() || (!st.scope && SERVER.on) ? html`<hr class="msep">` : ''}${rawHtml(saveViewBtn())}${st.scope || !SERVER.on ? '' : html`<button type="button" id="rpBtn" title="The inventory or lifecycle report, of the devices listed here if filtered">Report…</button>`}`), { id: 'csvMenu', cls: 'tb-more', btn: moreBtnAttrs(['export', 'print', (impCsv || impPatch) && 'import', saveViewBtn() && 'save view', !st.scope && SERVER.on && 'report']) }))}${!n && st.scope ? html`<span class="grow"></span>${rawHtml(scopeActs(list, true))}` : ''}${rawHtml(tableBulkBar(list, n))}`;
   if (colOpen) $('#colMenu .menubox').showPopover();
   bindScopeActs(list);
   const cp = $('#colPick'); if (cp) cp.ontoggle = () => { colPickOpen = cp.open; };
@@ -234,6 +238,7 @@ export function renderTable(){
   const rb = $('#rpBtn'); if (rb) rb.onclick = () => reportsModal({ ids: leftFilters() || st.q.trim() || Object.values(tv.filters || {}).some(v => String(v || '').trim()) ? list.map(o => o.id) : null });
   bindTableBulk(n);
   const idx = relIndex();   /* one index of the relations for all rows */
+  prepPrinterChips(list);
   let shown = tableCols().filter(c => c.fixed || !hiddenCols().includes(c.k));
   /* A data-quality check's column, or the columns a list from the Overview asks for (the replacement plan: purchase,
      due year, price), go right after Name while it is listed. */
@@ -292,13 +297,32 @@ export function renderTable(){
   if (st.person && !list.length && !st.q.trim() && !objs.some(o => o.uid === st.person && o.status !== 'retired')){
     $('#view').innerHTML = html`${isAdmin() ? html`<p class="muted empty-person">Hand out a device to them from the bar above.</p>` : ''}`; return;
   }
+  /* One row, as HTML text. */
+  const rowHtml = o => String(html`<tr data-open="${o.id}" ${o.status === 'retired' && st.status !== 'retired' ? html`class="is-retired"` : ''}><td class="selcol"><input type="checkbox" data-sel="${o.id}" ${st.bulk.has(o.id) ? 'checked' : ''} aria-label="${`Select ${o.name}${o.status === 'retired' ? ' (retired)' : ''}`}" style="height:auto"></td>${shown.map(c => rawHtml(editableCell(o, c.k, withSource(o, c, c.cell(o, idx)))))}</tr>`);
+  /* Group by (Type, Location, User), as in the List: a heading row per group, which folds its rows away. */
+  const grp = st.tableGroup || 'none';
+  let tbodyHtml;
+  if (grp === 'none') tbodyHtml = rowsOf.map(rowHtml).join('');
+  else {
+    const key = grp === 'type' ? o => (TYPES[o.type] || { label: o.type }).label : grp === 'user' ? o => o.user || 'No user' : o => o.loc || 'No location';
+    const none = g => g === 'No user' || g === 'No location';
+    const groups = [...new Set(rowsOf.map(key))].sort((a, b) => none(a) ? 1 : none(b) ? -1 : a.localeCompare(b));
+    st.groupsClosed ??= {};
+    tbodyHtml = groups.map(g => { const closed = !!st.groupsClosed['t:' + grp + ':' + g], items = rowsOf.filter(o => key(o) === g);
+      return String(html`<tr class="tgrp${closed ? ' shut' : ''}"><td colspan="${shown.length + 1}"><button type="button" class="grphdr" data-tgrp="${g}" aria-expanded="${String(!closed)}">${g} <span class="muted">${items.length}</span></button></td></tr>`) + (closed ? '' : items.map(rowHtml).join('')); }).join('');
+  }
   const cf = !!colsSig, hintTop = retiredHintHtml(false, retiredHere.length, cf);
   $('#view').innerHTML = html`${list.length ? rawHtml(hintTop) : ''}<div class="gridwrap"><table class="grid" data-data="1"><thead><tr>
     <th data-w="52" data-pin="1" class="selcol"><input type="checkbox" id="selAll" aria-label="Select all shown rows" style="height:auto"></th>
     ${shown.map(c => html`<th data-ck="${c.k}" data-w="${c.w || 140}"${c.k === 'code' || c.k === 'name' ? html` data-pin="1"` : ''}>${c.label}</th>`)}</tr></thead><tbody>
-    ${rowsOf.map(o => html`<tr data-open="${o.id}" ${o.status === 'retired' && st.status !== 'retired' ? html`class="is-retired"` : ''}><td class="selcol"><input type="checkbox" data-sel="${o.id}" ${st.bulk.has(o.id) ? 'checked' : ''} aria-label="${`Select ${o.name}${o.status === 'retired' ? ' (retired)' : ''}`}" style="height:auto"></td>${shown.map(c => rawHtml(editableCell(o, c.k, withSource(o, c, c.cell(o, idx)))))}</tr>`)}
+    ${rawHtml(tbodyHtml)}
     </tbody></table>${list.length ? '' : rawHtml(retiredHintHtml(true, retiredHere.length, cf) + hiddenHits())}${cut ? html`<div class="more-rows"><span class="muted">Showing the first ${SHOW_FIRST} of ${list.length} rows. Search or filter a column to narrow them down.</span><button id="tableAll">Show all ${list.length}</button></div>` : ''}</div>`;
   const ta = $('#tableAll'); if (ta) ta.onclick = () => { st.tableAll = viewSig(); renderTable(); };
+  const tg = /** @type {HTMLSelectElement|null} */ ($('#tgrp'));
+  if (tg){ tg.value = grp; tg.onchange = () => { st.tableGroup = tg.value; keepScroll(renderTable); }; }
+  $('#view').querySelectorAll('[data-tgrp]').forEach(b => b.addEventListener('click', e => { e.stopPropagation();
+    const k = 't:' + grp + ':' + /** @type {HTMLElement} */ (b).dataset.tgrp; st.groupsClosed[k] = !st.groupsClosed[k]; keepScroll(renderTable);
+    /** @type {HTMLElement|null} */ ($(`#view [data-tgrp="${CSS.escape(/** @type {HTMLElement} */ (b).dataset.tgrp)}"]`))?.focus(); }));
   bindHiddenHits();
   const selBox = el => el.addEventListener('click', e => e.stopPropagation());
   /* Shift + click ticks (or unticks) every row from the one ticked last to this one, in the order shown, as in the List. */
@@ -321,6 +345,8 @@ export function renderTable(){
   QFIX = !n && fix && list.length ? { n: list.length, select: () => { list.forEach(o => st.bulk.add(o.id)); renderTable(); const c = $('#' + fix[1]); if (c) c.focus(); } } : null;
   /* A field edited in its cell (admins): double-click, Enter or F2, a long press on a touch screen. */
   bindTableEdit(() => keepScroll(renderTable));
+  /* The Notes column's cards (a printer's queues, the computers using it), as in the List. */
+  bindPrinterCards($('#view'));
   renderFilterBar();
 }
 

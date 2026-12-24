@@ -223,6 +223,21 @@ export function listHead(pend = false, join = showJoin()){
 /* One device as a row of the list, as HTML text: tick, type, name with its inventory number, user, location, IP, the
    type's detail, chips and last seen. A device waiting in Pending devices shows which source found it, why it waits
    and the actions instead of the detail. idx: the relation index (relIndex). */
+/* The type's detail of a row as HTML text (a virtual machine and a host's VMs said too): the List's Detail column and
+   the Table's. */
+export function detailHtml(o, idx){
+  const [, dv0] = cardLine(o, detailOf(o.type), idx);
+  const virt = o.kind === 'vm' && (o.type === 'server' || o.type === 'pc') && detailOf(o.type) !== 'kind', dv1 = virt ? (dv0 ? 'Virtual · ' + dv0 : 'Virtual machine') : dv0;
+  const nvm = !virt && o.type === 'server' ? vmsOn(o).length : 0;
+  return nvm ? (dv1 ? dv1 + ' · ' : '') + `${nvm} VM${nvm === 1 ? '' : 's'}` : dv1 || '';
+}
+/* The Table's Notes column: the List's state icons and chips (a printer's queues and computers, duplicates, ports, …). */
+export const notesHtml = (o, idx) => String(stateIcons(o)) + rowChips(o, idx).join(' ');
+/* Before rows with chips are drawn outside the List (the Table): a printer's queues and the computers using it. */
+export function prepPrinterChips(list){
+  const ix = list.some(o => o.type === 'printer') ? printerIndex(objs, rels, st.adPrintQueues) : null;
+  prnUse = ix ? printerUse(objs, rels, st.adPrintQueues, ix) : null; prnQueues = ix ? queuesByPrinter(ix) : null;
+}
 export function cardHtml(o, idx, join = showJoin()){
   const picked = !!(st.bulk && st.bulk.has(o.id)), stale = !!o.review && reviewStale(o);
   const [dl, dv0] = cardLine(o, detailOf(o.type), idx);
@@ -306,6 +321,21 @@ const sortIcon = dir => dir === 1 ? '<svg class="i" viewBox="0 0 24 24" aria-hid
 export const SHOW_FIRST = 500;
 /* Draws the List toolbar (count, Group by, Save view, Print, the pick bar) and the list: a heading row that sorts, then
    the rows, in one run or in groups that fold. The first SHOW_FIRST are drawn, the rest after Show all. An empty list says why. */
+/* Used by N on a printer, and N queues: a card with its computers (each opens), how each prints to it and its print
+   queues; from there, all of them in the Table. In the List and the Table alike. */
+export function bindPrinterCards(root){
+  bindUsedBy(root, b => {
+    const d = objs.find(x => x.id === /** @type {HTMLElement} */ (b).dataset.usedby), ix = d && printerIndex(objs, rels, st.adPrintQueues);
+    if (d && /** @type {HTMLElement} */ (b).dataset.ubq) return queuesCard(d, ix);
+    const u = d && printerUse(objs, rels, st.adPrintQueues, ix).get(d.id);
+    if (!u) return null;
+    const n = u.users.length;
+    return { title: `${d.name}: used by ${n} ${n === 1 ? 'computer' : 'computers'}`, sub: u.queues.length > 3 ? `Prints through ${u.queues.length} print queues` : u.queues.length ? `Print ${u.queues.length === 1 ? 'queue' : 'queues'}: ${u.queues.map(q => q.name).join(', ')}` : '',
+      items: u.users.map(pc => { const p = (pc.lsPrinters || []).find(x => printerDevice(x, pc, objs, rels, ix) === d);
+        return { pc, how: p && p.kind !== 'share' && isServerPc(pc) ? `Print server (queue ${p.name})` : howText(p) }; }),
+      foot: { label: 'Show them in the Table', run: () => { resetFilters(); st.ids = { label: `Computers using ${d.name}`, ids: u.users.map(pc => pc.id) }; st.scope = null; st.tab = 'table'; render(); } } };
+  }, { clickRuns: true });
+}
 export function renderCardsBody(){
   let list = sortCards(filtered());
   const pool = scopePool().filter(notHiddenRetired);
@@ -373,17 +403,7 @@ export function renderCardsBody(){
   if (notice) bindPrinterNotice();
   /* Used by N on a printer: a card with its computers (each opens), how each prints to it and its print queues; from
      there, all of them in the Table. */
-  bindUsedBy($('#view'), b => {
-    const d = objs.find(x => x.id === /** @type {HTMLElement} */ (b).dataset.usedby), ix = d && printerIndex(objs, rels, st.adPrintQueues);
-    if (d && /** @type {HTMLElement} */ (b).dataset.ubq) return queuesCard(d, ix);
-    const u = d && printerUse(objs, rels, st.adPrintQueues, ix).get(d.id);
-    if (!u) return null;
-    const n = u.users.length;
-    return { title: `${d.name}: used by ${n} ${n === 1 ? 'computer' : 'computers'}`, sub: u.queues.length > 3 ? `Prints through ${u.queues.length} print queues` : u.queues.length ? `Print ${u.queues.length === 1 ? 'queue' : 'queues'}: ${u.queues.map(q => q.name).join(', ')}` : '',
-      items: u.users.map(pc => { const p = (pc.lsPrinters || []).find(x => printerDevice(x, pc, objs, rels, ix) === d);
-        return { pc, how: p && p.kind !== 'share' && isServerPc(pc) ? `Print server (queue ${p.name})` : howText(p) }; }),
-      foot: { label: 'Show them in the Table', run: () => { resetFilters(); st.ids = { label: `Computers using ${d.name}`, ids: u.users.map(pc => pc.id) }; st.scope = null; st.tab = 'table'; render(); } } };
-  }, { clickRuns: true });
+  bindPrinterCards($('#view'));
   if (!pend) fitColumns();
   const b = $('#cardsAll'); if (b) b.onclick = () => { st.cardsAll = viewSig(); renderCards(); };
   $('#view').querySelectorAll('[data-csort]').forEach(h => h.addEventListener('click', e => { e.stopPropagation(); sortBy(h.dataset.csort); renderCards(); const again = $(`#view [data-csort="${h.dataset.csort}"]`); if (again) again.focus({ preventScroll: true }); }));
