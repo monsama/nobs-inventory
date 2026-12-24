@@ -3310,10 +3310,20 @@ button.primary{box-shadow:none}
 /* Third pass (0.9.233): the type icon round everywhere, as in the list; cards (switches, contacts) shaped like the
    boxes; the last outlined labels (contract state, versions, the licence mark) as soft pills. */
 .tico{border-radius:50%}
-.card:not(.lrow),.sw-card{border-color:var(--card-bd);border-radius:12px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.cn-card,.sw-card{border-color:var(--card-bd);border-radius:12px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.cn-card{border-left:3px solid var(--cn,#2563eb)}
 .chip.kept{background:var(--panel2);border-color:transparent;color:var(--muted)}
 .vchip{border-color:transparent;border-radius:999px;background:var(--panel2);padding:1px 8px}
 .vchip.odd{border-color:transparent;background:color-mix(in srgb,var(--warn) 15%,transparent)}
 .lic-mark{border-color:transparent;border-radius:999px;background:var(--panel2);padding:0 8px}
 .lic-mark.over{border-color:transparent}
 .sw-n{font-weight:700}
+
+/* Sweep fixes (0.9.234): the filter row sticks under the taller headings; group bands and the IP list's free rows keep
+   their own padding and colour; the pinned columns take the row's colour and its highlight. */
+table.grid tr.fr th{top:34px}
+table.grid tr.tgrp>td{padding:0}
+table.grid tbody tr.tgrp:hover>td{background:var(--hover)}
+table.grid tr.ip-free td{padding-top:2px;padding-bottom:2px}
+table.grid[data-pinned] tbody tr>td:nth-child(-n+3){background:var(--card)}
+table.grid[data-pinned] tbody tr:hover>td:nth-child(-n+3){background:color-mix(in srgb,var(--accent) 5%,var(--card))}
