@@ -22,7 +22,7 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 const errors = [], sent = [];
 try {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); } catch { /* none */ }
+  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ }
     window.print = () => { window.__printed = (document.getElementById('printHost') || {}).innerHTML || ''; }; });
   const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
   p.on('request', r => { if (r.url().includes('/api/')) sent.push(r.url() + ' ' + (r.postData() || '')); });
@@ -83,7 +83,7 @@ try {
 
   //    on a touch screen
   { const tctx = await browser.newContext({ viewport: { width: 900, height: 900 }, hasTouch: true, isMobile: true });
-    await tctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); } catch { /* none */ } });
+    await tctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });
     const t = await tctx.newPage(); await t.goto(base); await t.waitForSelector('#lgUser'); await t.fill('#lgUser', 'admin'); await t.fill('#lgPw', 'adminpass123'); await t.tap('#lgOk'); await t.waitForSelector('#cards .lrow, #cards .card');
     assert.ok(await t.evaluate(() => matchMedia('(pointer:coarse) and (any-hover:none)').matches), 'touch screen emulated');
     await t.evaluate(async () => { const s = await import('/js/04-settings.js'); (await import('/js/08-sheets.js')).sheetModal(s.USERS.find(u => u.id === 'u-anna')); });

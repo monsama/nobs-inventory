@@ -31,7 +31,7 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 const errors = [];
 const open = async (user, pw, ctxOpts = {}) => {
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, ...ctxOpts });
-  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-hidden-cols', '[]'); localStorage.setItem('ni-cols-v', '99'); } catch { /* none */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); localStorage.setItem('ni-hidden-cols', '[]'); localStorage.setItem('ni-cols-v', '99'); } catch { /* none */ } });
   const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
   await p.goto(base); await p.waitForSelector('#lgUser'); await p.fill('#lgUser', user); await p.fill('#lgPw', pw);
   await (ctxOpts.hasTouch ? p.tap('#lgOk') : p.click('#lgOk'));

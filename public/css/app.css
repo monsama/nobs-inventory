@@ -2389,22 +2389,22 @@ table.grid.prns td{white-space:normal;vertical-align:top}
 .lrow .c-user.resp,.lrow .c-det,.lrow .c-src,.lrow .sub{color:var(--muted)}
 /* Wrapping onto a second line rather than squeezing a count (2 queues, 2 computers) to an ellipsis. */
 .lrow .c-chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;row-gap:4px}
-.lrow .c-chips .chip{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lrow .c-chips .chip.more{flex:none}
+.lrow .c-chips .chip,td.t-chips .chip{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lrow .c-chips .chip.more,td.t-chips .chip.more{flex:none}
 /* The status and warranty icons of a row: two fixed places, the same on every row. */
-.lrow .c-st{display:inline-flex;gap:4px;flex:none}
-.lrow .st-ico{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;flex:none}
-.lrow .st-ico:empty{visibility:hidden}
-.lrow .st-ico .i{width:14px;height:14px}
-.lrow .st-ico .st-txt{display:none}
+.lrow .c-st,td.t-chips .c-st{display:inline-flex;gap:4px;flex:none}
+.lrow .st-ico,td.t-chips .st-ico{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;flex:none}
+.lrow .st-ico:empty,td.t-chips .st-ico:empty{visibility:hidden}
+.lrow .st-ico .i,td.t-chips .st-ico .i{width:14px;height:14px}
+.lrow .st-ico .st-txt,td.t-chips .st-ico .st-txt{display:none}
 /* On paper: the words, not the icons. */
 .pv-list .lrow .st-ico{width:auto;height:auto;padding:0 4px;background:none}
 .pv-list .lrow .st-ico .i{display:none}
 .pv-list .lrow .st-ico .st-txt{display:inline}
-.lrow .st-ico.stock{background:var(--hover);color:var(--muted)}
-.lrow .st-ico.retired{background:var(--hover);color:var(--muted);opacity:.8}
-.lrow .st-ico.wty-ended{background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warntext)}
-.lrow .st-ico.gone{background:color-mix(in srgb,var(--danger) 13%,transparent);color:var(--badtext)}
+.lrow .st-ico.stock,td.t-chips .st-ico.stock{background:var(--hover);color:var(--muted)}
+.lrow .st-ico.retired,td.t-chips .st-ico.retired{background:var(--hover);color:var(--muted);opacity:.8}
+.lrow .st-ico.wty-ended,td.t-chips .st-ico.wty-ended{background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warntext)}
+.lrow .st-ico.gone,td.t-chips .st-ico.gone{background:color-mix(in srgb,var(--danger) 13%,transparent);color:var(--badtext)}
 .lrow .c-chips .rv-why{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
 .lrow .seen{text-align:right;font-size:12px;color:var(--muted);display:block;background:none;border:0;padding:0}
 .lrow .seen.warn{color:light-dark(#9a5b00,#f0b45a)}
@@ -3222,3 +3222,20 @@ button.chip.chip-q .i{width:14px;height:14px;flex:none}
 .tb-retired .muted{font-weight:400}
 .ov-tip{font-weight:400;font-size:11px;color:var(--muted);border:1px solid var(--bd);border-radius:999px;padding:0 6px;margin-left:4px;vertical-align:1px}
 .ds-now{margin:0;padding:8px 12px 10px;font-size:13px;color:var(--muted)}.ds-now b{color:var(--fg)}
+td.t-chips .chip,td.t-chips .c-st{vertical-align:middle;margin:1px 4px 1px 0}td.t-chips{white-space:normal}
+tr.tgrp>td{padding:0;background:var(--hover)}tr.tgrp .grphdr{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none;padding:6px 10px;min-height:0;font-weight:600;cursor:pointer}tr.tgrp .grphdr::before{content:'▾';display:inline-block;width:14px;color:var(--muted)}tr.tgrp.shut .grphdr::before{content:'▸'}
+table.grid td.t-chips .st-ico{width:18px;height:18px}table.grid td.t-chips .st-ico .i{width:12px;height:12px}table.grid td.t-chips .chip,table.grid td.t-chips .c-st{margin:0 4px 0 0}
+table.grid td.t-chips{white-space:normal;overflow:visible;text-overflow:clip}
+table.grid td.t-chips .chip.compl-ico{display:inline-flex;align-items:center;justify-content:center;line-height:1}table.grid td.t-chips .chip.compl-ico .i{display:block;margin:0;flex:none}
+/* The Table's choices: the filter row only on request (or while a column filters), rows with more room, the
+   description in grey under the name. */
+table.grid.nofr tr.fr{display:none}
+table.grid.comfy tbody td{padding-top:9px;padding-bottom:9px}
+table.grid td.n .n-desc{display:block;font-size:12px;color:var(--muted);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+#fltBtn.on{background:var(--sub);color:var(--linktext);border-color:var(--accent)}
+.colopts{display:flex;flex-direction:column;gap:6px;padding:8px 2px 2px;border-top:1px solid var(--bd2);margin-top:8px}
+.colrows{display:flex;align-items:center;gap:6px}.colrows>button{min-height:0;height:26px;padding:0 8px}.colrows>button.on{background:var(--sub);color:var(--linktext);font-weight:600}
+#colFind{width:100%;margin:6px 0 2px;box-sizing:border-box}
+.colgrp-h{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 0 2px}
+.colpick-i{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.colgrp[hidden],.colpick-i[hidden]{display:none}

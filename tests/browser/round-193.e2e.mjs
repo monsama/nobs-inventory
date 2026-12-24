@@ -23,7 +23,7 @@ const errors = [];
 const go = (p, t) => p.evaluate(async t => { (await import('/js/01-core.js')).st.tab = t; (await import('/js/07-render.js')).view(); }, t);
 try {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); } catch { /* none */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });
   const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
   await p.goto(base); await p.waitForSelector('#lgUser'); await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk'); await p.waitForSelector('#cards .lrow');
 
@@ -61,7 +61,7 @@ try {
   // 4. a phone: the tabs fit their bar; a tap beside the filter drawer only closes it
   const { devices } = await import('playwright');
   const ph = await browser.newContext({ ...devices['Pixel 7'] });
-  await ph.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); } catch { /* none */ } });
+  await ph.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });
   const m = await ph.newPage(); m.on('pageerror', e => errors.push(e.message));
   await m.goto(base); await m.waitForSelector('#lgUser'); await m.fill('#lgUser', 'admin'); await m.fill('#lgPw', 'adminpass123'); await m.click('#lgOk'); await m.waitForSelector('#cards .lrow');
   assert.equal(await m.evaluate(() => { const b = document.getElementById('tabsbar').getBoundingClientRect(); return [...document.querySelectorAll('#tabsbar .tab')].every(t => { const r = t.getBoundingClientRect(); return r.top >= b.top && r.bottom <= b.bottom; }); }), true, 'the tabs are whole');

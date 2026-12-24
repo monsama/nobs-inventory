@@ -31,7 +31,7 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 const errors = [];
 try {
   const pctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
-  await pctx.addInitScript(() => { try { localStorage.setItem('ni-card-join', '1'); } catch { /* none */ } });
+  await pctx.addInitScript(() => { try { localStorage.setItem('ni-card-join', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });
   const p = await pctx.newPage();
   p.on('pageerror', e => errors.push(e.message));
   await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForSelector('#lgUser');

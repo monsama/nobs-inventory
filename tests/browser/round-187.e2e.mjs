@@ -29,10 +29,12 @@ const stored = check => storedBy(() => loadState(db), check);
 
 const server = await new Promise(r => { const x = createApp({ db }).listen(0, '127.0.0.1', () => r(x)); });
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, args: ['--no-sandbox'] });
+/* The List stays the devices view here, and the Table keeps the columns it had at first before 0.9.228: this test checks those. */
+{ const nc = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await nc(o); await c.addInitScript(() => { try { if (!localStorage.getItem('ni-hidden-cols')) { localStorage.setItem('ni-hidden-cols', '["detail","chips","kind","host","vms","dir","dloc","rack","price","supplier","invoice","resp","urls","purchased","due","replPrice","maint","secureBoot"]'); localStorage.setItem('ni-cols-v', '11'); } } catch { /* none */ } }); return c; }; }
 const errors = [];
 try {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); } catch { /* none */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });
   const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
   await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForSelector('#lgUser');
   await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk');

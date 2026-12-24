@@ -25,6 +25,8 @@ const db = openDb(path.join(dir, 'inventory.db'));
 bootstrap(db, { NI_ADMIN_PASSWORD: 'adminpass123' }, () => {});
 const server = await new Promise(r => { const x = createApp({ db, certProbe: { host: '127.0.0.1', port: proxy.address().port } }).listen(0, '127.0.0.1', () => r(x)); });
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, args: ['--no-sandbox'] });
+/* The List stays the devices view here, as on a phone (on a wide screen the Table is): this test checks the List. */
+{ const nc = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await nc(o); await c.addInitScript(() => { try { localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } }); return c; }; }
 const page = await (await browser.newContext({ viewport: { width: 1300, height: 900 } })).newPage();
 const errors = []; page.on('pageerror', e => errors.push(e.message));
 const shots = process.env.NI_SHOTS;
