@@ -21,7 +21,7 @@ const server = await new Promise(r => { const x = createApp({ db }).listen(0, '1
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, args: ['--no-sandbox'] });
 try {
   const lctx = await browser.newContext({ viewport: { width: 1500, height: 900 } });
-  await lctx.addInitScript(() => { try { localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });   /* the List, not the Table, on a wide screen */
+  await lctx.addInitScript(() => { try { localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none */ } });   /* the List, not the Table, on a wide screen */
   const p = await lctx.newPage();
   await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForSelector('#lgUser');
   await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk');
@@ -39,7 +39,7 @@ try {
   assert.ok(Math.abs(after.y - before.y) <= 3 && Math.abs(after.row - before.row) <= 3, `the list stays where it was scrolled to: ${JSON.stringify([before, after])}`);
   assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.classList.contains('cardtick')), true, 'the focus is back on the tick');
   // a second pick (a plain click while picking), and taking it back: still in place
-  await p.locator('#cards .card').nth(36).click();
+  await p.locator('#cards .card').nth(34).click();   /* the row above: fully on the screen (no scrolling to it) */
   await until(p, async () => (await import('/js/01-core.js')).st.bulk.size === 2);
   await p.locator('#cards .card').nth(35).locator('.cardtick').click();
   await until(p, async () => (await import('/js/01-core.js')).st.bulk.size === 1);

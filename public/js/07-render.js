@@ -11,7 +11,7 @@ import { renderOverview } from './10-overview.js';
 import { renderMine, renderStocktake } from './22-stocktake.js';
 import { renderIps } from './views-ips.js';
 import { renderQueues } from './printer-queues.js';
-import { FIXED_TABS, tableIsList, placeSide, closeObjTab, enterCheck, tabAllowed, renderCards, renderFilterBar, renderMap, renderPorts, renderSide, renderTable, renderTabs, viewSwitch } from './02-views.js';
+import { FIXED_TABS, placeSide, closeObjTab, enterCheck, tabAllowed, renderCards, renderFilterBar, renderMap, renderPorts, renderSide, renderTable, renderTabs, viewSwitch } from './02-views.js';
 import { renderObj, renderRack, renderSoftware } from './03-object-modals.js';
 import { closeModal, modal } from './19-modal.js';
 import { newObjModal } from './05-new-object.js';
@@ -60,8 +60,6 @@ function renderNow({ save = true } = {}){
   /* Pending devices is no view of its own: it shows the waiting devices in Cards (or the Table) instead of the inventory. */
   /* A view this person does not get (My devices, or the others for someone who sees only their own devices). */
   if (!tabAllowed(st.tab)) st.tab = ownOnly() ? 'mine' : 'cards';
-  /* The List, asked for on a wide screen (a link, a saved view, a button): the Table shows the devices there. */
-  if (st.tab === 'cards' && tableIsList()) st.tab = 'table';
   if (st.tab === 'review'){ enterCheck(); st.tab = 'cards'; }
   /* The sidebar filters the inventory: the views that are no list of devices (Overview, Contracts, …) and Pending devices, a
      list of its own with its filters over it, are shown without it. */

@@ -155,9 +155,10 @@ function stateIcons(o){
   const gone = GONE_FILTERS.all[1](o) ? goneFrom(o) : [];
   /* Nothing to say: no cell at all, so the row stays as short as it can (on a phone the chips take a line of their own). */
   if (!hasSt && !hasW && !gone.length) return '';
-  const st = hasSt ? stIcon(o.status === 'retired' ? 'retired' : 'stock', o.status, s.label, s.label) : html`<span class="st-ico"></span>`;
-  const w = hasW ? stIcon('wty', 'wty-ended', `Warranty ended on ${dayText(o.warranty)}`, 'Warranty ended') : html`<span class="st-ico"></span>`;
-  const g = gone.length ? stIcon('gone', 'gone', `No longer in any source: ${gone.map(x => `${x.name} (${x.when})`).join(', ')}`, 'Gone from every source') : html`<span class="st-ico"></span>`;
+  /* Side by side from the left of the column, without gaps: every row's icons start in the same place. */
+  const st = hasSt ? stIcon(o.status === 'retired' ? 'retired' : 'stock', o.status, s.label, s.label) : '';
+  const w = hasW ? stIcon('wty', 'wty-ended', `Warranty ended on ${dayText(o.warranty)}`, 'Warranty ended') : '';
+  const g = gone.length ? stIcon('gone', 'gone', `No longer in any source: ${gone.map(x => `${x.name} (${x.when})`).join(', ')}`, 'Gone from every source') : '';
   return html`<span class="c-st">${st}${w}${g}</span>`;
 }
 /* A print queue: a page in a tray, as the chip of a printer's queues and in their card. */
@@ -213,7 +214,7 @@ function rowChips(o, idx){
 /* The headings of the list: each sorts by its column, a second click turns the order. [key, label, sort key]. */
 /* [sort key, label, the class of the column's cells]: a heading and its cells share the class, so a column left out on a
    narrow screen goes with its heading. */
-const HEADS = [['name', 'Name', 'c-name'], ['user', 'User', 'c-user'], ['loc', 'Location', 'c-loc'], ['ip', 'IP', 'c-ip'], ['detail', 'Detail', 'c-det'], ['', '', 'c-chips'], ['seen', 'Last seen', 'seen']];
+const HEADS = [['name', 'Name', 'c-name'], ['user', 'User', 'c-user'], ['loc', 'Location', 'c-loc'], ['ip', 'IP', 'c-ip'], ['detail', 'Detail', 'c-det'], ['', 'Notes', 'c-chips'], ['seen', 'Last seen', 'seen']];
 const PEND_HEADS = [['name', 'Name', 'c-name'], ['user', 'User', 'c-user'], ['loc', 'Location', 'c-loc'], ['ip', 'IP', 'c-ip'], ['src', 'Found by', 'c-src'], ['', 'Why it waits', 'c-chips'], ['seen', 'Last seen', 'seen'], ['', '', 'rv-acts']];
 export function listHead(pend = false, join = showJoin()){
   const cell = ([k, l, c]) => k ? html`<span class="${c}"><button type="button" class="lh-sort${cardSort.k === k ? ' on' : ''}" data-csort="${k}" title="Sort by ${l.toLowerCase()}" aria-label="${`Sort by ${l.toLowerCase()}` + (cardSort.k === k ? (cardSort.dir === 1 ? ', now ascending' : ', now descending') : '')}">${l}${cardSort.k === k ? rawHtml(sortIcon(cardSort.dir)) : ''}</button></span>` : html`<span class="${c}">${l}</span>`;
@@ -340,7 +341,8 @@ export function renderCardsBody(){
   let list = sortCards(filtered());
   const pool = scopePool().filter(notHiddenRetired);
   const count = listCountShown(list.length, listTotal());
-  $('#toolbar').innerHTML = html`${count ? html`<span class="muted">${count}</span>` : ''}<span class="tbsep"></span>
+  /* A separator only after something: a toolbar with no count and no view switch starts with Group by itself. */
+  $('#toolbar').innerHTML = html`${count ? html`<span class="muted">${count}</span><span class="tbsep"></span>` : ''}
     <span class="tb-grp"><label class="muted" for="grp">Group by</label><select id="grp"><option value="none">Nothing</option><option value="type">Type</option><option value="loc">Location</option><option value="user">User</option></select></span>
     <span class="tb-grp ph-only"><label class="muted" for="cardSortM">Sort by</label><select id="cardSortM">${[['', 'Default'], ...(st.scope ? PEND_HEADS : HEADS).filter(h => h[0]).flatMap(([k, l]) => [[k + ':1', l + (k === 'seen' ? ', oldest first' : ', A to Z')], [k + ':-1', l + (k === 'seen' ? ', newest first' : ', Z to A')]])].map(([v, l]) => html`<option value="${v}" ${(cardSort.k ? cardSort.k + ':' + cardSort.dir : '') === v ? 'selected' : ''}>${l}</option>`)}</select></span>
     ${list.length ? html`<button type="button" class="ph-only" data-pickall="1">${st.bulk && st.bulk.size ? 'Clear selection' : 'Select all'}</button>` : ''}

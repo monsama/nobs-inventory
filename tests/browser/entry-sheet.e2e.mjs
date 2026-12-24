@@ -27,7 +27,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true });
 await ctx.addInitScript(() => {
-  try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none in previews */ }
+  try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); } catch { /* none in previews */ }
   window.print = () => { const h = document.getElementById('printHost'); window.__printed = (h || {}).innerHTML || ''; window.__logoReady = [...(h ? h.querySelectorAll('img') : [])].map(i => i.complete && i.naturalWidth > 0); };
 });
 const page = await ctx.newPage();
