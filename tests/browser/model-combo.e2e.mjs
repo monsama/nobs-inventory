@@ -19,6 +19,8 @@ saveState(db, { ...loadState(db), objs: [
 const server = await new Promise(r => { const x = createApp({ db }).listen(0, '127.0.0.1', () => r(x)); });
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, args: ['--no-sandbox'] });
+/* The List stays the devices view here, as on a phone (on a wide screen the Table is): this test checks the List. */
+{ const nc = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await nc(o); await c.addInitScript(() => { try { localStorage.setItem('ni-list-view', '1'); } catch { /* none */ } }); return c; }; }
 const page = await (await browser.newContext({ viewport: { width: 1300, height: 900 }, colorScheme: process.env.NI_SCHEME || 'light' })).newPage();
 const errors = []; page.on('pageerror', e => errors.push(e.message));
 try {

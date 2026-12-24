@@ -29,7 +29,7 @@ const errors = [];
 /* The Table filtered to PCs; Export → Excel; the workbook's text (stored, not compressed, so it can be read as it is). */
 async function excelAs(login, pw) {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
-  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); } catch { /* none */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); } catch { /* none */ } });
   const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
   await page.goto(base + '/'); await page.waitForSelector('#lgUser');
   await page.fill('#lgUser', login); await page.fill('#lgPw', pw); await page.click('#lgOk');

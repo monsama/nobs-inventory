@@ -25,7 +25,7 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 const errors = [];
 try {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); } catch { /* none */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-list-view', '1'); } catch { /* none */ } });
   const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
   await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForSelector('#lgUser');
   await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk');
@@ -58,6 +58,24 @@ try {
   await p.waitForSelector('[data-sel="p1"]');
   await p.selectOption('#tgrp', 'none');
   await until(p, () => !document.querySelector('tr.tgrp'));
+  // without the List kept: on a wide screen the Table is the devices view (no List in the switch); a phone keeps the List
+  for (const [vp, want] of [[{ width: 1400, height: 900 }, 'table'], [{ width: 400, height: 800 }, 'cards']]) {
+    const c2 = await browser.newContext({ viewport: vp });
+    await c2.addInitScript(() => { try { localStorage.setItem('ni-started', '1'); localStorage.removeItem('ni-list-view'); } catch { /* none */ } });
+    const q = await c2.newPage(); q.on('pageerror', e => errors.push(e.message));
+    await q.goto(`http://127.0.0.1:${server.address().port}/`); await q.waitForSelector('#lgUser');
+    await q.fill('#lgUser', 'admin'); await q.fill('#lgPw', 'adminpass123'); await q.click('#lgOk');
+    await until(q, async () => (await import('/js/01-core.js')).objs.length > 0);
+    await q.evaluate(async () => { (await import('/js/01-core.js')).st.tab = 'cards'; (await import('/js/07-render.js')).render(); });
+    await until(q, async w => (await import('/js/01-core.js')).st.tab === w, want);
+    if (want === 'table') {
+      await q.waitForSelector('table.grid th[data-ck]');
+      assert.equal(await q.locator('#toolbar [data-vsw="cards"]').count(), 0, 'no List in the switch on a wide screen');
+      assert.ok(await q.locator('table.grid th[data-ck="chips"]').count(), 'the Table shows the List\'s columns at first');
+      assert.equal(await q.locator('table.grid th[data-ck="code"]').count(), 0);
+    }
+    await c2.close();
+  }
   assert.deepEqual(errors, [], 'page errors');
   console.log('table with the list look: all checks passed');
 } finally { await browser.close(); server.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); }

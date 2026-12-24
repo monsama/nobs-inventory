@@ -104,9 +104,11 @@ const LATER_COLS = {2: ['price', 'supplier', 'invoice'], 3: ['resp'], 4: ['urls'
 export function hiddenCols(){
   if (!st.hiddenCols){
     try {
-      st.hiddenCols = JSON.parse(localStorage.getItem('ni-hidden-cols')) || DEFAULT_HIDDEN_COLS;
+      const kept = JSON.parse(localStorage.getItem('ni-hidden-cols'));
+      st.hiddenCols = kept || DEFAULT_HIDDEN_COLS;
+      /* Only a choice kept from before has columns added since: a browser without one has the defaults as they are. */
       const seen = +localStorage.getItem('ni-cols-v') || 1;
-      for (const [v, cols] of Object.entries(LATER_COLS)) if (seen < +v) st.hiddenCols = [...new Set([...st.hiddenCols, ...cols])];
+      if (kept) for (const [v, cols] of Object.entries(LATER_COLS)) if (seen < +v) st.hiddenCols = [...new Set([...st.hiddenCols, ...cols])];
       localStorage.setItem('ni-cols-v', '11');
     } catch { st.hiddenCols = DEFAULT_HIDDEN_COLS; }
   }
