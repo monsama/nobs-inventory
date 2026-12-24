@@ -34,7 +34,7 @@ try {
   assert.equal(await p.isVisible('#objbar'), true);
   assert.equal(await p.locator('#closeAllTabs').count(), 0, 'Close all only with two or more open');
   const name = await p.evaluate(async () => (await import('/js/01-core.js')).byId('o1').name);
-  assert.equal(await p.getAttribute('#objbar [data-tab=o1] .mono', 'title'), name, 'the full name as tooltip');
+  assert.equal(await p.getAttribute('#objbar [data-tab=o1] .ot-name', 'title'), name, 'the full name as tooltip');
 
   await p.evaluate(async t => { (await import('/js/01-core.js')).st.tab = t; (await import('/js/07-render.js')).view(); }, 'cards'); await p.click('.card[data-open=o2]');
   await p.waitForSelector('#objbar [data-tab=o2].active');

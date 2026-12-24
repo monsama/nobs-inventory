@@ -116,7 +116,7 @@ try {
   await p.waitForSelector('table.q-table');
   assert.deepEqual(await p.evaluate(async () => { const c = await import('/js/01-core.js'); return [c.st.tab, c.st.qShow]; }), ['queues', 'open']);
   assert.match(await p.textContent('#tabsbar .tab.active'), /Devices/);
-  const qrows = () => p.$$eval('table.q-table tbody tr', trs => trs.map(tr => tr.cells[0].querySelector('.mono').textContent.trim()));
+  const qrows = () => p.$$eval('table.q-table tbody tr', trs => trs.map(tr => tr.cells[0].querySelector('.q-name').textContent.trim()));
   const qrow = t => p.locator('table.q-table tbody tr', { hasText: t });
   assert.deepEqual(await qrows(), ['Drucker Fuhr', 'Plotter']);
   assert.match(await qrow('Drucker Fuhr').textContent(), /Packmittel AP Fuhr/);
