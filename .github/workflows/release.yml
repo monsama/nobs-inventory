@@ -51,7 +51,9 @@ jobs:
             runs="$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/check-runs?per_page=100" --jq '[.check_runs[] | select(.app.slug == "github-actions")]' || echo '[]')"
             all="$(echo "$runs" | jq 'length')"
             bad="$(echo "$runs" | jq '[.[] | select(.conclusion != "success" and .conclusion != "skipped")] | length')"
-            if [ "$all" -gt 0 ] && [ "$bad" = 0 ]; then tested=true; fi
+            # The CI's own unit test job must be among them and have passed, not only some workflow's checks.
+            unit="$(echo "$runs" | jq '[.[] | select(.name == "API, directory, Lansweeper and user tests" and .conclusion == "success")] | length')"
+            if [ "$all" -gt 0 ] && [ "$bad" = 0 ] && [ "$unit" -gt 0 ]; then tested=true; fi
             echo "Pull request head $head: $all checks, $bad not passed."
           fi
           echo "tested=$tested" >> "$GITHUB_OUTPUT"
@@ -85,6 +87,8 @@ jobs:
         id: v
         run: |
           v="$(cat VERSION)"
+          # Only a plain x.y.z goes on: the version is used in commands, tags and file names below.
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION is not x.y.z: $v"; exit 1; }
           if [ "${GITHUB_REF_TYPE}" = tag ]; then
             [ "${GITHUB_REF_NAME#v}" = "$v" ] || { echo "Tag $GITHUB_REF_NAME does not match VERSION $v"; exit 1; }
           fi
