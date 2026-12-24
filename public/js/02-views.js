@@ -127,6 +127,7 @@ function drawSide(){
   /* The saved views (views-saved.js). */
   renderSavedViews();
   sideSummaries();
+  { const sc = $('#sideClear'); if (sc) sc.hidden = !leftFilters() && !st.q.trim() && !colFiltered(); }
   /* A choice that would show nothing with the other filters: dimmed, still there to pick. */
   document.querySelectorAll('#side .item').forEach(b => { const c = b.querySelector('.cnt'); b.classList.toggle('zero', !!c && c.textContent.trim() === '0' && !b.classList.contains('sel')); });
 }
@@ -218,6 +219,7 @@ export function resetFilters(){
 }
 /** A filter typed under a column of the device table counts too: Clear filters clears it. */
 export const colFiltered = () => st.tab === 'table' && Object.values((TBL['view:table:0'] || {}).filters || {}).some(v => String(v || '').trim());
+{ const sc = $('#sideClear'); if (sc) sc.onclick = () => { resetFilters(); delete st.retiredFor; view(); }; }
 /* Clear filters in a list's "Nothing matches": the list's own filters go too. */
 document.addEventListener('click', e => {
   if (!(evEl(e).closest && evEl(e).closest('#view [data-clearall]'))) return;
@@ -327,7 +329,7 @@ export function renderFilterBar(){
   const goneN = list && !st.scope && (st.gone || st.where) && isAdmin() ? goneShown().length : 0;
   const goneBar = !goneN ? '' : html`<div class="fb-person fb-wait"><b>${goneN} ${goneN === 1 ? 'device' : 'devices'} ${st.gone ? 'gone' : 'may no longer be there'}</b><span class="muted">check where they are, then retire the ones no longer there</span><span class="grow"></span><button type="button" data-goneretire="1">Retire these ${goneN}…</button></div>`;
   bar.hidden = !chips.length && !scope && !who && !qbar && !hf && !goneBar && !locBar && !cmpBar;
-  bar.innerHTML = html`${who}${qbar}${cmpBar}${locBar}${hf}${scope}${goneBar}${chips.length ? html`<span class="fb-l">Filters</span>${chips.map(([k, l, v]) => html`<button type="button" class="fchip" data-fx="${k}" title="Take this filter off"><span>${l ? html`${l}: ` : ''}<b>${v}</b></span><span class="x" aria-hidden="true">×</span></button>`)}<button type="button" class="fb-clear" id="clearF" data-fx="all" title="Show everything again: every filter, the search and the column filters off">Clear all</button>` : ''}`;
+  bar.innerHTML = html`${who}${qbar}${cmpBar}${locBar}${hf}${scope}${goneBar}${chips.length ? html`<span class="fb-l">Filters</span>${chips.map(([k, l, v]) => html`<button type="button" class="fchip" data-fx="${k}" title="Take this filter off"><span>${l ? html`${l}: ` : ''}<b>${v}</b></span><span class="x" aria-hidden="true">×</span></button>`)}${st.type && typeSelLabel(st.type) && chips.length > 1 ? html`<button type="button" class="fb-clear" data-fx="onlytype" title="Every other filter, the search and the column filters off (or double-click the type on the left)">Only ${typeSelLabel(st.type)}</button>` : ''}<button type="button" class="fb-clear" id="clearF" data-fx="all" title="Show everything again: every filter, the search and the column filters off">Clear all</button>` : ''}`;
 }
 /* The devices a Gone from list shows, not retired: in the Table only the rows its column filters leave. */
 const goneShown = () => ((st.tab === 'table' && tableShownList()) || filtered()).filter(o => o.status !== 'retired');
@@ -370,7 +372,12 @@ $('#fbar').addEventListener('click', e => {
   const b = e.target.closest('[data-fx]'); if (!b) return;
   const k = b.dataset.fx;
   if (k === 'all'){ resetFilters(); delete st.retiredFor; if (st.showRetired) setShowRetired(false); }
-  else if (k.startsWith('col:')){ const tv = TBL['view:table:0']; if (tv && tv.filters) { tv.filters[k.slice(4)] = ''; saveTBL(); } }
+  else if (k === 'onlytype'){ const t = st.type, sk = st.srvKind; resetFilters(); delete st.retiredFor; st.type = t; st.srvKind = sk; }
+  else if (k.startsWith('col:')){ const ci = k.slice(4), tv = TBL['view:table:0'], kept = TBL['view:table:0:keep'];
+    if (tv && tv.filters) tv.filters[ci] = '';
+    /* While a data-quality list lays out the Table, the user's own layout waits aside and comes back after: same filter off there. */
+    if (kept && kept.filters && tv && Array.isArray(tv.order) && Array.isArray(kept.order) && kept.order.length === tv.order.length) kept.filters[ci] = '';
+    saveTBL(); }
   else if (k === 'showRetired') setShowRetired(false);
   else if (k === 'retiredFor') delete st.retiredFor;
   else if (k === 'q') st.q = '';

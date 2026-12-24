@@ -1163,7 +1163,7 @@ a.link:hover{text-decoration:underline}
 
 /* modal */
 /* Signed out: nothing of the app is drawn behind the sign-in dialog, and the dialog has a solid backdrop. */
-body.signed-out>:not(#modalHost){visibility:hidden}
+body.signed-out>:not(#modalHost):not(#toast){visibility:hidden}
 body.signed-out #mdl::backdrop{background:var(--bg)}
 /* A native <dialog> shown modal (19-modal.js): it fills the window, centres its box and dims the page with its backdrop. */
 dialog.modal{position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;border:0;background:transparent;color:inherit;overflow:visible;display:flex;align-items:center;justify-content:center;padding:16px}
@@ -3239,3 +3239,15 @@ table.grid td.n .n-desc{display:block;font-size:12px;color:var(--muted);font-wei
 .colgrp-h{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 0 2px}
 .colpick-i{display:flex;gap:6px;align-items:center;white-space:nowrap}
 .colgrp[hidden],.colpick-i[hidden]{display:none}
+/* A check's meaning on the Overview: its tooltip with a mouse; read out by a screen reader, and shown on a touch screen. */
+.ov-qhint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:where(html.touch) .ov-qhint{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal}
+/* The Table's count: no separator after it while it is empty. */
+#tblCount:empty+.tbsep{display:none}
+/* Clear all in the sidebar: only on a phone, where the drawer covers the bar over the list. */
+#side .hdr>#sideClear{flex:none;align-self:center;height:28px;min-height:0;margin:0;padding:0 10px}
+#sideClear[hidden]{display:none}
+@media (min-width:761px){#side .hdr>#sideClear{display:none}}
+/* Touch: the new small controls get a finger-sized target. */
+:where(html.touch) .fb-clear,:where(html.touch) .colrows>button,:where(html.touch) tr.tgrp .grphdr{min-height:36px}
+:where(html.touch) #side .hdr>#sideClear{height:36px}

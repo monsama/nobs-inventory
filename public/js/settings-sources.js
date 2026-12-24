@@ -300,7 +300,7 @@ export function renderSetSources(){
     <p class="ds-srcwhat">${SOURCE_BLURB[src]}</p><button type="button" class="ds-srcbtn${ready ? '' : ' primary'}" data-dstab="${SOURCE_TAB[src]}" aria-label="${(ready ? 'Open ' : 'Set up ') + SOURCE_LABEL[src]}">${ready ? 'Open' : 'Set up'}</button></div>`; });
   /* Three common setups, each one click (with the preview and Undo); the one the fields follow now is marked. */
   const same = (a, b) => JSON.stringify(a || {}) === JSON.stringify(b || {});
-  const presetNow = custom ? ['ls', 'graph', 'fill'].find(p => { const n = presetOf(p); return same(n.fieldOrder, st.fieldOrder) && same(n.fieldMode, st.fieldMode); }) : '';
+  const presetNow = custom && !ORDER_FIELDS.some(newestSet) ? ['ls', 'graph', 'fill'].find(p => { const n = presetOf(p); return same(n.fieldOrder, st.fieldOrder) && same(n.fieldMode, st.fieldMode); }) : '';
   /* What is set now, in one line: a quick setup, the defaults, or fields set one by one (then Advanced has them). */
   const nCustom = new Set([...Object.keys(st.fieldOrder || {}), ...Object.keys(st.fieldMode || {}), ...ORDER_FIELDS.filter(k => newestWins(st, k) !== NEWEST_DEFAULT.includes(k))]).size;
   const nowText = presetNow ? html`<b>${PRESETS[presetNow][0]}</b>: ${PRESETS[presetNow][1]}.`

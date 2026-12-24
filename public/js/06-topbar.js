@@ -219,7 +219,7 @@ export function setupTable(t){
       const c = document.createElement('th');
       if (th.querySelector('input')){ fr.appendChild(c); return; }   /* the select-all column has nothing to filter */
       const inp = document.createElement('input');
-      inp.placeholder = 'filter'; inp.dataset.fci = String(i); inp.value = s.filters[i] || ''; inp.draggable = false; inp.setAttribute('aria-label', 'Filter ' + th.textContent.trim());
+      inp.placeholder = 'Filter'; inp.dataset.fci = String(i); inp.value = s.filters[i] || ''; inp.draggable = false; inp.setAttribute('aria-label', 'Filter ' + th.textContent.trim());
       inp.addEventListener('input', () => { const cur = TBL[tableKey(t)]; cur.filters[i] = inp.value; saveTBL(); if (!redrawFromData(t, i)) applyView(t); { const c = $('#clearF'); if (c) c.hidden = !colFiltered() && !leftFilters() && !st.q.trim(); } });
       c.appendChild(inp); fr.appendChild(c);
     });

@@ -28,6 +28,12 @@ try {
   assert.equal(await page.locator('.card').count(), 0, 'no devices are shown before sign-in');
   await page.mouse.click(5, 450); await page.keyboard.press('Escape'); await page.waitForTimeout(150);
   assert.ok(await page.locator('#lgUser').isVisible(), 'the sign-in dialog cannot be closed by clicking outside or Escape');
+  // signed in, a first load that fails: a message with Try again, not an empty page
+  await page.route('**/api/state*', route => route.fulfill({ status: 500, body: '{}' }));
+  await page.fill('#lgUser', 'admin'); await page.fill('#lgPw', 'adminpass123'); await page.click('#lgOk');
+  await page.waitForSelector('#unTry');
+  assert.match(await page.textContent('#mdl'), /The inventory could not be loaded/);
+  await page.unroute('**/api/state*');
   assert.equal(errors.length, 0, errors.join('; '));
   console.log('browser sign-in gate: all checks passed');
 } finally {
