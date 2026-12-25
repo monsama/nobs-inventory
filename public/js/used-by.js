@@ -110,6 +110,8 @@ export function bindUsedBy(root, dataOf, { clickRuns = false } = {}){
     if (!clickRuns) b.setAttribute('aria-haspopup', 'dialog');
     b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-keyshortcuts', 'ArrowDown');
     const get = () => dataOf(b);
+    /* The card's data, or a promise of it (lines read from the server first): opened once it is there. */
+    const withData = (d, f) => { if (d && typeof d.then === 'function') d.then(x => { if (x && b.isConnected) f(x); }); else if (d) f(d); };
     let touch = false;
     b.addEventListener('pointerdown', e => { touch = e.pointerType === 'touch'; });
     /* A mouse on a laptop with a touch screen: after a tap, the mouse shows the card again on resting. */
@@ -117,25 +119,25 @@ export function bindUsedBy(root, dataOf, { clickRuns = false } = {}){
     b.addEventListener('mouseenter', () => {
       clearTimeout(hideT); clearTimeout(showT);
       if (owner === b) return;
-      showT = window.setTimeout(() => { if (touch) return; const d = get(); if (d) open(b, d, false); }, 300);
+      showT = window.setTimeout(() => { if (touch) return; withData(get(), d => { if (b.matches(':hover') || b === document.activeElement) open(b, d, false); }); }, 300);
     });
     b.addEventListener('mouseleave', () => { clearTimeout(showT); if (owner === b && !pinned) later(); });
-    b.addEventListener('focus', () => { if (!refocusing && b.matches(':focus-visible')) { const d = get(); if (d) open(b, d, false); } });
+    b.addEventListener('focus', () => { if (!refocusing && b.matches(':focus-visible')) withData(get(), d => open(b, d, false)); });
     b.addEventListener('blur', () => { setTimeout(() => { if (owner === b && !pinned && !(card && card.contains(document.activeElement))) closeUsedBy(); }, 0); });
     b.addEventListener('click', e => {
       e.preventDefault(); e.stopPropagation();
       const d = get();
       /* A mouse click (or Enter) goes where the button always went; a tap shows the card first. */
-      if (clickRuns && !touch && d && d.foot) { closeUsedBy(); d.foot.run(); return; }
+      if (clickRuns && !touch && d && typeof d.then !== 'function' && d.foot) { closeUsedBy(); d.foot.run(); return; }
       if (owner === b && pinned) { closeUsedBy(); return; }
-      if (d) open(b, d, true);
+      withData(d, x => open(b, x, true));
     });
     b.addEventListener('keydown', e => {
       /* Down arrow goes into the card, to its first device (opened first when it is not). */
       if (e.key !== 'ArrowDown') return;
-      if (owner !== b || !card) { const d = get(); if (d) open(b, d, true); }
-      const first = card && /** @type {HTMLElement|null} */ (card.querySelector('button:not([disabled])'));
-      if (first) { e.preventDefault(); pinned = true; first.focus(); }
+      e.preventDefault();
+      const into = () => { const first = card && /** @type {HTMLElement|null} */ (card.querySelector('button:not([disabled])')); if (first) { pinned = true; first.focus(); } };
+      if (owner !== b || !card) withData(get(), d => { open(b, d, true); into(); }); else into();
     });
   });
 }

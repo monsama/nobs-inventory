@@ -113,7 +113,9 @@ function loadLicenceUse(){
 const histLoading = new Map();
 /* Reads device id's history once, when its page opens, and draws its history panels again with it. */
 export function ensureHistory(id){
-  if (!SERVER.on || !SERVER.base || HIST_FULL.has(id) || histLoading.has(id)) return;
+  /* A promise, for a card that waits for the lines (the Edited card): settled once they are read, or at once. */
+  if (histLoading.has(id)) return histLoading.get(id);
+  if (!SERVER.on || !SERVER.base || HIST_FULL.has(id)) return Promise.resolve();
   const epoch = UNDO.epoch;
   let stale = false;
   histLoading.set(id, fetch(`api/history/${encodeURIComponent(id)}`, {credentials: 'same-origin'})
@@ -135,6 +137,7 @@ export function ensureHistory(id){
     })
     .catch(() => { /* offline: what the page has is shown; tried again when the page is drawn next */ })
     .finally(() => { histLoading.delete(id); if (stale && st.tab === id) ensureHistory(id); }));
+  return histLoading.get(id);
 }
 /* Makes what the page holds now the base the next save is compared with (SERVER.base). Records the load itself made
    (LOAD_FIX) are left out, so an admin's page saves them; a viewer's page takes them into the base instead. */
