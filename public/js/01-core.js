@@ -310,7 +310,8 @@ export const updateSync = () => {
 };
 /* Edited by hand is a word, not a pencil: a pencil reads as an Edit button. A card shows it in its footer (hand false
    here), so its top right corner is left to the pick box. */
-export const handHtml = o => o.handAt && Date.parse(o.handAt) > SYNC.time ? '<span class="mk mk-hand" title="Edited by hand after the last sync">Edited</span>' : '';
+/* Edited: a card on it says what was changed by hand since the last sync (the device's history lines with a name). */
+export const handHtml = o => o.handAt && Date.parse(o.handAt) > SYNC.time ? `<span class="mk mk-hand" data-usedby="${esc(o.id)}" data-edited="1" tabindex="0" title="Edited by hand after the last sync: what changed">Edited</span>` : '';
 /* When a device came into the inventory: its added date (by hand, a sync, or taken from Pending devices), else when Lansweeper
    first brought it. 0 when not known. */
 export const NEW_DAYS = 7;

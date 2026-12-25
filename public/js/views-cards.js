@@ -2,12 +2,13 @@
 import { openPorts } from './views-ports.js';
 import { respText } from './11-contacts.js';
 import { linkKind } from './links.js';
-import { fold, registeredOnly, dirLocOf, vmsOn, GONE_FILTERS, goneFrom, typeText, REVIEW, addedTime, listCountShown, closeMoreOnPick, evEl, twinsOf, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, lastSeenOf, GRAPH_STALE_DAYS, GRAPH_TYPES, joinBadges, SYNC, scanOld, relIndex, rels, FIELD_LAYOUT, warrantyState, dayText, agoText, COMPLIANCE, isAttached, markHtml, handHtml, TYPE_FIELDS, hasPorts, $, LOCS, STATUS, TYPES, byId, esc, filtered, objs, relsOf, st, syncChip, tico, used, noMatchHtml , notHiddenRetired, retiredLeftOut , listTotal } from './01-core.js';
+import { HISTORY, stampTime, fold, registeredOnly, dirLocOf, vmsOn, GONE_FILTERS, goneFrom, typeText, REVIEW, addedTime, listCountShown, closeMoreOnPick, evEl, twinsOf, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, lastSeenOf, GRAPH_STALE_DAYS, GRAPH_TYPES, joinBadges, SYNC, scanOld, relIndex, rels, FIELD_LAYOUT, warrantyState, dayText, agoText, COMPLIANCE, isAttached, markHtml, handHtml, TYPE_FIELDS, hasPorts, $, LOCS, STATUS, TYPES, byId, esc, filtered, objs, relsOf, st, syncChip, tico, used, noMatchHtml , notHiddenRetired, retiredLeftOut , listTotal } from './01-core.js';
 import { SERVER, render, view, viewSig } from './07-render.js';
+import { ensureHistory } from './server-load.js';
 import { newObjModal } from './05-new-object.js';
 import { USERS, isAdmin, personCard, showDevicesOf } from './04-settings.js';
 import { mergeTarget, resolveModal, reviewDo, reviewStale, waitReason } from './15-review.js';
-import { emptyHtml, hiddenHits, bindHiddenHits, resetFilters, retiredHintHtml, retiredSwitchHtml } from './02-views.js';
+import { openObj, emptyHtml, hiddenHits, bindHiddenHits, resetFilters, retiredHintHtml, retiredSwitchHtml } from './02-views.js';
 import { pickBar, bindScopeActs, pickedInPool, bindPickBar } from './views-bulk.js';
 import { bindSaveView, saveViewBtn } from './views-saved.js';
 import { bindPrintMenu, printMenuHtml } from './print-view.js';
@@ -322,10 +323,22 @@ const sortIcon = dir => dir === 1 ? '<svg class="i" viewBox="0 0 24 24" aria-hid
 export const SHOW_FIRST = 500;
 /* Draws the List toolbar (count, Group by, Save view, Print, the pick bar) and the list: a heading row that sorts, then
    the rows, in one run or in groups that fold. The first SHOW_FIRST are drawn, the rest after Show all. An empty list says why. */
+/* Edited: what was changed by hand since the last sync, from the device's history (read first when its page was never
+   opened): each change with when and who; its whole history from the foot. A promise, as the lines may be read first. */
+async function editedCard(id){
+  const o = byId(id); if (!o) return null;
+  await ensureHistory(id);
+  const since = SYNC.time || 0;
+  const lines = (HISTORY[id] || []).filter(h => / by [^ ].*$/.test(h.msg) && (stampTime(h.t) || 0) >= since - 60000).slice(0, 12);
+  const items = lines.map(h => { const m = /^(.*) by ([^]+)$/.exec(h.msg); return { name: h.t, user: m ? m[2] : '', lines: [{ text: m ? m[1] : h.msg }], label: `${h.t}: ${h.msg}` }; });
+  return { title: `${o.name}: edited by hand`, sub: since ? 'Since the last sync' : 'Changes made by hand', items, none: 'The changes are in its history.',
+    foot: { label: 'Open its history', run: () => { st.objTab = 'history'; st.objTabFor = id; openObj(id); } } };
+}
 /* Used by N on a printer, and N queues: a card with its computers (each opens), how each prints to it and its print
    queues; from there, all of them in the Table. In the List and the Table alike. */
 export function bindPrinterCards(root){
   bindUsedBy(root, b => {
+    if (/** @type {HTMLElement} */ (b).dataset.edited) return editedCard(/** @type {HTMLElement} */ (b).dataset.usedby);
     const d = objs.find(x => x.id === /** @type {HTMLElement} */ (b).dataset.usedby), ix = d && printerIndex(objs, rels, st.adPrintQueues);
     if (d && /** @type {HTMLElement} */ (b).dataset.ubq) return queuesCard(d, ix);
     const u = d && printerUse(objs, rels, st.adPrintQueues, ix).get(d.id);
