@@ -604,7 +604,7 @@ function lastSeenNow(o){
 }
 /* A device only Lansweeper knows, named by an IP address and with no serial number: most often a detection of
    something on the network that was never identified (Sources & quality → Lansweeper → Named only by an IP address). */
-export const ipOnlyDevice = o => /^\d{1,3}(\.\d{1,3}){3}$/.test(String(o.name || '').trim()) && !String(o.serial || '').trim() && !!o.feed && !o.inAd && !o.graph;
+export const ipOnlyDevice = o => /^\d{1,3}(\.\d{1,3}){3}$/.test(String(o.name || '').trim()) && !String(o.serial || '').trim() && feedLinked(o) && !o.inAd && !o.graph;
 /* Not seen by any source for 30 days, or never seen: what the bar over that list proposes to retire. */
 export const unseen30 = o => { const s = lastSeenOf(o); return !s || s.days > 30; };
 /* Last seen, under More filters: no source has ever seen it, or none for over 30 or 90 days. [label, test]. */

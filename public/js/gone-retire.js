@@ -27,6 +27,8 @@ export function retireGoneModal(list, opts = {}){
         return leased.length ? html`<p class="fieldnote warn">On a lease, to be returned to the lessor (they stay on the lease): ${leased.map(([o, cs], i) => html`${i ? ', ' : ''}<b>${o.name}</b> (${cs.map(c => c.name).join(', ')})`)}</p>` : ''; })()}
       <div class="form" style="padding:8px 0 0"><label for="grWhy">Reason</label><input id="grWhy" maxlength="200" value="${said}"></div></div>
     <div class="mf"><button id="grCancel">Cancel</button><button id="grOk" class="danger-text">Retire</button></div>`, 'sm');
+  /* The focus goes into the dialog, on the reason: Enter there retires, Esc closes. */
+  /** @type {HTMLElement|null} */ ($('#grWhy'))?.focus();
   const picked = () => list.filter(o => /** @type {HTMLInputElement|null} */ ($(`[data-grid="${CSS.escape(o.id)}"]`))?.checked);
   const count = () => { const k = picked().length, b = /** @type {HTMLButtonElement} */ ($('#grOk')); b.textContent = k ? `Retire ${k}` : 'Retire'; b.disabled = !k; };
   $$('[data-grid]').forEach(b => b.addEventListener('change', count));
