@@ -524,7 +524,11 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
        active one's. Two in use with the same serial number are told apart by the name. */
     const inUse = list => { const a = list.filter(o => o.status !== 'retired'); return a.length ? a : list; };
     const one = list => list.length === 1 ? list[0] : null;
-    const sameName = inUse(r.name ? (byName.get(lc(r.name)) || []).filter(o => !(r.serial && o.serial && lc(o.serial) !== lc(r.serial))) : []);
+    /* A name that is only an IP address, with no serial number, says nothing about which device it is: an address is
+       given out again. Such a record never goes to a retired device by its name (the same Lansweeper asset still does, by
+       its asset id), so a device retired as "named only by an IP address" does not hide a later one at that address. */
+    const ipName = !r.serial && /^\d{1,3}(\.\d{1,3}){3}$/.test(String(r.name || '').trim());
+    const sameName = inUse(r.name ? (byName.get(lc(r.name)) || []).filter(o => !(r.serial && o.serial && lc(o.serial) !== lc(r.serial)) && !(ipName && o.status === 'retired')) : []);
     const sameSerial = inUse(r.serial ? bySerial.get(lc(r.serial)) || [] : []);
     const ref = r.ref != null && String(r.ref).trim();
     let found = (ref && byAsset.get(ref)) || one(sameSerial) || one(sameSerial.filter(o => lc(o.name) === lc(r.name))) || (!sameSerial.length ? one(sameName) : null);

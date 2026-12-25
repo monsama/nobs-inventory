@@ -602,6 +602,11 @@ function lastSeenNow(o){
   const timed = /T\d{2}:\d{2}/.test(raw) && Date.parse(raw);
   return { src, day, at: timed ? stamp(new Date(timed)) : dayText(day), days: Math.max(0, Math.round((today - Date.parse(day + 'T00:00:00Z')) / 864e5)) };
 }
+/* A device only Lansweeper knows, named by an IP address and with no serial number: most often a detection of
+   something on the network that was never identified (Sources & quality → Lansweeper → Named only by an IP address). */
+export const ipOnlyDevice = o => /^\d{1,3}(\.\d{1,3}){3}$/.test(String(o.name || '').trim()) && !String(o.serial || '').trim() && feedLinked(o) && !o.inAd && !o.graph;
+/* Not seen by any source for 30 days, or never seen: what the bar over that list proposes to retire. */
+export const unseen30 = o => { const s = lastSeenOf(o); return !s || s.days > 30; };
 /* Last seen, under More filters: no source has ever seen it, or none for over 30 or 90 days. [label, test]. */
 /** @type {Record<string, [string, (o: any) => boolean]>} */
 export const SEEN_FILTERS = {
@@ -1014,7 +1019,7 @@ const adOnly = (o, rest) => { const ws = fold(rest).split(/\s+/).filter(Boolean)
 const userInAnyOrder = (o, q) => /\s/.test(q) && !!o.user && q.split(/\s+/).filter(Boolean).every(w => String(o.user).toLowerCase().includes(w));
 export const matchesQ = (o, q) => !q || (/^ad:/.test(q) ? adOnly(o, q.slice(3)) : userInAnyOrder(o, q) || foldedMatch(o, q) || outletWords(o).some(v => v && String(v).toLowerCase().includes(q)) || [o.code,o.name,o.notes,o.ip,o.ip6,o.mac,o.serial,o.user,o.model,o.ext,...(o.nics || []).flatMap(n => [n.ip, n.mac]),...(o.accessories || []).flatMap(a => [a.name, a.serial, a.mac, a.seenAs]),...(o.adGroups || []),(contactOf(o.respIn) || {}).name,(contactOf(o.respEx) || {}).name,...(o.urls || []).flatMap(l => [l.label, l.url]),...(o.graph ? [o.graph.aadId, o.graph.entraId, o.graph.intuneId] : []),o.purpose,...dirTexts(o)].some(v => v && String(v).toLowerCase().includes(q)));
 /* The filters picked on the left (type, place, status and the others), in words, for a message: "PC", "PC in Bern". */
-export const leftFilters = () => !!(st.newWeek || st.type || (st.type === 'server' && st.srvKind) || st.loc || st.status || st.warranty || st.seen || st.gone || st.where || st.scanOld || st.twins || st.intune || st.osFam || st.live || st.resp || st.person || st.adGroup || st.quality || st.ids || st.handField);
+export const leftFilters = () => !!(st.newWeek || st.type || (st.type === 'server' && st.srvKind) || st.loc || st.status || st.warranty || st.seen || st.gone || st.where || st.scanOld || st.ipOnly || st.twins || st.intune || st.osFam || st.live || st.resp || st.person || st.adGroup || st.quality || st.ids || st.handField);
 /* Why a device waits (15-review.js waitReason), set there: Pending devices is filtered by it. */
 let whyOf = null;
 export const setWhyOf = f => { whyOf = f; };
@@ -1075,6 +1080,7 @@ const FILTER_TESTS = {
   gone: o => !st.gone || !GONE_FILTERS[st.gone] || GONE_FILTERS[st.gone][1](o),
   where: o => !st.where || !!whereSignOf(o),
   scanOld: o => !st.scanOld || scanOld(o),
+  ipOnly: o => !st.ipOnly || ipOnlyDevice(o),
   twins: o => !st.twins || !!twinOf(o),
   intune: o => !st.intune || !GRAPH_FILTERS[st.intune] || (!SYNC.graph && GRAPH_FILTERS[st.intune][1] !== 'join') || GRAPH_FILTERS[st.intune][2](o),
   osFam: o => !st.osFam || osFamily(o) === st.osFam,

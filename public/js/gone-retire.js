@@ -10,14 +10,14 @@ import { closeModal, modal } from './19-modal.js';
 import { html } from './html.js';
 import { whereLabel } from './where.js';
 
-/** @param {any[]} list the devices listed (none retired) @param {{picked?: boolean, after?: () => void}} [opts] picked: the
+/** @param {any[]} list the devices listed (none retired) @param {{picked?: boolean, reason?: string, tick?: (o: any) => boolean, after?: () => void}} [opts] picked: the
    devices someone selected (all ticked, no reason proposed); after: once they are retired (the selection is cleared). */
 export function retireGoneModal(list, opts = {}){
   if (!list.length) return;
-  const said = opts.picked ? '' : GONE_FILTERS[st.gone] ? GONE_FILTERS[st.gone][0].replace(/^From/, 'Gone from') : st.gone ? 'Gone from its sources' : 'Not found any more';
+  const said = opts.reason ? opts.reason : opts.picked ? '' : GONE_FILTERS[st.gone] ? GONE_FILTERS[st.gone][0].replace(/^From/, 'Gone from') : st.gone ? 'Gone from its sources' : 'Not found any more';
   /* A Gone from list or a selection: all ticked. Where are they?: those gone from every source ticked, the rest to confirm one by one. */
   const sign = new Map(list.map(o => [o.id, whereSignOf(o)]));
-  const on = o => !!opts.picked || !!st.gone || sign.get(o.id) === 'gone';
+  const on = o => opts.tick ? opts.tick(o) : !!opts.picked || !!st.gone || sign.get(o.id) === 'gone';
   const n = list.length;
   modal(html`<div class="mh">Retire ${n === 1 ? 'this device' : `${n} devices`}?</div>
     <div class="mb"><p class="note">They stay in the inventory for the record, with their history. Each is taken out of its rack and its connections are given up, so nothing looks in use that is not. One Undo brings it all back.</p>
@@ -27,6 +27,8 @@ export function retireGoneModal(list, opts = {}){
         return leased.length ? html`<p class="fieldnote warn">On a lease, to be returned to the lessor (they stay on the lease): ${leased.map(([o, cs], i) => html`${i ? ', ' : ''}<b>${o.name}</b> (${cs.map(c => c.name).join(', ')})`)}</p>` : ''; })()}
       <div class="form" style="padding:8px 0 0"><label for="grWhy">Reason</label><input id="grWhy" maxlength="200" value="${said}"></div></div>
     <div class="mf"><button id="grCancel">Cancel</button><button id="grOk" class="danger-text">Retire</button></div>`, 'sm');
+  /* The focus goes into the dialog, on the reason: Enter there retires, Esc closes. */
+  /** @type {HTMLElement|null} */ ($('#grWhy'))?.focus();
   const picked = () => list.filter(o => /** @type {HTMLInputElement|null} */ ($(`[data-grid="${CSS.escape(o.id)}"]`))?.checked);
   const count = () => { const k = picked().length, b = /** @type {HTMLButtonElement} */ ($('#grOk')); b.textContent = k ? `Retire ${k}` : 'Retire'; b.disabled = !k; };
   $$('[data-grid]').forEach(b => b.addEventListener('change', count));

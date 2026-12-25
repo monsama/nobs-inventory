@@ -88,3 +88,14 @@ test('a gateway outside the network of the device\'s address is left out, and on
   push(t, [{ name: 'PC-B', ref: 'xb', ip: '10.1.2.3', mask: '255.255.255.0', gateway: '10.1.2.1' }]);
   assert.equal(t.objs[0].gateway, '10.1.2.1');
 });
+
+test('a record named only by an IP address never goes to a retired device by its name; the same asset stays retired', () => {
+  const s = base([dev('r', '10.0.0.57', { status: 'retired', type: 'other', feed: { sys: 'Lansweeper', ref: '57' } })]);
+  /* the same Lansweeper asset (its asset id): kept retired, nothing new */
+  push(s, [{ ref: '57', name: '10.0.0.57', ip: '10.0.0.57' }]);
+  assert.equal(s.objs.length, 1);
+  /* another asset that got the address later: it comes in, the retired one stays as it was */
+  push(s, [{ ref: '99', name: '10.0.0.57', ip: '10.0.0.57' }]);
+  assert.equal(s.objs.length, 2, 'the new device at the address is added');
+  assert.equal(s.objs.find(o => o.id === 'r').status, 'retired');
+});
