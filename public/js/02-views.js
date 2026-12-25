@@ -2,7 +2,7 @@
    the ports are in views-*.js, re-exported at the end. */
 import './side-sections.js';
 import { syncButtonHtml } from './16-sync.js';
-import { colChips, facetPool, notHiddenRetired, REGISTERED, REGISTERED_LABEL, registeredOnly, typeSelLabel, dirLocOf, SRV_KINDS, kindOf, ofTypeSel, listTypes, scanSpan, whereSignOf, NEW_DAYS, addedRecently, SEEN_FILTERS, GONE_FILTERS, sourcesOf, evEl, $$, QUALITY, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, REVIEW, contactOf, osFamily, JOIN_INFO, SYNC, GRAPH_FILTERS, scanOld, LS_ON, LS_USED, WARRANTY_SOON_DAYS, warrantyState, hasPorts, $, LOCS, SITES, STATUS, byId, filtered, hist, leftFilters, now, objs, restoreSnapshot, searchAll, snapshot, toastUndo, st, tcol, tico, toast, newSeen, withDrawCache, retiredLeftOut, retiredHidden } from './01-core.js';
+import { colChips, facetPool, ipOnlyDevice, unseen30, notHiddenRetired, REGISTERED, REGISTERED_LABEL, registeredOnly, typeSelLabel, dirLocOf, SRV_KINDS, kindOf, ofTypeSel, listTypes, scanSpan, whereSignOf, NEW_DAYS, addedRecently, SEEN_FILTERS, GONE_FILTERS, sourcesOf, evEl, $$, QUALITY, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, REVIEW, contactOf, osFamily, JOIN_INFO, SYNC, GRAPH_FILTERS, scanOld, LS_ON, LS_USED, WARRANTY_SOON_DAYS, warrantyState, hasPorts, $, LOCS, SITES, STATUS, byId, filtered, hist, leftFilters, now, objs, restoreSnapshot, searchAll, snapshot, toastUndo, st, tcol, tico, toast, newSeen, withDrawCache, retiredLeftOut, retiredHidden } from './01-core.js';
 import { SERVER, flushSave, reloadFromServer, render, view } from './07-render.js';
 import { TBL, saveTBL } from './06-topbar.js';
 import { flushSearch } from './14-global-search.js';
@@ -77,7 +77,7 @@ function drawSide(){
   /* Lansweeper: devices it has not scanned for three months, to be checked by hand. Shown while Lansweeper is in use. */
   const nOld = LS_USED() ? cntIn('scanOld')(o => scanOld(o)) : 0;
   $('#chkHdr').hidden = $('#chkList').hidden = !LS_USED();
-  $('#chkList').innerHTML = LS_USED() ? html`<button class="item ${st.scanOld?'sel':''}" data-scanold="1" title="${`Lansweeper has not scanned them for over ${scanSpan()}`}"><span class="dot warn"></span><span class="lbl">Check by hand</span><span class="cnt">${nOld}</span></button>` : '';
+  $('#chkList').innerHTML = LS_USED() ? html`<button class="item ${st.scanOld?'sel':''}" data-scanold="1" title="${`Lansweeper has not scanned them for over ${scanSpan()}`}"><span class="dot warn"></span><span class="lbl">Check by hand</span><span class="cnt">${nOld}</span></button><button class="item ${st.ipOnly?'sel':''}" data-iponly="1" title="Only Lansweeper knows them, named by an IP address and with no serial number: most often detections never identified"><span class="dot warn"></span><span class="lbl">Named only by an IP address</span><span class="cnt">${cntIn('ipOnly')(ipOnlyDevice)}</span></button>` : '';
   /* Duplicates, whatever found them: a second record by DNS name (Lansweeper, e.g. a docking station), more than one record
      in Entra, and a Graph record that fits two devices here. Each is listed only when it has devices; the group only when
      one is. */
@@ -172,6 +172,7 @@ $('#side').addEventListener('click', e => {
   if ('where' in b.dataset) st.where = !st.where;
   if ('gone' in b.dataset) st.gone = st.gone === b.dataset.gone ? null : b.dataset.gone;
   if ('scanold' in b.dataset) st.scanOld = !st.scanOld;
+  if ('iponly' in b.dataset) st.ipOnly = !st.ipOnly;
   if ('newweek' in b.dataset) st.newWeek = !st.newWeek;
   if ('twins' in b.dataset) st.twins = !st.twins;
   if ('scope' in b.dataset || 'rvknown' in b.dataset || 'rvold' in b.dataset){
@@ -214,7 +215,7 @@ export function enterCheck(type = null){
   if (!LIST_TABS.includes(st.tab)) st.tab = 'cards';
 }
 export function resetFilters(){
-  st.type = st.srvKind = st.loc = st.status = st.warranty = st.seen = st.gone = st.where = st.adGroup = st.intune = st.osFam = st.resp = st.person = st.quality = st.ids = st.handField = null; st.scanOld = st.twins = st.live = st.newWeek = false; st.q = '';
+  st.type = st.srvKind = st.loc = st.status = st.warranty = st.seen = st.gone = st.where = st.adGroup = st.intune = st.osFam = st.resp = st.person = st.quality = st.ids = st.handField = null; st.scanOld = st.ipOnly = st.twins = st.live = st.newWeek = false; st.q = '';
   Object.values(TBL).forEach(t => { t.filters = {}; }); saveTBL();
 }
 /** A filter typed under a column of the device table counts too: Clear filters clears it. */
@@ -254,6 +255,7 @@ export function renderFilterBar(){
     st.gone && GONE_FILTERS[st.gone] && ['gone', 'Gone', GONE_FILTERS[st.gone][0].replace(/^From/, 'from')],
     st.where && ['where', '', 'Where are they?'],
     st.scanOld && ['scanOld', '', `Not scanned for ${scanSpan()}`],
+    st.ipOnly && ['ipOnly', '', 'Named only by an IP address'],
     st.twins && ['twins', 'Duplicates', 'by DNS name'],
     st.scope === 'review' && st.rvKnown && ['rvKnown', '', 'In AD or Entra'],
     st.scope === 'review' && st.rvOld && ['rvOld', '', `Not seen for ${REVIEW_STALE_DAYS} days`],
@@ -327,14 +329,19 @@ export function renderFilterBar(){
      devices, the clear ones are taken in with the filter Nothing unclear and Accept all. */
   /* Gone from a source: the devices listed can be retired in one go (admins, in the inventory's lists). */
   const goneN = list && !st.scope && (st.gone || st.where) && isAdmin() ? goneShown().length : 0;
+  /* Named only by an IP address: those not seen for 30 days can be retired in one go (kept for the record, so Lansweeper
+     does not bring them back, as it would a deleted one). */
+  const ipOld = list && !st.scope && st.ipOnly && !st.gone && !st.where && isAdmin() ? goneShown().filter(unseen30).length : 0;
+  const ipBar = !ipOld ? '' : html`<div class="fb-person fb-wait"><b>${ipOld} ${ipOld === 1 ? 'device' : 'devices'} not seen for 30 days</b><span class="muted">named only by an IP address: retired, they stay out of the lists and Lansweeper does not add them again</span><span class="grow"></span><button type="button" class="primary" data-ipretire>Retire them…</button></div>`;
   const goneBar = !goneN ? '' : html`<div class="fb-person fb-wait"><b>${goneN} ${goneN === 1 ? 'device' : 'devices'} ${st.gone ? 'gone' : 'may no longer be there'}</b><span class="muted">check where they are, then retire the ones no longer there</span><span class="grow"></span><button type="button" data-goneretire="1">Retire these ${goneN}…</button></div>`;
-  bar.hidden = !chips.length && !scope && !who && !qbar && !hf && !goneBar && !locBar && !cmpBar;
-  bar.innerHTML = html`${who}${qbar}${cmpBar}${locBar}${hf}${scope}${goneBar}${chips.length ? html`<span class="fb-l">Filters</span>${chips.map(([k, l, v]) => html`<button type="button" class="fchip" data-fx="${k}" title="Take this filter off"><span>${l ? html`${l}: ` : ''}<b>${v}</b></span><span class="x" aria-hidden="true">×</span></button>`)}${st.type && typeSelLabel(st.type) && chips.length > 1 ? html`<button type="button" class="fb-clear" data-fx="onlytype" title="Every other filter, the search and the column filters off (or double-click the type on the left)">Only ${typeSelLabel(st.type)}</button>` : ''}<button type="button" class="fb-clear" id="clearF" data-fx="all" title="Show everything again: every filter, the search and the column filters off">Clear all</button>` : ''}`;
+  bar.hidden = !chips.length && !scope && !who && !qbar && !hf && !goneBar && !ipBar && !locBar && !cmpBar;
+  bar.innerHTML = html`${who}${qbar}${cmpBar}${locBar}${hf}${scope}${goneBar}${ipBar}${chips.length ? html`<span class="fb-l">Filters</span>${chips.map(([k, l, v]) => html`<button type="button" class="fchip" data-fx="${k}" title="Take this filter off"><span>${l ? html`${l}: ` : ''}<b>${v}</b></span><span class="x" aria-hidden="true">×</span></button>`)}${st.type && typeSelLabel(st.type) && chips.length > 1 ? html`<button type="button" class="fb-clear" data-fx="onlytype" title="Every other filter, the search and the column filters off (or double-click the type on the left)">Only ${typeSelLabel(st.type)}</button>` : ''}<button type="button" class="fb-clear" id="clearF" data-fx="all" title="Show everything again: every filter, the search and the column filters off">Clear all</button>` : ''}`;
 }
 /* The devices a Gone from list shows, not retired: in the Table only the rows its column filters leave. */
 const goneShown = () => ((st.tab === 'table' && tableShownList()) || filtered()).filter(o => o.status !== 'retired');
 $('#fbar').addEventListener('click', e => {
   if (e.target.closest('[data-goneretire]')){ import('./gone-retire.js').then(m => m.retireGoneModal(goneShown())); return; }
+  if (e.target.closest('[data-ipretire]')){ import('./gone-retire.js').then(m => m.retireGoneModal(goneShown().filter(unseen30), { reason: 'Named only by an IP address, not seen for 30 days', tick: () => true })); return; }
   /* Pending devices's own filters: why they wait, which source found them, the ignored ones. */
   const ck = e.target.closest('[data-ckwhy], [data-cksrc], [data-ckign]');
   if (ck){
@@ -382,7 +389,7 @@ $('#fbar').addEventListener('click', e => {
   else if (k === 'retiredFor') delete st.retiredFor;
   else if (k === 'q') st.q = '';
   else if (k === 'scope'){ st.scope = null; st.rvSrc = ''; st.rvKnown = false; st.rvOld = false; st.bulk = new Set(); }
-  else if (k === 'scanOld' || k === 'where' || k === 'twins' || k === 'live' || k === 'rvKnown' || k === 'rvOld' || k === 'newWeek') st[k] = false;
+  else if (k === 'scanOld' || k === 'ipOnly' || k === 'where' || k === 'twins' || k === 'live' || k === 'rvKnown' || k === 'rvOld' || k === 'newWeek') st[k] = false;
   else { st[k] = null; if (k === 'type') st.srvKind = null; }
   view();
 });
