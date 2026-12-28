@@ -28,6 +28,9 @@ export function ldapSettingsProblem(config) {
 }
 const LOGIN_OK = /^[\w.@-]{1,64}$/;
 export const DEFAULT_USER_FILTER = '(&(objectClass=person)(!(objectClass=computer)))';
+/* The computer accounts: not the managed service accounts, whose classes derive from computer in AD (a gMSA such as
+   Entra Connect's ADSyncMSA…, a standalone MSA, a delegated MSA of Windows Server 2025). They are no devices. */
+export const COMPUTER_FILTER = '(&(objectClass=computer)(!(objectClass=msDS-GroupManagedServiceAccount))(!(objectClass=msDS-ManagedServiceAccount))(!(objectClass=msDS-DelegatedManagedServiceAccount)))';
 
 const escapeFilter = v => String(v).replace(/[\\*()\0]/g, c => '\\' + c.charCodeAt(0).toString(16).padStart(2, '0'));
 /* The name in a DN's first part: CN=Doe\, John,OU=Staff → Doe, John. A comma written \, (or as \2C) is part of the name. */
@@ -334,7 +337,7 @@ export async function ldapListComputers(config) {
   const client = await connect(config);
   try {
     await bind(client, config.serviceDn, config.servicePassword);
-    const list = await ldapSearch(client, computerBaseOf(config), '(objectClass=computer)', COMPUTER_ATTRS);
+    const list = await ldapSearch(client, computerBaseOf(config), COMPUTER_FILTER, COMPUTER_ATTRS);
     return list.map(e => computerOf(e.attrs, e.dn)).filter(c => c.name);
   } finally { close(client); }
 }
