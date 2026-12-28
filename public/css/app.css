@@ -3327,3 +3327,8 @@ table.grid tbody tr.tgrp:hover>td{background:var(--hover)}
 table.grid tr.ip-free td{padding-top:2px;padding-bottom:2px}
 table.grid[data-pinned] tbody tr>td:nth-child(-n+3){background:var(--card)}
 table.grid[data-pinned] tbody tr:hover>td:nth-child(-n+3){background:color-mix(in srgb,var(--accent) 5%,var(--card))}
+/* The copy button of a section on a device's page: small and quiet at the end of its heading. */
+.obj .panelbox>.hdr .sec-copy{margin-left:auto;width:24px;height:24px;min-height:0;padding:0;flex:none;color:var(--muted);opacity:.7}
+.obj .panelbox>.hdr .sec-copy:hover,.obj .panelbox>.hdr .sec-copy:focus-visible{opacity:1;color:var(--fg)}
+.obj .panelbox>.hdr .sec-copy .i{width:14px;height:14px}
+:where(html.touch) .obj .panelbox>.hdr .sec-copy{width:36px;height:36px}
