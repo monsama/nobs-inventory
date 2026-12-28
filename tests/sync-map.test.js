@@ -186,8 +186,9 @@ test('newest value wins: the source that reported last sets the field, whatever 
   assert.equal(newestWins(newest, 'ram'), false);
   assert.equal(newestWins(order, 'os'), false, 'an empty list turns it off');
   assert.equal(asOfDay({ vals: { os: { graph: ['x', '2026-12-20T08:00:00Z'] } } }, 'os', 'graph'), '2026-12-20');
-  // by order, Lansweeper keeps its value on a device it reports
-  assert.equal(maySet(order, dev(), 'os', 'ad'), false);
+  // by order, Lansweeper keeps its value on a device it reports (the same build; a higher one wins in any case)
+  assert.equal(maySet(order, dev({ ls: LS, ad: ['Windows 11 Pro (10.0.22631)', '2026-12-10'] }), 'os', 'ad'), false);
+  assert.equal(maySet(order, dev(), 'os', 'ad'), true, 'a higher build wins without newest value wins too');
   // newest wins: AD reported after Lansweeper's last scan
   const o = dev();
   assert.equal(fillField(newest, o, 'os', AD[0], 'ad', 't1', 'OS'), true);
@@ -249,8 +250,12 @@ test('the operating system: a higher build wins whatever the dates; the dates de
   /* the same build in another spelling: the dates decide (and the same value is not swapped) */
   const o3 = { ...o2, vals: { os: { ls: ['Windows Server 2022 Standard (10.0.20348)', '2026-12-28'], ad: o2.vals.os.ad } } };
   assert.equal(maySet(s, o3, 'os', 'ls'), false, 'same system and build: kept');
-  /* with newest value wins turned off, the order decides as before */
-  assert.equal(maySet({ ...s, fieldNewest: [] }, o, 'os', 'ad'), false);
+  /* with newest value wins turned off, the higher build still wins; the same build goes by the order */
+  assert.equal(maySet({ ...s, fieldNewest: [] }, o, 'os', 'ad'), true);
+  assert.equal(maySet({ ...s, fieldNewest: [] }, o3, 'os', 'ad'), false);
+  /* typed by hand, or AD only filling empty fields: kept */
+  assert.equal(maySet(s, { ...o, src: { os: 'hand' } }, 'os', 'ad'), false);
+  assert.equal(maySet({ ...s, fieldMode: { os: { ad: 'fill' } } }, o, 'os', 'ad'), false);
   assert.equal(buildCmp([10, 0, 20348], [10, 0, 17763]), 1);
   assert.equal(buildCmp([10, 0, 26100], [10, 0, 26100, 4652]), 0);
   assert.equal(buildCmp([], [10, 0, 1]), 0);
