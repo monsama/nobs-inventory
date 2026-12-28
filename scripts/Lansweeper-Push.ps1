@@ -33,7 +33,9 @@
     .\Lansweeper-Push.ps1 -ShowLansweeperDb              # show the database login Lansweeper uses (server, database, user; no password)
     .\Lansweeper-Push.ps1 -DryRun                        # read Lansweeper, show the first records, send nothing
     .\Lansweeper-Push.ps1                                # normal push
-    .\Lansweeper-Push.ps1 -RegisterTask                  # daily scheduled task
+    .\Lansweeper-Push.ps1 -RegisterTask                  # daily push, and a check-in every 2 minutes for Sync now in NOBS
+    .\Lansweeper-Push.ps1 -RegisterTask -CheckEvery 0    # daily push only (removes the check-in task)
+    .\Lansweeper-Push.ps1 -CheckIn                       # ask NOBS whether a push is wanted (Sync now); push only then
     .\Lansweeper-Push.ps1 -FindTables                   # list the tables and columns that may hold links (port, switch, SNMP interfaces, monitor)
     .\Lansweeper-Push.ps1 -ShowCertificate              # show the thumbprint of the NOBS certificate, for NobsCertThumbprint
 #>
@@ -47,7 +49,9 @@ param(
     [switch]$FindTables,
     [switch]$ShowCertificate,
     [switch]$ShowLansweeperDb,
-    [string]$TaskTime = '06:30'
+    [switch]$CheckIn,
+    [string]$TaskTime = '06:30',
+    [ValidateRange(0, 60)][int]$CheckEvery = 2
 )
 
 # ============================================================
@@ -1142,13 +1146,53 @@ function Send-Records($records, [string]$Token) {
 
 function Register-PushTask {
     $cred = Get-Credential -Message 'Account that runs the push (for LocalDB: the user that installed Lansweeper)'
-    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`""
     $trigger = New-ScheduledTaskTrigger -Daily -At $TaskTime
     $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 2) -StartWhenAvailable -MultipleInstances IgnoreNew
     Register-ScheduledTask -TaskName 'Lansweeper NOBS Push' -Action $action -Trigger $trigger -Settings $settings `
         -User $cred.UserName -Password $cred.GetNetworkCredential().Password -Description 'Push Lansweeper assets to NOBS Inventory' -Force | Out-Null
     Write-PushLog "Scheduled task 'Lansweeper NOBS Push' registered: daily at $TaskTime as $($cred.UserName)"
+    # Sync now in NOBS: a second task asks NOBS every few minutes whether a push is wanted, and pushes only then. It only
+    # calls out to NOBS, as the push does: nothing listens on this server.
+    $checkName = 'Lansweeper NOBS Push on request'
+    if ($CheckEvery -gt 0) {
+        $checkAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`" -CheckIn -CheckEvery $CheckEvery"
+        # Starts now and repeats for good (no -RepetitionDuration: indefinitely, Windows Server 2016 and later).
+        $checkTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes $CheckEvery)
+        $checkSettings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 2) -StartWhenAvailable -MultipleInstances IgnoreNew
+        Register-ScheduledTask -TaskName $checkName -Action $checkAction -Trigger $checkTrigger -Settings $checkSettings `
+            -User $cred.UserName -Password $cred.GetNetworkCredential().Password -Description 'Ask NOBS Inventory whether a push is wanted (Sync now), and push then' -Force | Out-Null
+        Write-PushLog "Scheduled task '$checkName' registered: checks in every $CheckEvery minutes as $($cred.UserName)"
+    } elseif (Get-ScheduledTask -TaskName $checkName -ErrorAction SilentlyContinue) {
+        Unregister-ScheduledTask -TaskName $checkName -Confirm:$false
+        Write-PushLog "Scheduled task '$checkName' removed: daily push only"
+    }
     Write-PushLog 'The NOBS token (-SetCredential) must be stored as that same user.'
+}
+
+# Asks NOBS whether a push is wanted (Sync now). Returns $true when it is. Quiet when not: it runs every few minutes,
+# and the log only says what happened.
+function Test-PushWanted([string]$Token) {
+    Set-NobsCertificatePin
+    $body = (@{ every = $CheckEvery } | ConvertTo-Json -Compress)
+    try {
+        $res = Invoke-RestMethod -Uri ($Config.NobsUrl.TrimEnd('/') + '/api/feed/check-in') -Method Post -Body $body `
+            -ContentType 'application/json' -Headers @{ Authorization = "Bearer $Token" } -TimeoutSec 30
+    } catch {
+        $code = Get-HttpStatus $_
+        if ($code -eq 401) { throw 'NOBS refused the stored feed token (401) at the check-in. Create a token in NOBS (Settings -> Feed) and run .\Lansweeper-Push.ps1 -SetCredential as this user.' }
+        # A server older than the check-in (404), or one not taking a push now (403): nothing to do, said once a day at most.
+        if ($code -eq 404 -or $code -eq 403) {
+            $mark = Join-Path $Config.DataDir 'check-in-note.txt'
+            if (-not (Test-Path $mark) -or (Get-Item $mark).LastWriteTime -lt (Get-Date).AddDays(-1)) {
+                Set-Content -Path $mark -Value (Get-Date -Format s)
+                Write-PushLog $(if ($code -eq 404) { 'NOBS does not know the check-in yet (update NOBS): Sync now cannot ask for a push.' } else { 'NOBS takes no push now (Settings -> Feed).' }) 'WARN'
+            }
+            return $false
+        }
+        throw
+    }
+    return [bool]$res.push
 }
 
 try {
@@ -1185,6 +1229,13 @@ try {
     if ($needsSetup -and -not $DryRun -and -not $FindTables) {
         if ($script:Interactive) { Invoke-Setup }
         else { throw 'Not set up: run .\Lansweeper-Push.ps1 -Setup once, as the account that runs the push, to give the NOBS address and the feed token.' }
+    }
+
+    # The check-in (every few minutes): a push only when NOBS asks for one (Sync now), else done at once, without reading
+    # Lansweeper.
+    if ($CheckIn) {
+        if (-not (Test-PushWanted (Get-StoredToken))) { exit 0 }
+        Write-PushLog 'NOBS asked for a push (Sync now).'
     }
 
     Write-PushLog 'Reading Lansweeper ...'

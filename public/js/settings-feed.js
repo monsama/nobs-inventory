@@ -1,5 +1,6 @@
 /* Settings → Lansweeper: its status header (on or off, Sync now), its source (push or API), the push token and script,
    the type names and type rules, the model renames, and the sync schedule rows every sync uses. */
+import { checkInLate, requestLine } from './feed-request.js';
 import { parseTime, timeFieldHtml } from './datefield.js';
 import { dateTimeText } from './dates.js';
 import { scheduleOf, SCHEDULE_JOBS, EVERY_HOURS, nextRun, scheduleText } from './schedule.js';
@@ -278,9 +279,11 @@ export function renderSetFeed(){
         <li>Get the script from <a class="link" style="text-decoration:underline" href="https://github.com/monsama/nobs-inventory/blob/main/scripts/Lansweeper-Push.ps1" target="_blank" rel="noopener">GitHub (scripts/Lansweeper-Push.ps1)</a>, or use <b>Download script</b> below, which already has this address in it.</li>
         <li>In PowerShell on the Lansweeper server, run <code>.\Lansweeper-Push.ps1</code>. The first time it asks for this inventory's address and the token, checks both, keeps them, and sends the data. <code>-Setup</code> asks again; <code>-DryRun</code> only shows what it would send.</li>
       </ol>
+      <p style="margin:6px 0 0"><code>-RegisterTask</code> sets up the daily push, and a check-in every 2 minutes so <b>Sync now</b> can ask for a push (<code>-CheckEvery 0</code>: daily only). Nothing connects to the Lansweeper server: it asks this inventory.</p>
       <p style="margin:6px 0 0">If the script cannot read the Lansweeper database, store its SQL login with <code>-SetSqlCredential</code>.</p></details>
     </div>
     <div class="form" style="grid-template-columns:170px minmax(0,1fr)"><label>Token</label><span>${pushInfo ? `Active since ${pushDate(pushInfo.created)}` : 'None yet. Create one to connect the script.'}</span>
+    <label>Sync now</label><span class="${checkInLate() ? 'sync-err' : ''}">${requestLine() || 'Not set up. Run the script of this version once with -RegisterTask: besides the daily push, it then checks in every 2 minutes, and Sync now asks it for a push.'}</span>
     ${pushStatus()}</div>
     ${pushNew && html`<div class="form" style="grid-template-columns:170px minmax(0,1fr)"><label for="pushTok">New token</label><input id="pushTok" class="mono" readonly value="${pushNew}"></div>
     <p class="note" style="padding:0 12px 10px">Copy it now. It is shown only once. The script asks for it on its first run.</p>`}
