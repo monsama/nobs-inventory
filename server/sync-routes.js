@@ -186,6 +186,7 @@ export function registerSyncRoutes(app, ctx) {
     const m = /^Bearer (.+)$/.exec(req.get('authorization') || '');
     if (!feedTokenValid(db, m && m[1], feedToken)){ throttle.recordFailure(keys); throw new HttpError(401, 'The feed token is wrong, or none is set on the server.'); }
   };
+  const pushParts = { at: 0, refs: new Set() };
   app.post('/api/feed/push', (req, res, next) => {
     let pushing = false;
     try {
@@ -196,13 +197,19 @@ export function registerSyncRoutes(app, ctx) {
       if (!Array.isArray(records)) throw new HttpError(400, 'Send the assets as {"records": [...]}.');
       if (records.length > 20000) throw new HttpError(413, 'Too many assets in one push. Send them in parts.');
       const s = loadState(db);
-      const counts = mergeRecords(s, recordsFromJson(records), new Date(), cleanIpLocations(req.body.ipLocations));
+      /* The asset ids of the parts of one push (500 each) are kept for 15 minutes, so a name in a later part does not
+         match a device an earlier part brought as another asset. */
+      if (Date.now() - pushParts.at > 15 * 60e3) pushParts.refs = new Set();
+      pushParts.at = Date.now();
+      const recs = recordsFromJson(records);
+      const counts = mergeRecords(s, recs, new Date(), cleanIpLocations(req.body.ipLocations), { pushedRefs: pushParts.refs });
+      for (const r of recs) if (r.ref != null && String(r.ref).trim() && pushParts.refs.size < 100000) pushParts.refs.add(String(r.ref).trim());
       if (feedChanged(counts)) { autoBackup(db, 'before a Lansweeper push', { daily: true }); saveState(db, s); }
       audit(db, null, 'feed push: ' + JSON.stringify(counts));
       recordSync(db, 'lansweeper', { ok: true, counts, how: 'push' });
       /* A push asked for from the page (Sync now) is done with it, as with the daily one. An empty push (the script's
          token check) brings nothing. */
-      if (records.length) pushArrived(db);
+      if (records.length && req.body.more !== true) pushArrived(db);
       res.json({ counts });
     } catch (e) {
       /* A wrong or throttled token is somebody else's request: logged quietly. */
@@ -232,8 +239,9 @@ export function registerSyncRoutes(app, ctx) {
       const every = Number(req.body && req.body.every);
       res.json(checkIn(db, Number.isInteger(every) ? every : undefined));
     } catch (e) {
-      /* A check-in comes every few minutes: a refused one is logged once per address and quarter of an hour. */
-      auditQuiet('check-in:' + (req.ip || ''), 'Lansweeper check-in refused: ' + e.message);
+      /* A check-in comes every few minutes: a refused one (token revoked, Lansweeper by API or off) is logged once per
+         address and day, with how many more came. */
+      auditQuiet('check-in:' + (req.ip || ''), 'Lansweeper check-in refused: ' + e.message, 24 * 3600e3);
       next(e);
     }
   });

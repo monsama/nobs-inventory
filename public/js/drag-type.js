@@ -41,6 +41,11 @@ document.addEventListener('drop', e => {
   const ids = dragging; dragging = null; document.body.classList.remove('dragging-devices');
   document.querySelectorAll('#typeList .drop-on').forEach(x => x.classList.remove('drop-on'));
   changeTypes(ids, t);
+  /* The ticks of the devices moved go with the drop: they are done (and mostly gone from the list shown). One that could
+     not take the type keeps its tick. */
+  if (st.bulk) { const before = st.bulk.size; for (const id of ids) if ((byId(id) || {}).type === t) st.bulk.delete(id); if (st.bulk.size !== before) render(); }
+  /* Text the drag selected on its way stays unselected. */
+  window.getSelection()?.removeAllRanges();
 });
 
 /* Gives the devices ids the type t; returns how many changed. */

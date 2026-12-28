@@ -115,12 +115,12 @@ export function createApp({ db, ldap = null, ldapConfig = null, lansweeper = nul
   /* Requests from people not signed in are logged at most once a minute per address and kind, with how many more came:
      a flood of them cannot push the log's older lines out. */
   const quiet = new Map();
-  const auditQuiet = (key, msg) => {
+  const auditQuiet = (key, msg, every = 60000) => {
     const t = Date.now(), q = quiet.get(key);
-    if (q && t - q.at < 60000) { q.n++; return; }
+    if (q && t - q.at < every) { q.n++; return; }
     if (quiet.size > 5000) quiet.clear();
     quiet.set(key, { at: t, n: 0 });
-    audit(db, null, q && q.n ? `${msg} (and ${q.n} more like it from this address in the minute before)` : msg);
+    audit(db, null, q && q.n ? `${msg} (and ${q.n} more like it from this address ${every === 60000 ? 'in the minute before' : 'since the last line'})` : msg);
   };
   /* Browser protections: the page's script is a file of its own, so no inline script runs. */
   app.use((req, res, next) => {

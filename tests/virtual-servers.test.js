@@ -132,6 +132,8 @@ test('a hypervisor host: a server virtual machines run on, or an ESXi / SimpliVi
     srv('ovc', { name: 'OmniStackVC-10-1-1-1', model: 'HPE SimpliVity OmniStack Virtual Controller' }),
     srv('mine', { os: 'VMware ESXi 7.0', kind: 'physical', kindHand: true }),
     srv('dc1', { model: 'ProLiant DL360 Gen10', kind: 'physical' }),
+    srv('ahvvm', { model: 'Nutanix AHV' }),
+    srv('hand', { os: 'VMware ESXi 8.0', feed: null }),
   ], rels: [{ id: 'r1', kind: 'hosted', from: 'vm1', to: 'hv1' }], history: {} };
   normalizeVirtual(s, { rules: true });
   const k = id => s.objs.find(o => o.id === id).kind;
@@ -142,6 +144,8 @@ test('a hypervisor host: a server virtual machines run on, or an ESXi / SimpliVi
   assert.notEqual(k('ovc'), 'host', "SimpliVity's virtual controller is no host");
   assert.equal(k('mine'), 'physical', 'a Kind picked by hand stays');
   assert.equal(k('dc1'), 'physical');
+  assert.equal(k('ahvvm'), 'vm', 'a VM on Nutanix AHV is a VM, not a host');
+  assert.equal(k('hand'), undefined, 'one entered by hand: not guessed');
   assert.match(s.history.hv1[0].msg, /Kind set to Hypervisor host \(virtual machines run on it\)/);
   // without the rules (a person's save): nothing guessed
   const t = { objs: [srv('esx2', { os: 'VMware ESXi 8.0' })], rels: [], history: {} };

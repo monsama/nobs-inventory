@@ -25,6 +25,14 @@ test('a request is given to one check-in, again after a quarter of an hour witho
     assert.ok(feedRequestOf(db).doneAt);
     assert.deepEqual(checkIn(db, 99, at(24)), { push: false });
     assert.equal(feedRequestOf(db).every, 2, 'a round outside 1 to 60 minutes is not kept');
+    // later check-ins reach open pages at most every 5 minutes: the revision moves then, not each time
+    const rev = () => (db.prepare("SELECT rev FROM revs WHERE kind = 'setting' AND id = 'feedRequest'").get() || {}).rev;
+    checkIn(db, 2, at(40)); const r0 = rev();
+    checkIn(db, 2, at(42)); checkIn(db, 2, at(44));
+    assert.equal(rev(), r0, 'quiet within 5 minutes');
+    checkIn(db, 2, at(46));
+    assert.equal(rev(), r0 + 1, 'shown after 5 minutes');
+    assert.equal(feedRequestOf(db).checkedAt, at(46).toISOString());
   } finally { await srv.close(); }
 });
 
@@ -47,6 +55,9 @@ test('the routes: an admin asks, the script checks in with its token, a push end
     assert.deepEqual(await res.json(), { push: true });
     // the push brings it; an empty one (the script's token check) does not
     await script(srv, '/api/feed/push', 'req-token-123', { records: [] });
+    assert.equal((await srv.call('GET', '/api/feed/request', { cookie: admin.cookie })).json.request.doneAt, undefined);
+    // a part with more to come does not end it; the last part does
+    await script(srv, '/api/feed/push', 'req-token-123', { records: [{ name: 'PC-REQ0', serial: 'RQ0', assetType: 'Windows' }], more: true });
     assert.equal((await srv.call('GET', '/api/feed/request', { cookie: admin.cookie })).json.request.doneAt, undefined);
     await script(srv, '/api/feed/push', 'req-token-123', { records: [{ name: 'PC-REQ', serial: 'RQ1', assetType: 'Windows' }] });
     assert.ok((await srv.call('GET', '/api/feed/request', { cookie: admin.cookie })).json.request.doneAt);

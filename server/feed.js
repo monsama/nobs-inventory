@@ -423,7 +423,7 @@ export const feedChanged = counts => ['created', 'updated', 'linked', 'links', '
 
 /* ipLocations: Lansweeper's named address ranges, when the push sent them; the ones kept from the last push otherwise. */
 /* byHand: an export an admin uploaded: its new devices go straight in (IP-only ones still wait), as the person chose the file. */
-export function mergeRecords(s, records, now = new Date(), ipLocations = null, { byHand = false } = {}) {
+export function mergeRecords(s, records, now = new Date(), ipLocations = null, { byHand = false, pushedRefs = null } = {}) {
   const lens = historyLens(s);
   const before = { ipLocations: s.lsIpLocations || [] };
   if (ipLocations) s.lsIpLocations = ipLocations; else ipLocations = s.lsIpLocations || [];
@@ -485,6 +485,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
      only the one scanned last updates the device (the merged one on the same day), so they never overwrite each other's
      values in turn. superseded holds the asset ids left alone in this push. */
   const superseded = new Set();
+  const pushRefs = new Set(records.map(r => r && r.ref != null ? String(r.ref).trim() : '').filter(Boolean));
   {
     const refOf = r => r && r.ref != null ? String(r.ref).trim() : '';
     const scanOf = new Map(records.map(r => [refOf(r), dayOf(r && r.scanned) || ''])).set('', '');
@@ -531,7 +532,11 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
     const ref = r.ref != null && String(r.ref).trim();
     /* Nor an object that is already another Lansweeper asset (its asset id): many devices of one kind share a name (18
        access points all "Instant On - Hewlett Packard Enterprise", without a serial number), and each is its own. */
-    const otherAsset = o => !!ref && o.feed && o.feed.ref != null && String(o.feed.ref).trim() !== '' && String(o.feed.ref).trim() !== ref;
+    /* A name never matches a device that is another asset this push brings (or an earlier part of it did): eighteen access
+       points of one name stay eighteen. A device whose asset id Lansweeper no longer sends (re-scanned under a new id,
+       or the API's ids before the push) is matched by name as before. */
+    const otherAsset = o => { const k = o.feed && o.feed.ref != null ? String(o.feed.ref).trim() : '';
+      return !!ref && !!k && k !== ref && (pushRefs.has(k) || !!(pushedRefs && pushedRefs.has(k))); };
     const sameName = inUse(r.name ? (byName.get(lc(r.name)) || []).filter(o => !(r.serial && o.serial && lc(o.serial) !== lc(r.serial)) && !(ipName && o.status === 'retired') && !otherAsset(o)) : []);
     const sameSerial = inUse(r.serial ? bySerial.get(lc(r.serial)) || [] : []);
     let found = (ref && byAsset.get(ref)) || one(sameSerial) || one(sameSerial.filter(o => lc(o.name) === lc(r.name))) || (!sameSerial.length ? one(sameName) : null);

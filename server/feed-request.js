@@ -28,13 +28,15 @@ export function requestPush(db, by, now = new Date()){
 }
 /* The script checks in: noted (quietly: no page reloads for it), and told whether to push. A request is given once; a
    request taken but not brought is given again after PICK_RETRY_MS. every: the script's minutes between check-ins. */
+const SHOW_MS = 5 * 60e3;
 export function checkIn(db, every, now = new Date()){
   const r = feedRequestOf(db), at = now.toISOString();
   const mins = Number.isInteger(every) && every >= 1 && every <= 60 ? every : undefined;
   const give = pending(r) && (!r.pickedAt || r.pickedAt < r.requestedAt || +now - Date.parse(r.pickedAt) > PICK_RETRY_MS);
-  /* The first check-in shows on the page at once (the Sync button can ask from then on); later ones go quietly. */
-  const first = !r.checkedAt;
-  put(db, { ...r, checkedAt: at, ...(mins ? { every: mins } : {}), ...(give ? { pickedAt: at } : {}) }, give || first);
+  /* The first check-in shows on the page at once (the Sync button can ask from then on); later ones reach open pages at
+     most every 5 minutes (shownAt), so a page never calls a server late that still checks in (late: 10 minutes or more). */
+  const show = !r.checkedAt || !r.shownAt || +now - Date.parse(r.shownAt) >= SHOW_MS || give;
+  put(db, { ...r, checkedAt: at, ...(mins ? { every: mins } : {}), ...(give ? { pickedAt: at } : {}), ...(show ? { shownAt: at } : {}) }, show);
   return { push: give };
 }
 /* A push came in (asked for or the daily one): a request waiting is done. */
