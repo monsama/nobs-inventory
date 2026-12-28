@@ -424,6 +424,8 @@ export const feedChanged = counts => ['created', 'updated', 'linked', 'links', '
 /* ipLocations: Lansweeper's named address ranges, when the push sent them; the ones kept from the last push otherwise. */
 /* byHand: an export an admin uploaded: its new devices go straight in (IP-only ones still wait), as the person chose the file. */
 export function mergeRecords(s, records, now = new Date(), ipLocations = null, { byHand = false, pushedRefs = null } = {}) {
+  /* Lansweeper keeps its locations (Default location, the sites of its maps) as assets of the type Location: no device. */
+  records = records.filter(r => !(r && /^location$/i.test(String(r.assetType || '').trim())));
   const lens = historyLens(s);
   const before = { ipLocations: s.lsIpLocations || [] };
   if (ipLocations) s.lsIpLocations = ipLocations; else ipLocations = s.lsIpLocations || [];

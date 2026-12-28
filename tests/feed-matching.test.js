@@ -123,3 +123,9 @@ test('devices of one kind with one name and no serial number stay apart: each La
   mergeRecords(v, recordsFromJson([recs[1]]), now, [], { pushedRefs: parts });
   assert.equal(v.objs.length, 2);
 });
+
+test("Lansweeper's locations (assets of the type Location, such as Default location) are no device", () => {
+  const s = base([]);
+  push(s, [{ ref: '1', name: 'Default location', assetType: 'Location' }, { ref: '2', name: 'PC-1', serial: 'S1', assetType: 'Windows' }]);
+  assert.deepEqual(s.objs.map(o => o.name), ['PC-1']);
+});

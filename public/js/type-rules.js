@@ -37,6 +37,9 @@ export const DEFAULT_TYPE_RULES = [
   /* Fortinet makes switches and access points too: those first, then FortiGate and the other firewalls by name or model. */
   r('any', 'fortiswitch', 'switch'),
   r('any', 'fortiap', 'accesspoint'),
+  /* HPE Aruba Instant On: its switches by their series (1830, 1930, 1960), the rest of the line are access points. */
+  r('any', 'instant on 1830, instant on 1930, instant on 1960, instant on 1430, instant on 1330', 'switch'),
+  r('any', 'instant on', 'accesspoint'),
   r('any', 'fortigate, fortiwifi, fortios, fgt-, fgt_, palo alto, sonicwall, watchguard, firebox, sophos xg, sophos utm, sophos firewall, opnsense, pfsense, check point, meraki mx, usg flex, zywall', 'firewall'),
   /* An iPhone or iPad by its name (jdoe-iphone), whatever Lansweeper calls it. */
   r('any', 'iphone, ipad, ipod', 'ios'),
@@ -52,6 +55,10 @@ export const DEFAULT_TYPE_RULES = [
   r('any', 'esxi, vmware esx, vsphere, vcenter, hyper-v server, proxmox, xenserver, xcp-ng, nutanix, hypervisor, vmware', 'server'),
   /* Server lines by their model: a ProLiant or PowerEdge is a server, whatever Lansweeper's type (Windows) or a name says. */
   r('model', SERVER_MODELS, 'server'),
+  /* Printers and multifunction devices by their model line or name (MFP-2OG, ZH-PRN-04, Drucker Empfang), whatever
+     Lansweeper calls them; after the server rules, so a print server stays a server. */
+  r('model', 'laserjet, officejet, pagewide, designjet, imagerunner, imagepress, i-sensys, bizhub, accurio, workcentre, versalink, altalink, phaser, colorqube, ecosys, taskalfa, aficio, mfc-, hl-l, dcp-, ecotank, workforce, color laser, multifunction, mfp', 'printer'),
+  r('name', 'printer, drucker, mfp, prn, prt, copier, kopierer, plotter, multifunction', 'printer'),
   r('chassis', 'portable, laptop, notebook, sub notebook, convertible, detachable', 'notebook'),
   /* Naming schemes: NB for a notebook and PC for a desktop, followed by a number (acmenb35, ACMEPC11, ZH-PC-0151). */
   r('name', 'nb, notebook, laptop', 'notebook'),
