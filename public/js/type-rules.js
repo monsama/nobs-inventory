@@ -15,7 +15,7 @@ export const SERVER_MODELS = 'proliant, poweredge, primergy, thinksystem, system
 /* A hypervisor by its operating system, model or name: VMware ESXi, Hyper-V Server, HPE SimpliVity, Nutanix, Proxmox,
    XenServer. Not SimpliVity's own virtual controller (OmniStack VC), which is a virtual machine on the node. */
 export const isHypervisor = o => { const t = [o && o.os, o && o.model, o && o.feed && o.feed.assetType].map(x => String(x || '')).join(' ');
-  return /\besxi\b|vmware esx|vsphere hypervisor|hyper-v server|simplivity|nutanix|\bahv\b|proxmox|xenserver|xcp-ng/i.test(t) && !/virtual controller|omnistack ?vc|\bovc\b|virtual platform|virtual machine/i.test(t + ' ' + (o && o.name || '')); };
+  return /\besxi\b|vmware esx|vsphere hypervisor|hyper-v server|simplivity|nutanix|proxmox|xenserver|xcp-ng/i.test(t) && !/virtual controller|omnistack ?vc|\bovc\b|virtual platform|virtual machine|\bahv\b/i.test(t + ' ' + (o && o.name || '')); };
 export const isServerModel = model => { const m = String(model || '').toLowerCase(); return !!m && SERVER_MODELS.split(',').map(w => w.trim()).some(w => m.includes(w)); };
 export const DEFAULT_TYPE_RULES = [
   /* What the model or name says beats Lansweeper's type: it files industrial and video devices it reaches over the
@@ -45,7 +45,7 @@ export const DEFAULT_TYPE_RULES = [
   r('any', 'omnipcx, oxo connect, oxo0, smartnode, patton electronics, mx-one, telefonbau, tas telefon', 'pbx'),
   r('any', 'gs105, gs108, gs110, gs116, gs305, gs308, gs316, gs324, gs724, gs728, gs752, procurve, catalyst, scalance x, unifi switch, usw-, aruba cx, 8320-, 8325-, 8360-, 6100-, 6200f, 6300f, 6300m, 6400-, 2530-, 2540-, 2930f, 2930m, 5406r, 5412r', 'switch'),
   /* The model a hypervisor reports for its virtual machines. */
-  r('model', 'vmware virtual platform, vmware7,1, vmware20,1, virtual machine, virtualbox, kvm, qemu, hvm domu, standard pc (q35, standard pc (i440fx', 'vm'),
+  r('model', 'vmware virtual platform, vmware7,1, vmware20,1, virtual machine, virtualbox, kvm, qemu, hvm domu, standard pc (q35, standard pc (i440fx, ahv', 'vm'),
   r('type', 'vmware guest, virtual machine', 'vm'),
   /* A hypervisor host is a physical server: ESXi, Hyper-V Server, Proxmox and the like, by name, model or type. Its
      virtual machines were taken by the rules just above. */

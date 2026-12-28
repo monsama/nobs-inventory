@@ -112,4 +112,14 @@ test('devices of one kind with one name and no serial number stay apart: each La
   const t = base([dev('h', 'PRN-HALL', { feed: null })]);
   push(t, [{ ref: 'p1', name: 'PRN-HALL', ip: '10.0.0.9' }]);
   assert.equal(t.objs.length, 1); assert.equal(t.objs[0].ip, '10.0.0.9');
+  /* a device whose asset id Lansweeper no longer sends (re-scanned under a new id, the API's ids before the push):
+     matched by its name as before, no second device */
+  const u = base([dev('sw', 'SW-CORE', { feed: { sys: 'Lansweeper', ref: 'api-7' } })]);
+  push(u, [{ ref: '4711', name: 'SW-CORE', ip: '10.0.0.2' }]);
+  assert.equal(u.objs.length, 1); assert.equal(u.objs[0].ip, '10.0.0.2');
+  /* a push in parts: an asset an earlier part brought is no match for a name in a later one */
+  const v = base([]), parts = new Set();
+  mergeRecords(v, recordsFromJson([recs[0]]), now, [], { pushedRefs: parts }); parts.add('a192');
+  mergeRecords(v, recordsFromJson([recs[1]]), now, [], { pushedRefs: parts });
+  assert.equal(v.objs.length, 2);
 });

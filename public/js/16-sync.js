@@ -112,21 +112,23 @@ async function run(which){
   running = which;
   const open = !!$('#syncMenu');
   render({ save: false }); if (open) openMenu();
-  await flushSave();
   /* All of them in the order the server runs them by itself: Lansweeper first, so Graph finds the devices it adds. */
   const order = which === 'all' ? sources().filter(([, c]) => c).map(([s]) => s) : [which];
   const results = [];
   /* A dropped connection or a server restart ends the run with a message: the button never stays busy. */
   try {
+    await flushSave();
     const one = src => syncOne(src).catch(e => ({ ok: false, text: `${SOURCES[src].label}: ${e.message || 'no answer from the server'}` }));
     /* Lansweeper by push comes when its server checks in: asked for first, and the others run meanwhile. */
     const ls = order[0] === 'lansweeper' && st.lsSource !== 'api' && order.length > 1 ? one('lansweeper') : null;
     for (const src of ls ? order.slice(1) : order) results.push(await one(src));
     if (ls) results.unshift(await ls);
   } finally { running = ''; }
+  /* The menu shown again only when it is still open: a wait of minutes never pops it back up. */
+  const still = !!$('#syncMenu');
   await reloadFromServer().catch(() => {});
   render({ save: false });
-  if ($('#syncMenu') || open) openMenu();
+  if (still) openMenu();
   const bad = results.filter(x => !x.ok);
   toast(results.map(x => x.text).join(' · '), bad.length ? 'err' : '');
 }

@@ -681,7 +681,7 @@ export function normalizeVirtual(s, { rules = false } = {}) {
     }
     /* A hypervisor host: a server, not known or physical, that virtual machines run on, or whose system or model says
        hypervisor (ESXi, SimpliVity …). Never over a Kind a person picked, nor over Virtual machine. */
-    if (rules && o.type === 'server' && (!o.kind || o.kind === 'physical') && !o.kindHand && (hosts.has(o.id) || isHypervisor(o))) {
+    if (rules && o.type === 'server' && o.feed && (!o.kind || o.kind === 'physical') && !o.kindHand && (hosts.has(o.id) || isHypervisor(o))) {
       const why = hosts.has(o.id) ? 'virtual machines run on it' : 'its system or model is a hypervisor';
       o.kind = 'host'; n++;
       if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: new Date().toISOString(), msg: `Kind set to Hypervisor host (${why})` });

@@ -1136,6 +1136,8 @@ function Send-Records($records, [string]$Token) {
         $payload = @{ records = $batch }
         # The IP locations go with the first batch; the server keeps them for the batches after it.
         if ($i -eq 0 -and $script:IpLocations) { $payload['ipLocations'] = @($script:IpLocations) }
+        # More parts follow: a Sync now asked for from the page waits for the last one.
+        if ($last -lt $records.Count - 1) { $payload['more'] = $true }
         $body = ($payload | ConvertTo-Json -Depth 4 -Compress)
         $res = Invoke-RestMethod -Uri $url -Method Post -Body ([System.Text.Encoding]::UTF8.GetBytes($body)) `
             -ContentType 'application/json; charset=utf-8' -Headers @{ Authorization = "Bearer $Token" } -TimeoutSec 300

@@ -56,6 +56,9 @@ test('the routes: an admin asks, the script checks in with its token, a push end
     // the push brings it; an empty one (the script's token check) does not
     await script(srv, '/api/feed/push', 'req-token-123', { records: [] });
     assert.equal((await srv.call('GET', '/api/feed/request', { cookie: admin.cookie })).json.request.doneAt, undefined);
+    // a part with more to come does not end it; the last part does
+    await script(srv, '/api/feed/push', 'req-token-123', { records: [{ name: 'PC-REQ0', serial: 'RQ0', assetType: 'Windows' }], more: true });
+    assert.equal((await srv.call('GET', '/api/feed/request', { cookie: admin.cookie })).json.request.doneAt, undefined);
     await script(srv, '/api/feed/push', 'req-token-123', { records: [{ name: 'PC-REQ', serial: 'RQ1', assetType: 'Windows' }] });
     assert.ok((await srv.call('GET', '/api/feed/request', { cookie: admin.cookie })).json.request.doneAt);
     // only admins ask; not while the API is the source
