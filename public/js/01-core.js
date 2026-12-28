@@ -121,7 +121,7 @@ export const listTypes = () => Object.entries(TYPES).filter(([k]) => !LIST_HIDDE
 export const typeText = o => { const l = (TYPES[o && o.type] || {}).label || (o && o.type) || ''; return o && o.kind === 'vm' && (o.type === 'server' || o.type === 'pc') ? `${l} (virtual)` : l; };
 /* The type filter: the type, or vm for every virtual machine (a saved view or a view mail from before 0.9.160). */
 /* A server's Kind for the filter under Server: vm, physical, or none (not known). */
-export const SRV_KINDS = { vm: 'Virtual', physical: 'Physical', none: 'Not known' };
+export const SRV_KINDS = { vm: 'Virtual', host: 'Hypervisor host', physical: 'Physical', none: 'Not known' };
 /* The room a location text names or is mapped to (Settings → Locations), as the server's mappedRoom finds it: one Map,
    made again only when the rooms or the mappings change. */
 /* While a draw lasts the rooms do not change: the key is made once per draw, not for each device. */
@@ -159,8 +159,10 @@ export function dirLocOf(o){
   return { text, src: adText ? 'AD' : qText ? 'Print queue' : 'Office', room, auto: !room && (!!adText || (!!qText && qText === adQ)) && !!st.adLocAuto,
     state: !room ? 'new' : !o.loc ? 'fill' : room === o.loc ? 'same' : 'diff' };
 }
-export const SRV_KIND_TEXT = { vm: 'Virtual machine', physical: 'Physical', none: 'Not known' };
-export const kindOf = o => o.type !== 'server' ? '' : o.kind === 'vm' || o.kind === 'physical' ? o.kind : 'none';
+export const SRV_KIND_TEXT = { vm: 'Virtual machine', host: 'Hypervisor host', physical: 'Physical', none: 'Not known' };
+/* A server's Kind: a virtual machine, a hypervisor host (a physical server that runs virtual machines: ESXi, Hyper-V,
+   SimpliVity …), another physical one, or not known. */
+export const kindOf = o => o.type !== 'server' ? '' : o.kind === 'vm' || o.kind === 'host' || o.kind === 'physical' ? o.kind : 'none';
 /* Devices only registered in Entra (not joined, not in AD): most often personal (BYOD) ones, not the company's. They are
    kept out of the device types and listed on their own (the sidebar's "Entra registered" under the types). */
 export const REGISTERED = 'registered';
@@ -696,7 +698,7 @@ export const QUALITY = {
   addisabled: ['Disabled in AD, marked in use', 'Its computer account is disabled in Active Directory, but here it is in use', o => o.status === 'active' && !!(o.ad && o.ad.disabled)],
   ownerdiff: ['Intune names someone else', 'The primary user in Intune is not the person it is assigned to here', o => ownerDiffers(o)],
   /* Virtual or physical: a server no source could tell about (from AD only, entered by hand). */
-  nokind: ['Server, virtual or physical not known', 'Set its Kind on its page, or for many at once with Edit fields (Kind)', o => o.type === 'server' && o.status !== 'retired' && o.kind !== 'vm' && o.kind !== 'physical'],
+  nokind: ['Server, virtual or physical not known', 'Set its Kind on its page, or for many at once with Edit fields (Kind)', o => o.type === 'server' && o.status !== 'retired' && kindOf(o) === 'none'],
   /* A virtual machine whose host is retired or no source knows any more: it has moved, or is gone too. */
   hostgone: ['Runs on a retired or gone host', 'Its host is retired or gone from every source: under Relations on its page, link the host it runs on now, or retire it too', o => { if (o.status === 'retired') return false; const h = hostOfVm(o); return !!h && (h.status === 'retired' || goneAllWith(h, st.lsPresence)); }],
   /* What AD (or the user's office) gives as location, and the rooms here. */

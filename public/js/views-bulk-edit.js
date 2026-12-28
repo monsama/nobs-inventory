@@ -107,6 +107,8 @@ export function bulkEditModal(ids){
       applyPatch(o, fieldPatch(o, x.f.k, to));
       if (x.f.k === 'model' && to && !MODELS.includes(to)) MODELS.push(to);
       o.handAt = at;
+      /* A Kind a person picked: the syncs no longer guess it (Hypervisor host). */
+      if (x.f.k === 'kind') o.kindHand = true;
       const { msg, note } = historyLine(labelOn(o, x.f), x.f, from, to);
       hist(o, now(), `${msg} by ${who()} (bulk)${kept ? ' · kept from the syncs' : ''}`, note);
     }

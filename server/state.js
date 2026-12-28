@@ -8,7 +8,7 @@ import { linksProblem } from '../public/js/links.js';
 import { maintProblem } from '../public/js/maintenance.js';
 import { SVG_ATTRS, SVG_ELEMENTS } from '../public/js/svg-rules.js';
 import { graphSettingsProblem } from './graph-keys.js';
-import { typeByRules, typeRulesProblem, isServerModel } from '../public/js/type-rules.js';
+import { typeByRules, typeRulesProblem, isServerModel, isHypervisor } from '../public/js/type-rules.js';
 import { scheduleProblem } from '../public/js/schedule.js';
 import { fieldModeProblem, fieldNewestProblem, fieldOrderProblem } from '../public/js/sync-map.js';
 import { groupRolesProblem } from '../public/js/group-roles.js';
@@ -666,6 +666,8 @@ export function trimHistory(db) {
    by hand keeps Kind Not known until someone picks. Returns how many changed. */
 export function normalizeVirtual(s, { rules = false } = {}) {
   let n = 0;
+  /* The servers virtual machines run on (linked as hosted by Lansweeper's host scan, or by hand). */
+  const hosts = new Set((Array.isArray(s && s.rels) ? s.rels : []).filter(r => r && r.kind === 'hosted').map(r => r.to));
   for (const o of Array.isArray(s && s.objs) ? s.objs : []) {
     if (!o || typeof o !== 'object') continue;
     if (virtualType(o)) { n++; continue; }
@@ -676,6 +678,13 @@ export function normalizeVirtual(s, { rules = false } = {}) {
       /* A server line's model (ProLiant, PowerEdge) is a physical machine. */
       o.kind = 'physical'; n++;
       if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: new Date().toISOString(), msg: `Kind set to Physical (a server model: ${o.model})` });
+    }
+    /* A hypervisor host: a server, not known or physical, that virtual machines run on, or whose system or model says
+       hypervisor (ESXi, SimpliVity …). Never over a Kind a person picked, nor over Virtual machine. */
+    if (rules && o.type === 'server' && (!o.kind || o.kind === 'physical') && !o.kindHand && (hosts.has(o.id) || isHypervisor(o))) {
+      const why = hosts.has(o.id) ? 'virtual machines run on it' : 'its system or model is a hypervisor';
+      o.kind = 'host'; n++;
+      if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: new Date().toISOString(), msg: `Kind set to Hypervisor host (${why})` });
     }
   }
   return n;

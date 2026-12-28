@@ -792,6 +792,8 @@ export function renderObj(o){
       if (setByHand(o, k, v)) kept.push(FIELD_LABEL[k]);
       /* Each changed field gets its own line in the history, with both values, so it can be set back from there. */
       if (k !== 'type' && (['ports','sfp'].includes(k) ? (+o[k] || 0) !== v : String(o[k] ?? '') !== String(v ?? ''))) edits.push([k, o[k], v]);
+      /* A Kind a person picked: the syncs no longer guess it (Hypervisor host). */
+      if (k === 'kind' && String(o[k] ?? '') !== String(v ?? '')) o.kindHand = true;
       o[k] = v;
       /* The mark beside the field follows at once: the page is not drawn again for one field. */
       const fld = document.getElementById(`f_${o.id}_${k}`), mk = fld && fld.closest('.ctlrow') && fld.closest('.ctlrow').querySelector(':scope > .fsrc, :scope > .fsrc-slot');
