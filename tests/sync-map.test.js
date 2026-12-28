@@ -196,7 +196,7 @@ test('newest value wins: the source that reported last sets the field, whatever 
   o.vals.os.graph = ['Windows 11 (10.0.26100.4652)', '2026-12-20T08:00:00Z'];
   assert.equal(fillField(newest, o, 'os', o.vals.os.graph[0], 'graph', 't2', 'OS'), false);
   // AD, now outdated by Intune's report, leaves it
-  assert.equal(maySet(newest, { ...o, os: 'Windows 11 Enterprise (10.0.22000)' }, 'os', 'ad'), false);
+  assert.equal(maySet(newest, { ...o, os: 'Windows 11 Enterprise (10.0.26200)' }, 'os', 'ad'), false, 'a lower build never replaces a higher one');
   // a newer build is taken
   o.vals.os.graph = ['Windows 11 (10.0.26200.100)', '2026-12-21T07:00:00Z'];
   assert.equal(fillField(newest, o, 'os', o.vals.os.graph[0], 'graph', 't3', 'OS'), true);
@@ -209,9 +209,9 @@ test('newest value wins: the source that reported last sets the field, whatever 
   o.vals.os.ls = ['Windows 11 Enterprise (10.0.26300)', '2026-12-22'];
   assert.equal(maySet(newest, o, 'os', 'ls'), true);
   // same day: the order decides (Lansweeper first on a device it reports)
-  assert.equal(maySet(newest, dev({ ls: LS, graph: ['Windows 11 (10.0.26100)', '2026-12-01T10:00:00Z'] }), 'os', 'graph'), false);
+  assert.equal(maySet(newest, dev({ ls: LS, graph: ['Windows 11 (10.0.22631.4460)', '2026-12-01T10:00:00Z'] }), 'os', 'graph'), false);
   // a time not known: the order decides
-  assert.equal(maySet(newest, dev({ ls: [LS[0], ''], ad: AD }), 'os', 'ad'), false);
+  assert.equal(maySet(newest, dev({ ls: [LS[0], ''], ad: ['Windows 11 Pro (10.0.22631)', '2026-12-10'] }), 'os', 'ad'), false);   /* the same build: a higher one wins whatever the dates */
   // a value set by hand, a picked source, Only if empty and a source taken out of the order all still hold
   assert.equal(maySet(newest, { ...dev(), src: { os: 'hand' } }, 'os', 'ad'), false);
   assert.equal(maySet(newest, { ...dev(), pick: { os: 'ls' } }, 'os', 'ad'), false);
@@ -234,4 +234,24 @@ test('newest value wins: the source that reported last sets the field, whatever 
   assert.equal(fieldNewestProblem(['os', 'ram']), '');
   assert.equal(fieldNewestProblem(null), '');
   for (const bad of [{}, 'os', ['os', 'os'], ['nofield'], ['purpose']]) assert.ok(fieldNewestProblem(bad), JSON.stringify(bad));
+});
+
+test('the operating system: a higher build wins whatever the dates; the dates decide between the same build', async () => {
+  const { maySet, buildCmp } = await import('../public/js/sync-map.js');
+  const s = { policy: { os: true }, history: {} };   // newest value wins for the OS by default
+  /* a server upgraded in place: AD says 2022 with an old-looking date (last logon), Lansweeper still says 2019, scanned today */
+  const o = { id: 'srv', os: 'Windows Server 2019 Standard (10.0.17763)', feed: { sys: 'Lansweeper' }, src: { os: 'ls' },
+    vals: { os: { ls: ['Windows Server 2019 Standard (10.0.17763)', '2026-12-28'], ad: ['Windows Server 2022 Standard (10.0.20348)', '2026-12-15'] } } };
+  assert.equal(maySet(s, o, 'os', 'ad'), true, 'the newer build goes in, though AD\'s date is older');
+  /* AD now holds 2022: Lansweeper's next push with 2019 and a newer date does not put the old build back */
+  const o2 = { ...o, os: 'Windows Server 2022 Standard (10.0.20348)', src: { os: 'ad' } };
+  assert.equal(maySet(s, o2, 'os', 'ls'), false);
+  /* the same build in another spelling: the dates decide (and the same value is not swapped) */
+  const o3 = { ...o2, vals: { os: { ls: ['Windows Server 2022 Standard (10.0.20348)', '2026-12-28'], ad: o2.vals.os.ad } } };
+  assert.equal(maySet(s, o3, 'os', 'ls'), false, 'same system and build: kept');
+  /* with newest value wins turned off, the order decides as before */
+  assert.equal(maySet({ ...s, fieldNewest: [] }, o, 'os', 'ad'), false);
+  assert.equal(buildCmp([10, 0, 20348], [10, 0, 17763]), 1);
+  assert.equal(buildCmp([10, 0, 26100], [10, 0, 26100, 4652]), 0);
+  assert.equal(buildCmp([], [10, 0, 1]), 0);
 });
