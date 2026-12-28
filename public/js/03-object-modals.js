@@ -1,4 +1,5 @@
 import { SW_TYPES, bindSoftware, softwarePanel, swWaiting } from './views-software.js';
+import { addCopyButton } from './copy-section.js';
 import { bindPrinters, printerUsersPanel, printersPanel } from './printers-panel.js';
 import { bindPrinterQueues, printerQueuesPanel } from './printer-queues.js';
 import { closeModal, modal } from './19-modal.js';
@@ -530,6 +531,8 @@ export function renderObj(o){
     const toggle = () => { const c = h.parentNode.classList.toggle('collapsed'); h.setAttribute('aria-expanded', String(!c)); rememberPanel(key, c); };
     h.addEventListener('click', e => { if (!e.target.closest('button,input,select,a,label')) toggle(); });
     h.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === h){ e.preventDefault(); toggle(); } });
+    /* A button to copy what the section shows (all software, the properties, …). */
+    addCopyButton(/** @type {HTMLElement} */ (h));
   });
   /* The panels that fold as details (Path to the network, Timeline) keep the same memory, by their title. History keeps
      its own (28-restore.js). */

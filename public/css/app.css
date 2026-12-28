@@ -3327,3 +3327,16 @@ table.grid tbody tr.tgrp:hover>td{background:var(--hover)}
 table.grid tr.ip-free td{padding-top:2px;padding-bottom:2px}
 table.grid[data-pinned] tbody tr>td:nth-child(-n+3){background:var(--card)}
 table.grid[data-pinned] tbody tr:hover>td:nth-child(-n+3){background:color-mix(in srgb,var(--accent) 5%,var(--card))}
+/* The copy button of a section on a device's page: small and quiet at the end of its heading. */
+.obj .panelbox.has-copy{position:relative}
+.obj .panelbox>.sec-copy{position:absolute;right:8px;top:calc((var(--bar) - 24px) / 2);width:24px;height:24px;min-height:0;padding:0;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);opacity:.7;z-index:1}
+.obj .panelbox.collapsed>.sec-copy{display:inline-flex}
+.obj .panelbox>.sec-copy:hover,.obj .panelbox>.sec-copy:focus-visible{opacity:1;color:var(--fg)}
+.obj .panelbox>.sec-copy .i{width:14px;height:14px}
+/* The count at the heading's right end moves left of it. */
+.obj .panelbox.has-copy>.hdr{padding-right:40px}
+.obj .panelbox.has-copy>.hdr>span.muted,.obj .panelbox.has-copy>.hdr>span.cnt{right:40px}
+/* Touch: the copy button big enough for a finger, still centred on the heading; the count moves further left. */
+html.touch .obj .panelbox>.sec-copy{width:36px;height:36px;right:4px;top:calc((var(--bar) - 36px) / 2)}
+html.touch .obj .panelbox.has-copy>.hdr{padding-right:48px}
+html.touch .obj .panelbox.has-copy>.hdr>span.muted,html.touch .obj .panelbox.has-copy>.hdr>span.cnt{right:48px}

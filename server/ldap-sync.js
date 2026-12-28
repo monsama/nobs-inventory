@@ -202,7 +202,10 @@ export function applyComputers(s, computers, now = new Date(), queues = null) {
     const from = { os: c && c.os, domain: c && c.domain, purpose: c && c.description, loc: loc || '' };
     const fields = Object.entries(AD_FILL).map(([k, label]) => [k, from[k], label]);
     const valsBefore = JSON.stringify(o.vals || null);
-    for (const [k, v] of fields) noteValue(o, k, 'ad', v, c && c.logon);
+    /* What AD says is dated by the later of the last logon (updated only every 9 to 14 days) and the last change of the
+       account (a computer writes its new operating system there after an upgrade), so a fresh value does not look old. */
+    const adAsOf = c ? [c.logon, c.changed].filter(Boolean).sort().pop() || '' : '';
+    for (const [k, v] of fields) noteValue(o, k, 'ad', v, adAsOf);
     if (JSON.stringify(o.vals || null) !== valsBefore) changed = true;
     /* Detached or excluded from sync, a device keeps its fields; what AD says of the account is still shown. A field a
        person picked AD for is AD's whatever the setting. */

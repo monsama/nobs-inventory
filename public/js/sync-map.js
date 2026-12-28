@@ -77,8 +77,18 @@ export function maySet(s, o, k, src) {
      report is newer than all the others' sets it, whatever its place; one that another's newer report outdates leaves
      it. Same day, or a time not known: the order decides, as below. A value set by hand stays. */
   if (newestWins(s, k) && had && had !== 'hand' && order.includes(had)) {
-    const mine = asOfDay(o, k, src);
+    /* The operating system: a higher build is the newer one whatever the dates say (an upgrade only goes up, and a
+       source's date can lag: AD's last logon is updated every 9 to 14 days); the dates decide between the same build. */
     const writes = x => x !== src && fieldMode(s, k, x) !== 'fill' && !(x === 'graph' && s.fillGraph === false) && !(x === 'ad' && s.fillAd === false) && o.vals && o.vals[k] && o.vals[k][x];
+    if (k === 'os' && o.vals && o.vals[k] && o.vals[k][src]) {
+      const mineB = osBuild(o.vals[k][src][0]);
+      /* Another source that writes it reports a higher build still: that one sets it, not this one on the way. */
+      if (order.filter(writes).some(x => buildCmp(osBuild(o.vals[k][x][0]), mineB) > 0)) return false;
+      const c = buildCmp(mineB, osBuild(o[k]));
+      if (c > 0) return true;
+      if (c < 0 && had !== src) return false;
+    }
+    const mine = asOfDay(o, k, src);
     const others = order.filter(writes).map(x => asOfDay(o, k, x));
     if (mine && others.some(d => d && d > mine)) return false;
     if (mine && others.every(d => d && d < mine)) return had === src || !sameValue(k, o.vals[k][src][0], o[k]);
@@ -111,6 +121,12 @@ export function asOfDay(o, k, src){
    Pro") and its build too, as far as both give one: "Windows 11 Pro (10.0.26100)" is "Windows 11 (10.0.26100.4652)". */
 const osWords = v => v.toLowerCase().replace(/^microsoft\s+/, '').replace(/\([^)]*\)/g, ' ').replace(/\b\d+(\.\d+)+\b/g, ' ').replace(/\s+/g, ' ').trim();
 const osBuild = v => { const m = String(v).match(/\d+(?:\.\d+)+/g); return m ? m[m.length - 1].split('.').map(Number) : []; };
+/* Two builds compared as far as both go (10.0.26100 and 10.0.26100.4652 are the same): 1, -1, or 0 (or one not known). */
+export function buildCmp(a, b){
+  if (!a.length || !b.length) return 0;
+  for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] > b[i] ? 1 : -1;
+  return 0;
+}
 export function sameValue(k, a, b){
   const x = String(a ?? '').trim(), y = String(b ?? '').trim();
   if (x.toLowerCase() === y.toLowerCase()) return true;

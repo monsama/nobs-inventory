@@ -23,7 +23,7 @@ test('AD times and operating systems read the way the page shows them', () => {
   assert.equal(adOs('', '10.0 (19045)'), '');
   const c = computerOf({ cn: ['SRV-01'], dnshostname: ['srv-01.Corp.Example.ch'], operatingsystem: ['Windows Server 2022 Datacenter'], operatingsystemversion: ['10.0 (20348)'],
     lastlogontimestamp: ['133430688000000000'], whencreated: ['20211005123456.0Z'], pwdlastset: ['133430688000000000'], memberof: [] });
-  assert.deepEqual(c, { name: 'SRV-01', dns: 'srv-01.Corp.Example.ch', groups: [], os: 'Windows Server 2022 Datacenter (10.0.20348)', domain: 'corp.example.ch', logon: '2023-10-29', created: '2021-10-05', pwdSet: '2023-10-29', ou: '', disabled: false,
+  assert.deepEqual(c, { name: 'SRV-01', dns: 'srv-01.Corp.Example.ch', groups: [], os: 'Windows Server 2022 Datacenter (10.0.20348)', domain: 'corp.example.ch', logon: '2023-10-29', created: '2021-10-05', changed: '', pwdSet: '2023-10-29', ou: '', disabled: false,
     description: '', managedBy: '', location: '', services: [] });
   const d = computerOf({ cn: ['NB-7'], useraccountcontrol: ['4098'] }, 'CN=NB-7,OU=Notebooks,OU=Clients,DC=corp,DC=ch');
   assert.equal(d.disabled, true, 'userAccountControl 4098 has ACCOUNTDISABLE (2)');
@@ -76,8 +76,8 @@ test('who wins: hand, then Lansweeper, then Graph, then AD', () => {
   // Lansweeper's value is Lansweeper's, and noted so
   mergeRecords(s, [{ name: 'PC-1', serial: 'S1', os: 'Windows 11 Enterprise (10.0.22631)', ref: '7' }], NOW);
   assert.equal(o.os, 'Windows 11 Enterprise (10.0.22631)'); assert.equal(o.src.os, 'ls');
-  // and Graph only fills gaps on a field Lansweeper fills in
-  applyGraph(s, [rec({ os: 'Windows 11 Enterprise 10.0.26100' })], NOW);
+  // and Graph only fills gaps on a field Lansweeper fills in (the same build; a higher one is the newer OS, sync-map.test.js)
+  applyGraph(s, [rec({ os: 'Windows 11 Enterprise 10.0.22631.4460' })], NOW);
   assert.equal(o.os, 'Windows 11 Enterprise (10.0.22631)');
   // a field Lansweeper does not fill in (policy off) on a linked device: Graph still replaces AD and refreshes its own
   const s2 = { ...state([{ id: 'q', name: 'PC-1', serial: 'S1', status: 'active', feed: { sys: 'Lansweeper', ref: '8' } }]), policy: { os: false } };
