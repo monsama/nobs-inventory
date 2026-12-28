@@ -12,6 +12,10 @@ const r = (field, words, to) => ({ field, words, to, on: true });
 export const SERVER_MODELS = 'proliant, poweredge, primergy, thinksystem, system x, bladecenter, ucsc-, ucsb-, superserver';
 /* Whether a model is one of a server line: it makes a server of a device typed PC, notebook or other, also with a list
    of rules edited in Settings (which may not have the rule above). */
+/* A hypervisor by its operating system, model or name: VMware ESXi, Hyper-V Server, HPE SimpliVity, Nutanix, Proxmox,
+   XenServer. Not SimpliVity's own virtual controller (OmniStack VC), which is a virtual machine on the node. */
+export const isHypervisor = o => { const t = [o && o.os, o && o.model, o && o.feed && o.feed.assetType].map(x => String(x || '')).join(' ');
+  return /\besxi\b|vmware esx|vsphere hypervisor|hyper-v server|simplivity|nutanix|\bahv\b|proxmox|xenserver|xcp-ng/i.test(t) && !/virtual controller|omnistack ?vc|\bovc\b|virtual platform|virtual machine/i.test(t + ' ' + (o && o.name || '')); };
 export const isServerModel = model => { const m = String(model || '').toLowerCase(); return !!m && SERVER_MODELS.split(',').map(w => w.trim()).some(w => m.includes(w)); };
 export const DEFAULT_TYPE_RULES = [
   /* What the model or name says beats Lansweeper's type: it files industrial and video devices it reaches over the

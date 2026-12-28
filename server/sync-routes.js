@@ -15,6 +15,7 @@ import { syncLansweeper } from './lansweeper.js';
 import { probeCert } from './proxy-cert.js';
 import { syncLdapUsers } from './ldap-sync.js';
 import { recordSync, recordTest, runRecorded } from './sync-runs.js';
+import { checkIn, feedRequestOf, pushArrived, requestPush } from './feed-request.js';
 import { getAppSecret, setAppSecret, appSecretSetAt, dropAppSecret } from './app-secrets.js';
 import { HttpError } from './errors.js';
 
@@ -177,14 +178,18 @@ export function registerSyncRoutes(app, ctx) {
   /* Lansweeper pushes its assets from a script on its own server (scripts/Lansweeper-Push.ps1), with the token made
      in Settings → Feed (feed-token.js) or set by the administrator (NI_FEED_TOKEN). Without a token, this route
      refuses every request. */
+  /* The feed token of a request from the push script. Wrong tokens count against the address, the same way wrong
+     passwords do, so a token cannot be guessed by trying. */
+  const feedAuth = req => {
+    const keys = ['push:' + (req.ip || '')];
+    if (throttle.blocked(keys)) throw new HttpError(429, 'Too many wrong feed tokens. Try again in 15 minutes.');
+    const m = /^Bearer (.+)$/.exec(req.get('authorization') || '');
+    if (!feedTokenValid(db, m && m[1], feedToken)){ throttle.recordFailure(keys); throw new HttpError(401, 'The feed token is wrong, or none is set on the server.'); }
+  };
   app.post('/api/feed/push', (req, res, next) => {
     let pushing = false;
     try {
-      /* Wrong tokens count against the address, the same way wrong passwords do, so a token cannot be guessed by trying. */
-      const keys = ['push:' + (req.ip || '')];
-      if (throttle.blocked(keys)) throw new HttpError(429, 'Too many wrong feed tokens. Try again in 15 minutes.');
-      const m = /^Bearer (.+)$/.exec(req.get('authorization') || '');
-      if (!feedTokenValid(db, m && m[1], feedToken)){ throttle.recordFailure(keys); throw new HttpError(401, 'The feed token is wrong, or none is set on the server.'); }
+      feedAuth(req);
       lsRequire('push');
       pushing = true;
       const records = req.body && req.body.records;
@@ -195,12 +200,40 @@ export function registerSyncRoutes(app, ctx) {
       if (feedChanged(counts)) { autoBackup(db, 'before a Lansweeper push', { daily: true }); saveState(db, s); }
       audit(db, null, 'feed push: ' + JSON.stringify(counts));
       recordSync(db, 'lansweeper', { ok: true, counts, how: 'push' });
+      /* A push asked for from the page (Sync now) is done with it, as with the daily one. An empty push (the script's
+         token check) brings nothing. */
+      if (records.length) pushArrived(db);
       res.json({ counts });
     } catch (e) {
       /* A wrong or throttled token is somebody else's request: logged quietly. */
       if (pushing) audit(db, null, 'feed push failed: ' + e.message); else auditQuiet('push:' + (req.ip || ''), 'feed push failed: ' + e.message);
       /* Only a push with the right token counts as a run: a wrong token is somebody else's request. */
       if (pushing) recordSync(db, 'lansweeper', { ok: false, error: e.message, how: 'push' });
+      next(e);
+    }
+  });
+
+  /* Sync now for Lansweeper by push: the page asks, and the script on the Lansweeper server, checking in every few
+     minutes (Lansweeper-Push.ps1 -CheckIn), pushes. Nothing connects to that server, and a request carries no command:
+     it can only bring the same push the script sends every day. */
+  app.post('/api/feed/request', requireUser, requireAdmin, (req, res, next) => {
+    try {
+      lsRequire('push');
+      const r = requestPush(db, req.user.name || req.user.id);
+      audit(db, req.user.id, 'Lansweeper push requested');
+      res.json({ request: r });
+    } catch (e) { next(e); }
+  });
+  app.get('/api/feed/request', requireUser, requireAdmin, (req, res) => { res.json({ request: feedRequestOf(db) }); });
+  app.post('/api/feed/check-in', (req, res, next) => {
+    try {
+      feedAuth(req);
+      lsRequire('push');
+      const every = Number(req.body && req.body.every);
+      res.json(checkIn(db, Number.isInteger(every) ? every : undefined));
+    } catch (e) {
+      /* A check-in comes every few minutes: a refused one is logged once per address and quarter of an hour. */
+      auditQuiet('check-in:' + (req.ip || ''), 'Lansweeper check-in refused: ' + e.message);
       next(e);
     }
   });

@@ -1,4 +1,6 @@
 import { SW_TYPES, bindSoftware, softwarePanel, swWaiting } from './views-software.js';
+import { markEditedFields } from './edited-fields.js';
+import { bindPrinterCards } from './views-cards.js';
 import { addCopyButton } from './copy-section.js';
 import { bindPrinters, printerUsersPanel, printersPanel } from './printers-panel.js';
 import { bindPrinterQueues, printerQueuesPanel } from './printer-queues.js';
@@ -14,7 +16,7 @@ import { bindMaint, maintPanel } from './26-maintenance.js';
 import { handOutModal, takeBackModal } from './27-handout.js';
 import { bindPhotos, photoCount, photosPanel } from './23-photos.js';
 import { num, bindDeviceContracts, contractsOf, deviceContractsPanel } from './09-costs.js';
-import { evEl, typeText, dayText, agoText, lastSeenOf, sourcesOf, rackUnits, $$, menuHtml, sourceMark, COSTS, PLANS, contactOf, restoreSnapshot, snapshot, toastUndo, FEED_EXTRA, FEED_EXTRA_HINT, SUBNETS, REVIEW } from './01-core.js';
+import { handHtml, evEl, typeText, dayText, agoText, lastSeenOf, sourcesOf, rackUnits, $$, menuHtml, sourceMark, COSTS, PLANS, contactOf, restoreSnapshot, snapshot, toastUndo, FEED_EXTRA, FEED_EXTRA_HINT, SUBNETS, REVIEW } from './01-core.js';
 import { ipInt, subnetSpan } from './net.js';
 import { goneAllWith } from './gone.js';
 import { twinsOf, portRangeError, portValue, pickHand, twinOf, setByHand, joinBadges, GRAPH_TYPES, hiddenOf, lsLive, SCAN_ONLY, isAttached, MODELS, FIELD_LAYOUT, KIND_HINTS, patchPort, TYPE_FIELDS, VLANS, releaseRetiredPort, feedLinked, vlanLabel, hasPorts, used, registeredOnly, $, FIELD_LABEL, HISTORY, KINDS, LS_ON, STATUS, TYPES, byId, hist, now, objs, pathUp, pfxOf, portLabel, rels, relsOf, rid, st, tico, toast } from './01-core.js';
@@ -362,7 +364,7 @@ export function renderObj(o){
      (.obj-id), so their letters sit on one baseline whatever the fonts, and that line is centred in the bar. */
   const more = html`<button id="relMapBtn">Relations map</button>${edit ? html`<button id="dupBtn">Duplicate</button>` : ''}${canAddPorts(o.type) && !extraPorts && isAdmin() ? html`<button id="addPortsBtn">Add network ports…</button>` : ''}${o.uid && SERVER.on && isAdmin() ? html`<button id="sheetBtn">Entry sheet for ${o.user}…</button>` : ''}${isAdmin() && (o.excluded || o.feed || o.graph || o.inAd || o.ad || LS_ON() || SERVER.graph || SERVER.ldap) ? html`<hr class="msep">${o.excluded ? html`<button id="exclBtn">Include in sync</button>` : html`<button id="exclBtn">Exclude from sync</button><button id="exclRelBtn" title="Also the devices attached to it and the virtual machines on it">Exclude with what belongs to it</button>`}` : ''}${edit ? html`<hr class="msep"><button id="delBtn">Retire…</button><button id="purgeBtn" class="danger-text">Delete permanently…</button>` : ''}`;
   $('#toolbar').innerHTML = html`${rawHtml(tico(o.type))}<span class="obj-id"><b class="obj-title" id="objTitle" tabindex="-1">${o.name}</b><span class="code">${o.code}</span><span class="muted hide-n">${typeText(o)}</span>
-    ${o.review ? html`<span class="chip">${o.review.merged ? 'Merged' : o.review.ignored ? 'Ignored' : 'Waiting'}</span>` : html`<span class="chip ${STATUS[o.status].cls}">${STATUS[o.status].label}</span>`}</span>${o.planPos && PLANS.some(p => p.id === o.planPos.plan) ? html`<button type="button" class="link hide-n" id="onPlanBtn" title="Open its floor plan, with the device marked">On floor plan ${PLANS.find(p => p.id === o.planPos.plan).name}</button>` : ''}<div class="grow"></div><span class="obj-save"><span class="obj-saved" id="objSaved" role="status">${o.handAt ? 'Saved ' + savedAt(o.handAt) : ''}</span><button id="saveBtn" class="primary" hidden>Save</button></span>${handBtn(o)}
+    ${o.review ? html`<span class="chip">${o.review.merged ? 'Merged' : o.review.ignored ? 'Ignored' : 'Waiting'}</span>` : html`<span class="chip ${STATUS[o.status].cls}">${STATUS[o.status].label}</span>`}${rawHtml(handHtml(o))}</span>${o.planPos && PLANS.some(p => p.id === o.planPos.plan) ? html`<button type="button" class="link hide-n" id="onPlanBtn" title="Open its floor plan, with the device marked">On floor plan ${PLANS.find(p => p.id === o.planPos.plan).name}</button>` : ''}<div class="grow"></div><span class="obj-save"><span class="obj-saved" id="objSaved" role="status">${o.handAt ? 'Saved ' + savedAt(o.handAt) : ''}</span><button id="saveBtn" class="primary" hidden>Save</button></span>${handBtn(o)}
     ${rawHtml(menuHtml('More', more))}`;
   const retiredBar = o.status === 'retired' && !o.review && edit ? html`<div class="rv-banner"><span>Retired: kept for the record. Nothing new is linked to it.</span><button type="button" id="bringBack" class="primary">Bring back to stock</button></div>` : '';
   /* The page: the key facts on top, then its parts as tabs. */
@@ -521,6 +523,8 @@ export function renderObj(o){
     const n = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
     e.preventDefault(); tabs[n].click(); tabs[n].focus();
   }));
+  /* Edited: its card says what was changed by hand; the fields changed are marked at their labels. */
+  bindPrinterCards($('#toolbar')); markEditedFields(o);
   /* A panel stays open or closed as the person left it. The choice is kept in this browser, by the panel's title. */
   $('#view').querySelectorAll('.obj .panelbox > .hdr').forEach(h => {
     if (h.closest('#objPorts')) return;
@@ -788,6 +792,8 @@ export function renderObj(o){
       if (setByHand(o, k, v)) kept.push(FIELD_LABEL[k]);
       /* Each changed field gets its own line in the history, with both values, so it can be set back from there. */
       if (k !== 'type' && (['ports','sfp'].includes(k) ? (+o[k] || 0) !== v : String(o[k] ?? '') !== String(v ?? ''))) edits.push([k, o[k], v]);
+      /* A Kind a person picked: the syncs no longer guess it (Hypervisor host). */
+      if (k === 'kind' && String(o[k] ?? '') !== String(v ?? '')) o.kindHand = true;
       o[k] = v;
       /* The mark beside the field follows at once: the page is not drawn again for one field. */
       const fld = document.getElementById(`f_${o.id}_${k}`), mk = fld && fld.closest('.ctlrow') && fld.closest('.ctlrow').querySelector(':scope > .fsrc, :scope > .fsrc-slot');

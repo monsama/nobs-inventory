@@ -280,4 +280,27 @@ Check 'token check uses the push' $script:Asked 'https://inventory.example.ch/ap
 $script:Answer = 401; Check 'token wrong' ((Test-NobsToken 'bad') -match 'token is wrong') 'True'
 $script:Answer = 403; Check 'push turned off' ((Test-NobsToken 'x') -match 'script push') 'True'
 
+# The check-in (Sync now in NOBS): asks with the token and the minutes between check-ins; pushes only when told to.
+$CheckEvery = 2
+$dir = Join-Path ([System.IO.Path]::GetTempPath()) ('nobs-push-test-' + [guid]::NewGuid()); New-Item -ItemType Directory -Path $dir | Out-Null
+$Config.DataDir = $dir
+function Write-PushLog($m, $l) { $script:Logged += "$m" }
+function Invoke-RestMethod { param($Uri, $Method, $Body, $ContentType, $Headers, $TimeoutSec) $script:Asked = $Uri; $script:AskedBody = $Body; $script:AskedAuth = $Headers.Authorization; if ($script:Answer) { throw "HTTP $script:Answer" }; return @{ push = $script:Wanted } }
+$script:Answer = 0; $script:Wanted = $true
+Check 'check-in: push wanted' (Test-PushWanted 'tok') 'True'
+Check 'check-in: address' $script:Asked 'https://inventory.example.ch/api/feed/check-in'
+Check 'check-in: says how often' $script:AskedBody '{"every":2}'
+Check 'check-in: with the token' $script:AskedAuth 'Bearer tok'
+$script:Wanted = $false
+Check 'check-in: nothing wanted' (Test-PushWanted 'tok') 'False'
+$script:Logged = @(); $script:Answer = 404
+Check 'check-in: older NOBS is no error' (Test-PushWanted 'tok') 'False'
+Check 'check-in: older NOBS said once' ($script:Logged.Count) '1'
+Test-PushWanted 'tok' | Out-Null
+Check 'check-in: and not again the same day' ($script:Logged.Count) '1'
+$script:Answer = 401
+$threw = ''; try { Test-PushWanted 'bad' | Out-Null } catch { $threw = $_.Exception.Message }
+Check 'check-in: wrong token stops it' ($threw -match 'SetCredential') 'True'
+Remove-Item -Recurse -Force $dir
+
 if ($fails) { Write-Host "$fails failed"; exit 1 } else { Write-Host 'all passed' }

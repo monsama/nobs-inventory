@@ -1,9 +1,11 @@
 /* The Sync button at the right of the tab bar, beside Pending devices: runs a sync by hand (all at once, or one of them) and
-   says when each last ran and how it went. Admins only; a source not set up or switched off is not offered. Lansweeper is run from
-   here only through its API: a push comes from the script on the Lansweeper server, so for it only the last push shows. */
+   says when each last ran and how it went. Admins only; a source not set up or switched off is not offered. Lansweeper by
+   its API runs here; by its push script, Sync asks for a push, which the script on the Lansweeper server brings at its
+   next check-in (feed-request.js). A script that does not check in shows only its last push. */
 import { evEl, $, esc, st, toast } from './01-core.js';
 import { isAdmin } from './04-settings.js';
 import { SERVER, reloadFromServer, render, flushSave } from './07-render.js';
+import { canRequest, requestAndWait, requestLine } from './feed-request.js';
 
 export const SOURCES = {
   lansweeper: { label: 'Lansweeper', url: 'api/feed/sync', settings: 'feed' },
@@ -11,11 +13,12 @@ export const SOURCES = {
   graph: { label: 'Entra & Intune', url: 'api/graph/sync', settings: 'entra' },
 };
 let running = '';   /* the source being synced now, or 'all' */
+let waitingLs = false;   /* a Lansweeper push asked for and not here yet */
 
 /* Which sources are set up here, and whether each can be run from the page. */
 export function sources(){
   const out = [];
-  if (st.useLansweeper !== false) out.push(['lansweeper', st.lsSource === 'api' && !!SERVER.lansweeper]);
+  if (st.useLansweeper !== false) out.push(['lansweeper', st.lsSource === 'api' ? !!SERVER.lansweeper : canRequest()]);
   if (st.useAd !== false && (SERVER.ldap || (st.ldap && st.ldap.url))) out.push(['ldap', true]);
   if (st.useGraph !== false && SERVER.graph) out.push(['graph', true]);
   return out;
@@ -57,9 +60,11 @@ function menuHtml(){
     const status = !r ? '<span class="muted">not run yet</span>'
       : r.ok ? `<span class="muted">${esc(when(r.at))}${r.how === 'push' ? ' · push' : ''} · ${esc(summary(src, r.counts))}</span>`
       : `<span class="sync-err">${esc(when(r.at))} · failed: ${esc(r.error || '')}</span> <button type="button" class="link" data-syncset="${s.settings}">Settings</button>`;
-    const btn = canRun ? `<button type="button" data-sync="${src}" ${running ? 'disabled' : ''}>${running === src ? 'Syncing…' : 'Sync'}</button>`
-      : '<span class="muted" title="Lansweeper sends its data with the push script on its own server">by push</span>';
-    return `<div class="sync-row"><div class="sync-what"><b>${s.label}</b>${status}</div>${btn}</div>`;
+    const byPush = src === 'lansweeper' && st.lsSource !== 'api', busy = running === src || (running === 'all' && waitingLs);
+    const btn = canRun ? `<button type="button" data-sync="${src}" ${running ? 'disabled' : ''}>${busy ? (byPush ? 'Waiting…' : 'Syncing…') : 'Sync'}</button>`
+      : '<span class="muted" title="Lansweeper sends its data with the push script on its own server. To sync it from here, run the script of this version once with -RegisterTask: it then checks in every 2 minutes.">by push</span>';
+    const req = byPush ? requestLine() : '';
+    return `<div class="sync-row"><div class="sync-what"><b>${s.label}</b>${status}${req ? `<span class="muted sync-req">${esc(req)}</span>` : ''}</div>${btn}</div>`;
   };
   const runnable = list.filter(([, c]) => c).length;
   return `${runnable > 1 ? `<button type="button" class="primary sync-all" data-sync="all" ${running ? 'disabled' : ''}>${running === 'all' ? 'Syncing…' : 'Sync all'}</button>` : ''}${list.map(line).join('')}<div class="sync-row sync-reload"><div class="sync-what"><b>This page</b><span class="muted">what others changed since it loaded</span></div><button type="button" id="reloadBtn">Reload</button></div>`;
@@ -85,6 +90,17 @@ function openMenu(){
   const first = m.querySelector('button:not([disabled])'); if (first) first.focus();
 }
 async function syncOne(src){
+  /* Lansweeper by push: asked for, then waited for (the menu, if open, says how far it is). */
+  if (src === 'lansweeper' && st.lsSource !== 'api') {
+    waitingLs = true;
+    try {
+      /* Only its line changes while it waits: the menu, and where the focus is in it, stay. */
+      const r = await requestAndWait(() => { const el = $('#syncMenu .sync-req'); if (el) el.textContent = requestLine(); });
+      if (r.timedOut) return { ok: false, text: `${SOURCES[src].label}: the Lansweeper server did not push. Is its scheduled task running?` };
+      await reloadFromServer().catch(() => {});
+      return { ok: true, text: `${SOURCES[src].label}: ${summary(src, (runOf(src) || {}).counts)}` };
+    } finally { waitingLs = false; }
+  }
   const r = await fetch(SOURCES[src].url, { method: 'POST', credentials: 'same-origin' });
   const j = await r.json().catch(() => ({}));
   return r.ok ? { ok: true, text: `${SOURCES[src].label}: ${summary(src, j.counts)}` } : { ok: false, text: `${SOURCES[src].label}: ${j.error || 'failed'}` };
@@ -102,7 +118,11 @@ async function run(which){
   const results = [];
   /* A dropped connection or a server restart ends the run with a message: the button never stays busy. */
   try {
-    for (const src of order) results.push(await syncOne(src).catch(e => ({ ok: false, text: `${SOURCES[src].label}: ${e.message || 'no answer from the server'}` })));
+    const one = src => syncOne(src).catch(e => ({ ok: false, text: `${SOURCES[src].label}: ${e.message || 'no answer from the server'}` }));
+    /* Lansweeper by push comes when its server checks in: asked for first, and the others run meanwhile. */
+    const ls = order[0] === 'lansweeper' && st.lsSource !== 'api' && order.length > 1 ? one('lansweeper') : null;
+    for (const src of ls ? order.slice(1) : order) results.push(await one(src));
+    if (ls) results.unshift(await ls);
   } finally { running = ''; }
   await reloadFromServer().catch(() => {});
   render({ save: false });

@@ -37,7 +37,7 @@ export const CARD_FIELDS = {
   fw: ['Firmware', o => esc(o.fw || '')],
   ports: ['Ports', (o, idx) => o.type === 'switch' ? `${o.ports || 0}${o.sfp ? ` + ${o.sfp} SFP` : ''} · ${used(o, idx)} used` : (o.type === 'patch' || hasPorts(o)) && o.ports ? `${o.ports} · ${used(o, idx)} used` : ''],
   ext: ['Extension', o => mono(o.ext)],
-  kind: ['Kind', o => o.type === 'server' ? (o.kind === 'vm' ? 'Virtual machine' : o.kind === 'physical' ? 'Physical' : '') : ''],
+  kind: ['Kind', o => o.type === 'server' ? (o.kind === 'vm' ? 'Virtual machine' : o.kind === 'host' ? 'Hypervisor host' : o.kind === 'physical' ? 'Physical' : '') : ''],
   cap: ['Capacity', o => esc([o.cap, o.proto].filter(Boolean).join(' · '))],
   ssid: ['Wi-Fi', o => esc(o.ssid || '')],
   domain: ['Domain', o => esc(o.domain || '')],

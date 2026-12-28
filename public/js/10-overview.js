@@ -56,7 +56,7 @@ const statsOpen = () => { try { return localStorage.getItem(STATS_KEY) === '1'; 
 /* Draws the Overview: the figures, Needs attention, hand-backs, reported problems, maintenance, replacement plan and data
    quality, then Statistics. Each line opens the list behind it, with the filters reset. */
 /* Servers, virtual and physical: " · 12 virtual, 4 physical" (the ones not known are a data quality item). */
-const serverSplit = list => { const v = list.filter(o => o.type === 'server' && o.kind === 'vm').length, p = list.filter(o => o.type === 'server' && o.kind === 'physical').length; return v || p ? ` · ${v} virtual, ${p} physical` : ''; };
+const serverSplit = list => { const n = k => list.filter(o => o.type === 'server' && o.kind === k).length, v = n('vm'), h = n('host'), p = n('physical'); return v || h || p ? ` · ${v} virtual${h ? `, ${h} hypervisor host${h === 1 ? '' : 's'}` : ''}, ${p} physical` : ''; };
 export function renderOverview(){
   const live = objs.filter(o => o.status !== 'retired');
   const inUse = objs.filter(o => o.status === 'active');

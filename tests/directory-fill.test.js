@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { graphFieldReport, toRecords, applyGraph, applyGraphPeople, intakeFromGraph, applyAutopilot } from '../server/graph.js';
 import { applyComputers, listAdUnmatched, addFromAd, adType, intakeFromAd } from '../server/ldap-sync.js';
-import { adDay, adOs, computerOf, COMPUTER_ATTRS, profileOf, cnOf } from '../server/ldap.js';
+import { adDay, adOs, computerOf, COMPUTER_ATTRS, COMPUTER_FILTER, profileOf, cnOf } from '../server/ldap.js';
 import { createThrottle } from '../server/throttle.js';
 import { checkState } from '../server/state.js';
 import { fillField } from '../server/fill.js';
@@ -380,4 +380,9 @@ test('a device\'s old overrides (o.ovr) become picks: false is By hand, true is 
   liftOvr(p, policy);
   assert.equal(p.pick, undefined, 'true where the policy says so already: automatic, nothing to keep');
   assert.equal(liftOvr({ id: 'z', name: 'PC-3' }, policy), false, 'nothing to do');
+});
+
+test('managed service accounts are no computers: the computer search leaves them out', () => {
+  assert.match(COMPUTER_FILTER, /^\(&\(objectClass=computer\)/);
+  for (const c of ['msDS-GroupManagedServiceAccount', 'msDS-ManagedServiceAccount', 'msDS-DelegatedManagedServiceAccount']) assert.ok(COMPUTER_FILTER.includes(`(!(objectClass=${c}))`), c);
 });

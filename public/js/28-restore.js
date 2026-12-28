@@ -1,6 +1,7 @@
 /* The device page's History, with Restore on a field edited by hand (restore.js): an admin sets that one field back to
    its value before the change, saved as any edit and noted in the history, with Undo. A field changed again since is
    asked about first. Relations, merges, retiring, the user and the fields a sync writes have no Restore. */
+import { markEditedFields } from './edited-fields.js';
 import { confirmModal } from './19-modal.js';
 import { FIELD_LABEL, HISTORY, STATUS, $, feedOwns, fieldFixed, hist, now, setByHand, toastUndo } from './01-core.js';
 import { isAdmin, who } from './04-settings.js';
@@ -61,4 +62,6 @@ export function refreshHistory(o){
     const now_ = /** @type {HTMLDetailsElement} */ (document.getElementById(id)); if (now_ && now_.hasAttribute('open') && !open && el.querySelector('li')) now_.open = false;
   }
   bindTimeline(o); bindHistory(o);
+  /* The history read now says which fields were edited by hand: marked at their labels. */
+  markEditedFields(o);
 }

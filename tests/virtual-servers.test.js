@@ -35,7 +35,8 @@ test('a synced server the rules know as virtual gets Kind virtual at start or sy
   const k = id => s.objs.find(o => o.id === id).kind;
   assert.deepEqual(['v1', 'v2', 'v3', 'v4', 'w1'].map(k), ['vm', 'vm', 'vm', 'vm', 'vm']);
   assert.equal(k('p1'), 'physical', 'a server line\'s model (ProLiant) is physical');
-  assert.deepEqual(['p2', 'm1'].map(k), [undefined, undefined], 'other models and hand-entered servers: not known until someone says');
+  assert.equal(k('p2'), 'host', 'a SimpliVity node is a hypervisor host');
+  assert.equal(k('m1'), undefined, 'hand-entered servers: not known until someone says');
   assert.equal(k('h1'), 'physical', 'a Kind already set stays');
   assert.match(s.history.v1[0].msg, /Kind set to Virtual machine/);
   assert.equal(virtualByRules(s, { model: 'KVM', name: 'app-vm03' }), true);
@@ -118,4 +119,33 @@ test('sweep: a guest whose host the push cannot tell (keep) keeps its link; a re
   push([{ kind: 'hosted', keep: true }]);
   assert.deepEqual(s.rels.filter(r => r.kind === 'hosted' && r.from === 'v').map(r => r.to), ['h1'], 'kept while the push cannot tell');
   assert.equal(s.objs.find(o => o.id === 'x').kind, undefined, 'a host that is itself virtual is refused, and the server is not made virtual');
+});
+
+test('a hypervisor host: a server virtual machines run on, or an ESXi / SimpliVity one; never over a Kind picked by hand', async () => {
+  const { isHypervisor } = await import('../public/js/type-rules.js');
+  const srv = (id, more = {}) => ({ id, name: id, type: 'server', status: 'active', feed: { sys: 'Lansweeper', ref: id }, ...more });
+  const s = { objs: [
+    srv('esx1', { os: 'VMware ESXi 8.0.2' }),
+    srv('svt1', { model: 'HPE SimpliVity 380 Gen10', kind: 'physical' }),
+    srv('hv1', { model: 'ProLiant DL380 Gen10', kind: 'physical' }),
+    srv('vm1', { kind: 'vm' }),
+    srv('ovc', { name: 'OmniStackVC-10-1-1-1', model: 'HPE SimpliVity OmniStack Virtual Controller' }),
+    srv('mine', { os: 'VMware ESXi 7.0', kind: 'physical', kindHand: true }),
+    srv('dc1', { model: 'ProLiant DL360 Gen10', kind: 'physical' }),
+  ], rels: [{ id: 'r1', kind: 'hosted', from: 'vm1', to: 'hv1' }], history: {} };
+  normalizeVirtual(s, { rules: true });
+  const k = id => s.objs.find(o => o.id === id).kind;
+  assert.equal(k('esx1'), 'host', 'ESXi');
+  assert.equal(k('svt1'), 'host', 'SimpliVity node, physical before');
+  assert.equal(k('hv1'), 'host', 'virtual machines run on it');
+  assert.equal(k('vm1'), 'vm');
+  assert.notEqual(k('ovc'), 'host', "SimpliVity's virtual controller is no host");
+  assert.equal(k('mine'), 'physical', 'a Kind picked by hand stays');
+  assert.equal(k('dc1'), 'physical');
+  assert.match(s.history.hv1[0].msg, /Kind set to Hypervisor host \(virtual machines run on it\)/);
+  // without the rules (a person's save): nothing guessed
+  const t = { objs: [srv('esx2', { os: 'VMware ESXi 8.0' })], rels: [], history: {} };
+  normalizeVirtual(t);
+  assert.equal(t.objs[0].kind, undefined);
+  assert.equal(isHypervisor({ model: 'VMware Virtual Platform' }), false, 'a VMware guest is no host');
 });

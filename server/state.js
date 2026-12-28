@@ -8,7 +8,7 @@ import { linksProblem } from '../public/js/links.js';
 import { maintProblem } from '../public/js/maintenance.js';
 import { SVG_ATTRS, SVG_ELEMENTS } from '../public/js/svg-rules.js';
 import { graphSettingsProblem } from './graph-keys.js';
-import { typeByRules, typeRulesProblem, isServerModel } from '../public/js/type-rules.js';
+import { typeByRules, typeRulesProblem, isServerModel, isHypervisor } from '../public/js/type-rules.js';
 import { scheduleProblem } from '../public/js/schedule.js';
 import { fieldModeProblem, fieldNewestProblem, fieldOrderProblem } from '../public/js/sync-map.js';
 import { groupRolesProblem } from '../public/js/group-roles.js';
@@ -26,7 +26,7 @@ import { newLines } from '../public/js/history-merge.js';
    checked, the changes a page sends (with revisions against lost updates), and the deltas a page asks for. */
 
 /* The settings that live beside the lists. Their names are the keys the page uses. */
-export const SETTING_KEYS = ['whereDays', 'stockRooms', 'savedViews', 'syncSchedule', 'typeRules', 'company', 'graph', 'graphUnmatched', 'graphAmbiguous', 'adUnmatched', 'adPrintQueues', 'syncRuns', 'testRuns', 'graphFields', 'backupExport', 'backupExportRun', 'restoreTest', 'digest', 'digestRun', 'viewMailRuns', 'smtp', 'ldapCa', 'contracts', 'licences', 'currency', 'contacts', 'graphCerts', 'lsIpLocations', 'lsNets', 'lsPresence', 'adShort', 'autoBackups', 'fieldLayout', 'locs', 'sites', 'vlans', 'domains', 'models', 'subnets', 'typeFields', 'racks', 'policy', 'feedOn', 'feedSync', 'ldap', 'lansweeper', 'mapPos', 'plans', 'typeMap', 'modelMap', 'skipIpOnly', 'backupKeep', 'useLansweeper', 'useAd', 'useGraph', 'lsSource', 'fillGraph', 'fillAd', 'intake', 'mergeTwins', 'adLocMap', 'locMap', 'locFromOffice', 'adLocAuto', 'fieldOrder', 'fieldMode', 'fieldNewest', 'hiddenParts', 'syncChanges', 'stocktakes', 'peopleNotSame', 'groupRoles', 'lifecycle', 'seq', 'codeN', 'rseq'];
+export const SETTING_KEYS = ['whereDays', 'stockRooms', 'savedViews', 'syncSchedule', 'typeRules', 'company', 'graph', 'graphUnmatched', 'graphAmbiguous', 'adUnmatched', 'adPrintQueues', 'syncRuns', 'feedRequest', 'testRuns', 'graphFields', 'backupExport', 'backupExportRun', 'restoreTest', 'digest', 'digestRun', 'viewMailRuns', 'smtp', 'ldapCa', 'contracts', 'licences', 'currency', 'contacts', 'graphCerts', 'lsIpLocations', 'lsNets', 'lsPresence', 'adShort', 'autoBackups', 'fieldLayout', 'locs', 'sites', 'vlans', 'domains', 'models', 'subnets', 'typeFields', 'racks', 'policy', 'feedOn', 'feedSync', 'ldap', 'lansweeper', 'mapPos', 'plans', 'typeMap', 'modelMap', 'skipIpOnly', 'backupKeep', 'useLansweeper', 'useAd', 'useGraph', 'lsSource', 'fillGraph', 'fillAd', 'intake', 'mergeTwins', 'adLocMap', 'locMap', 'locFromOffice', 'adLocAuto', 'fieldOrder', 'fieldMode', 'fieldNewest', 'hiddenParts', 'syncChanges', 'stocktakes', 'peopleNotSame', 'groupRoles', 'lifecycle', 'seq', 'codeN', 'rseq'];
 /* Preferences that are saved without a revision: the last save wins. */
 export const LAST_WINS = ['mapPos'];
 /* The settings a page may change. The counters, the connections' results and the certificates belong to the server. */
@@ -113,7 +113,7 @@ const hasTable = (db, name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE t
 /* Settings only an admin's page gets: who the weekly e-mail goes to, the backups and their copy, the restore test, the
    roles from groups. Nobody else's page uses them. */
 export const ADMIN_SETTINGS = ['digest', 'digestRun', 'viewMailRuns', 'smtp', 'backupExport', 'backupExportRun', 'restoreTest', 'autoBackups', 'backupKeep', 'groupRoles'];
-export const CONNECTION_SETTINGS = ['ldap', 'ldapCa', 'graph', 'graphCerts', 'graphUnmatched', 'graphAmbiguous', 'graphFields', 'adUnmatched', 'adPrintQueues', 'syncRuns', 'testRuns', 'lansweeper'];
+export const CONNECTION_SETTINGS = ['ldap', 'ldapCa', 'graph', 'graphCerts', 'graphUnmatched', 'graphAmbiguous', 'graphFields', 'adUnmatched', 'adPrintQueues', 'syncRuns', 'feedRequest', 'testRuns', 'lansweeper'];
 /* Disconnect: removes the connection settings listed above, the Lansweeper push token, Graph's stored keys and every
    sealed app secret (the passwords saved in Settings), in one transaction. Only an admin's POST /api/connections/clear
    calls it. */
@@ -666,6 +666,8 @@ export function trimHistory(db) {
    by hand keeps Kind Not known until someone picks. Returns how many changed. */
 export function normalizeVirtual(s, { rules = false } = {}) {
   let n = 0;
+  /* The servers virtual machines run on (linked as hosted by Lansweeper's host scan, or by hand). */
+  const hosts = new Set((Array.isArray(s && s.rels) ? s.rels : []).filter(r => r && r.kind === 'hosted').map(r => r.to));
   for (const o of Array.isArray(s && s.objs) ? s.objs : []) {
     if (!o || typeof o !== 'object') continue;
     if (virtualType(o)) { n++; continue; }
@@ -676,6 +678,13 @@ export function normalizeVirtual(s, { rules = false } = {}) {
       /* A server line's model (ProLiant, PowerEdge) is a physical machine. */
       o.kind = 'physical'; n++;
       if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: new Date().toISOString(), msg: `Kind set to Physical (a server model: ${o.model})` });
+    }
+    /* A hypervisor host: a server, not known or physical, that virtual machines run on, or whose system or model says
+       hypervisor (ESXi, SimpliVity …). Never over a Kind a person picked, nor over Virtual machine. */
+    if (rules && o.type === 'server' && (!o.kind || o.kind === 'physical') && !o.kindHand && (hosts.has(o.id) || isHypervisor(o))) {
+      const why = hosts.has(o.id) ? 'virtual machines run on it' : 'its system or model is a hypervisor';
+      o.kind = 'host'; n++;
+      if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: new Date().toISOString(), msg: `Kind set to Hypervisor host (${why})` });
     }
   }
   return n;

@@ -17,7 +17,7 @@ saveState(db, { ...loadState(db), locs: ['Bern / EG', 'Bern / OG'], sites: ['Ber
   objs: [
     dev('e1', 'pc', 'PC-EDIT', 'active', { handAt: new Date().toISOString(), ip: '10.0.0.2' }),
     dev('e2', 'pc', 'PC-PLAIN', 'active'),
-  ], rels: [], history: { e1: [{ t: '24.12.2026 09:00', msg: 'IP address changed from 10.0.0.1 to 10.0.0.2 by Administrator' }, { t: '24.12.2026 08:00', msg: 'Lansweeper: model filled in: X' }] } });
+  ], rels: [], history: { e1: [{ t: '24.12.2026 09:00', msg: 'IP address changed from 10.0.0.1 to 10.0.0.2 by Administrator', f: 'ip', from: '10.0.0.1', to: '10.0.0.2' }, { t: '24.12.2026 08:00', msg: 'Lansweeper: model filled in: X' }] } });
 
 const server = await new Promise(r => { const x = createApp({ db }).listen(0, '127.0.0.1', () => r(x)); });
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, args: ['--no-sandbox'] });
@@ -43,6 +43,13 @@ try {
   assert.doesNotMatch(card, /model filled in/, 'a sync\'s change is not one made by hand');
   await p.click('#usedByPop [data-ubfoot]');
   await until(p, async () => { const c = (await import('/js/01-core.js')).st; return c.tab === 'e1' && c.objTab === 'history'; });
+  // on its page: Edited in the header, and the field changed marked at its label, with what changed
+  await p.waitForSelector('#toolbar .mk-hand[data-edited]');
+  await until(p, () => !!document.querySelector('label[for="f_e1_ip"].lbl-edited'));
+  assert.match(await p.getAttribute('label[for="f_e1_ip"]', 'title'), /IP address changed from 10\.0\.0\.1 to 10\.0\.0\.2 by Administrator/);
+  assert.equal(await p.locator('label.lbl-edited').count(), 1, 'only the field edited');
+  await p.hover('#toolbar .mk-hand'); await p.waitForSelector('#usedByPop');
+  assert.match(await p.textContent('#usedByPop'), /PC-EDIT: edited by hand/);
   assert.deepEqual(errors, [], 'page errors');
   console.log('edited card: all checks passed');
 } finally { await browser.close(); server.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); }

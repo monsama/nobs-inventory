@@ -151,7 +151,7 @@ export function savedViewsProblem(list) {
     const f = v.filters ?? {};
     if (!f || typeof f !== 'object' || Array.isArray(f) || Object.entries(f).some(([k, x]) => !VIEW_FILTERS[k] || (VIEW_FILTERS[k] === 'b' ? typeof x !== 'boolean' : !str(x, TEXT_MAX))))
       return `${v.name}: the filters are the sidebar's.`;
-    if (f.srvKind !== undefined && (f.type !== 'server' || !['vm', 'physical', 'none'].includes(f.srvKind))) return `${v.name}: the Kind filter is Virtual, Physical or Not known, with the type Server.`;
+    if (f.srvKind !== undefined && (f.type !== 'server' || !['vm', 'host', 'physical', 'none'].includes(f.srvKind))) return `${v.name}: the Kind filter is Virtual, Hypervisor host, Physical or Not known, with the type Server.`;
     if (v.cols !== undefined && (!Array.isArray(v.cols) || v.cols.length > COLS_MAX || v.cols.some(c => !str(c, KEY_MAX)))) return `${v.name}: the columns are a list of column names.`;
     if (v.sort !== undefined && v.sort !== null && (typeof v.sort !== 'object' || Array.isArray(v.sort) || !str(v.sort.col, KEY_MAX) || ![1, -1].includes(v.sort.dir) || Object.keys(v.sort).length !== 2))
       return `${v.name}: the sort is a column and a direction.`;
