@@ -976,6 +976,8 @@ function Get-LsRecords {
         }
 
         $where = @('1=1')
+        # Lansweeper's own locations (Default location, its map sites) are assets of the type Location: no device.
+        $where += "ISNULL(ty.[AssetTypename], '') <> 'Location'"
         if (Test-Col 'tblAssetCustom' 'State') { $where += 'c.[State] = 1' }
         if ($Config.MaxAgeDays -gt 0) {
             if (Test-Col 'tblAssets' 'Lastseen') { $where += 'a.[Lastseen] >= @since' }

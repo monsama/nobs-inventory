@@ -328,8 +328,8 @@ export const isNewDevice = o => {
   return addedTime(o) > firstAdded + 864e5;
 };
 /* The New mark is for news: each person sees it on a device until they open it, and for an hour at most after it was
-   first shown to them (kept in this browser). "Added this week" on the left still lists them for the week. */
-const NEW_SHOWN_MS = 36e5;
+   first shown to them (kept in this browser): 15 minutes. "Added this week" on the left still lists them for the week. */
+const NEW_SHOWN_MS = 15 * 60e3;
 /* Per device: when New was first shown (a time), or when it was opened (that time, negative). */
 let newShown = null, newSave = /** @type {any} */ (0);
 /* Browser storage can be switched off (blocked site data): then New shows as the added date says. */

@@ -37,6 +37,8 @@ export const DEFAULT_TYPE_RULES = [
   /* Fortinet makes switches and access points too: those first, then FortiGate and the other firewalls by name or model. */
   r('any', 'fortiswitch', 'switch'),
   r('any', 'fortiap', 'accesspoint'),
+  /* HPE Aruba Instant On switches by their series or name; the rest of the line (further down) are access points. */
+  r('any', 'instant on switch, instant on 1830, instant on 1930, instant on 1960, instant on 1430, instant on 1330', 'switch'),
   r('any', 'fortigate, fortiwifi, fortios, fgt-, fgt_, palo alto, sonicwall, watchguard, firebox, sophos xg, sophos utm, sophos firewall, opnsense, pfsense, check point, meraki mx, usg flex, zywall', 'firewall'),
   /* An iPhone or iPad by its name (jdoe-iphone), whatever Lansweeper calls it. */
   r('any', 'iphone, ipad, ipod', 'ios'),
@@ -52,6 +54,9 @@ export const DEFAULT_TYPE_RULES = [
   r('any', 'esxi, vmware esx, vsphere, vcenter, hyper-v server, proxmox, xenserver, xcp-ng, nutanix, hypervisor, vmware', 'server'),
   /* Server lines by their model: a ProLiant or PowerEdge is a server, whatever Lansweeper's type (Windows) or a name says. */
   r('model', SERVER_MODELS, 'server'),
+  /* Printers and multifunction devices by their model line, whatever Lansweeper calls them; after the server rules, so a
+     print server stays a server. By name further down, after the computers. */
+  r('model', 'laserjet, officejet, pagewide, designjet, imagerunner, imagepress, i-sensys, bizhub, accurio, workcentre, versalink, altalink, phaser, colorqube, ecosys, taskalfa, aficio, mfc-, hl-l, dcp-, ecotank, workforce, color laser, multifunction, mfp', 'printer'),
   r('chassis', 'portable, laptop, notebook, sub notebook, convertible, detachable', 'notebook'),
   /* Naming schemes: NB for a notebook and PC for a desktop, followed by a number (acmenb35, ACMEPC11, ZH-PC-0151). */
   r('name', 'nb, notebook, laptop', 'notebook'),
@@ -59,6 +64,15 @@ export const DEFAULT_TYPE_RULES = [
   r('model', 'latitude, thinkpad, elitebook, probook, zbook, macbook, surface laptop, surface book, surface pro, ideapad, vivobook, zenbook, travelmate, toughbook, lifebook, notebook, laptop', 'notebook'),
   /* Lansweeper's type names. */
   r('type', 'virtual machine, vm', 'vm'),
+  /* A computer Lansweeper scanned as one stays one, whatever its name says (SRV-DRUCKER01, a print server). */
+  r('type', 'linux, windows server, server os, windows (server', 'server'),
+  r('type', 'laptop, notebook', 'notebook'),
+  r('type', 'windows, mac, computer, workstation, pc', 'pc'),
+  r('type', 'switch', 'switch'),
+  /* Printers and multifunction devices by their name (MFP-2OG, ZH-PRN-04, Drucker Empfang), and HPE Instant On's access
+     points: Lansweeper often files them as web servers or network devices. */
+  r('name', 'printer, drucker, mfp, prn, copier, kopierer, plotter, multifunction', 'printer'),
+  r('any', 'instant on', 'accesspoint'),
   r('type', 'access point, accesspoint, wireless, wi-fi, wifi, wlan', 'accesspoint'),
   r('type', 'webserver, web', 'other'),
   r('type', 'ipad, iphone, ios', 'ios'),
@@ -68,14 +82,12 @@ export const DEFAULT_TYPE_RULES = [
   r('type', 'phone, voip, sip, dect, telefon, gigaset, handset', 'sip'),
   r('type', 'camera, nvr, dvr', 'camera'),
   r('type', 'monitor', 'monitor'),
-  r('type', 'switch', 'switch'),
   r('type', 'printer', 'printer'),
   r('type', 'firewall', 'firewall'),
   r('type', 'modem', 'modem'),
   r('type', 'router', 'router'),
-  r('type', 'server, linux, vmware, virtual', 'server'),
-  r('type', 'laptop, notebook', 'notebook'),
-  r('type', 'windows, mac, computer, workstation, pc', 'pc'),
+  /* Not before: Lansweeper's "Web server" is no server of ours. */
+  r('type', 'server, vmware, virtual', 'server'),
 ];
 
 /* The words of a rule, lower case. A word of three letters or less matches as a whole word only (pc, vm, ios, nvr), so

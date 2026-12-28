@@ -116,3 +116,21 @@ test('a push gives a device still filed as Other the type the rules now find, un
   assert.deepEqual(s.objs.map(o => o.type), ['firewall', 'bmc', 'other', 'other', 'pc']);
   assert.match(s.history.a[0].msg, /Type changed from other to firewall by the type rules/);
 });
+
+test('printers by name or model line, Instant On as access points (its 1930 / 1960 switches as switches)', async () => {
+  const { typeByRules: t } = await import('../public/js/type-rules.js');
+  const ty = d => t(null, d).type;
+  for (const d of [{ name: 'MFP-2OG', type: 'Web server' }, { name: 'ZH-PRN-04' }, { name: 'Drucker Empfang' }, { name: 'MFP01' }, { name: 'x', model: 'HP LaserJet Pro M404' }, { name: 'y', model: 'Konica Minolta bizhub C300i' }])
+    assert.equal(ty(d), 'printer', JSON.stringify(d));
+  assert.equal(ty({ name: 'srv-print01', model: 'ProLiant DL360 Gen10', type: 'Windows' }), 'server', 'a print server stays a server');
+  assert.equal(ty({ name: 'PRINTSRV01', type: 'Windows' }), 'pc');
+  assert.equal(ty({ name: 'prtg-server', type: 'Windows' }), 'pc', 'prt only as a word of its own');
+  assert.equal(ty({ name: 'Instant On - Hewlett Packard Enterprise', type: 'Network device' }), 'accesspoint');
+  assert.equal(ty({ name: 'sw01', model: 'Aruba Instant On 1930 24G 4SFP+' }), 'switch');
+  assert.equal(ty({ name: 'Instant On', type: 'Switch' }), 'switch', 'Lansweeper says switch');
+  assert.equal(ty({ name: 'x', model: 'Aruba Instant On Switch 24p 1930' }), 'switch');
+  // a computer named like a printer stays a computer
+  assert.equal(ty({ name: 'SRV-DRUCKER01', type: 'Windows' }), 'pc');
+  assert.equal(ty({ name: 'blueprinter-app', type: 'Linux' }), 'server');
+  assert.equal(ty({ name: 'PRT-LIS-NB05', chassis: 'notebook' }), 'notebook');
+});
