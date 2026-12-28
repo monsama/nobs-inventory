@@ -50,6 +50,8 @@ try {
   await stored(s => ['pc1', 'pc2'].every(id => s.objs.find(o => o.id === id).type === 'notebook'));
   assert.equal(await typeOf(p, 'host'), 'server');
   assert.match(await p.textContent('#toast'), /2 devices are a Notebook now; SRV-HOST stays as it is/);
+  //    the ones moved are no longer ticked; the one that stays keeps its tick
+  assert.deepEqual(await p.evaluate(async () => [...(await import('/js/01-core.js')).st.bulk]), ['host']);
   //    a line in the history
   assert.ok(await p.evaluate(async () => ((await import('/js/01-core.js')).HISTORY.pc1 || []).some(h => /Type changed from PC to Notebook/.test(h.msg))));
   await p.click('#toast .t-undo'); await stored(s => ['pc1', 'pc2'].every(id => s.objs.find(o => o.id === id).type === 'pc'));
