@@ -25,6 +25,14 @@ test('a request is given to one check-in, again after a quarter of an hour witho
     assert.ok(feedRequestOf(db).doneAt);
     assert.deepEqual(checkIn(db, 99, at(24)), { push: false });
     assert.equal(feedRequestOf(db).every, 2, 'a round outside 1 to 60 minutes is not kept');
+    // later check-ins reach open pages at most every 5 minutes: the revision moves then, not each time
+    const rev = () => (db.prepare("SELECT rev FROM revs WHERE kind = 'setting' AND id = 'feedRequest'").get() || {}).rev;
+    checkIn(db, 2, at(40)); const r0 = rev();
+    checkIn(db, 2, at(42)); checkIn(db, 2, at(44));
+    assert.equal(rev(), r0, 'quiet within 5 minutes');
+    checkIn(db, 2, at(46));
+    assert.equal(rev(), r0 + 1, 'shown after 5 minutes');
+    assert.equal(feedRequestOf(db).checkedAt, at(46).toISOString());
   } finally { await srv.close(); }
 });
 

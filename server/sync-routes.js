@@ -232,8 +232,9 @@ export function registerSyncRoutes(app, ctx) {
       const every = Number(req.body && req.body.every);
       res.json(checkIn(db, Number.isInteger(every) ? every : undefined));
     } catch (e) {
-      /* A check-in comes every few minutes: a refused one is logged once per address and quarter of an hour. */
-      auditQuiet('check-in:' + (req.ip || ''), 'Lansweeper check-in refused: ' + e.message);
+      /* A check-in comes every few minutes: a refused one (token revoked, Lansweeper by API or off) is logged once per
+         address and day, with how many more came. */
+      auditQuiet('check-in:' + (req.ip || ''), 'Lansweeper check-in refused: ' + e.message, 24 * 3600e3);
       next(e);
     }
   });
