@@ -99,3 +99,17 @@ test('a record named only by an IP address never goes to a retired device by its
   assert.equal(s.objs.length, 2, 'the new device at the address is added');
   assert.equal(s.objs.find(o => o.id === 'r').status, 'retired');
 });
+
+test('devices of one kind with one name and no serial number stay apart: each Lansweeper asset is its own', () => {
+  const s = base([]);
+  const recs = ['192', '115', '150'].map(n => ({ ref: 'a' + n, name: 'Instant On - Hewlett Packard Enterprise', ip: '172.21.106.' + n, assetType: 'Access point' }));
+  push(s, recs);
+  assert.equal(s.objs.length, 3, 'three assets, three devices');
+  assert.deepEqual(s.objs.map(o => o.ip).sort(), ['172.21.106.115', '172.21.106.150', '172.21.106.192']);
+  push(s, recs);
+  assert.equal(s.objs.length, 3, 'the next push finds each by its asset id');
+  /* one made by hand, not linked yet: still found by its name (it is no other asset) */
+  const t = base([dev('h', 'PRN-HALL', { feed: null })]);
+  push(t, [{ ref: 'p1', name: 'PRN-HALL', ip: '10.0.0.9' }]);
+  assert.equal(t.objs.length, 1); assert.equal(t.objs[0].ip, '10.0.0.9');
+});

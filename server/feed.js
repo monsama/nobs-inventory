@@ -528,9 +528,12 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
        given out again. Such a record never goes to a retired device by its name (the same Lansweeper asset still does, by
        its asset id), so a device retired as "named only by an IP address" does not hide a later one at that address. */
     const ipName = !r.serial && /^\d{1,3}(\.\d{1,3}){3}$/.test(String(r.name || '').trim());
-    const sameName = inUse(r.name ? (byName.get(lc(r.name)) || []).filter(o => !(r.serial && o.serial && lc(o.serial) !== lc(r.serial)) && !(ipName && o.status === 'retired')) : []);
-    const sameSerial = inUse(r.serial ? bySerial.get(lc(r.serial)) || [] : []);
     const ref = r.ref != null && String(r.ref).trim();
+    /* Nor an object that is already another Lansweeper asset (its asset id): many devices of one kind share a name (18
+       access points all "Instant On - Hewlett Packard Enterprise", without a serial number), and each is its own. */
+    const otherAsset = o => !!ref && o.feed && o.feed.ref != null && String(o.feed.ref).trim() !== '' && String(o.feed.ref).trim() !== ref;
+    const sameName = inUse(r.name ? (byName.get(lc(r.name)) || []).filter(o => !(r.serial && o.serial && lc(o.serial) !== lc(r.serial)) && !(ipName && o.status === 'retired') && !otherAsset(o)) : []);
+    const sameSerial = inUse(r.serial ? bySerial.get(lc(r.serial)) || [] : []);
     let found = (ref && byAsset.get(ref)) || one(sameSerial) || one(sameSerial.filter(o => lc(o.name) === lc(r.name))) || (!sameSerial.length ? one(sameName) : null);
     if (!found && (sameName.length > 1 || sameSerial.length > 1)) { counts.ambiguous = (counts.ambiguous || 0) + 1; continue; }
     /* A record merged into a device as the same device (a reinstall or a new mainboard: its serial number or name changed)

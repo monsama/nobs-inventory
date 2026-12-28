@@ -3342,3 +3342,7 @@ html.touch .obj .panelbox.has-copy>.hdr{padding-right:48px}
 html.touch .obj .panelbox.has-copy>.hdr>span.muted,html.touch .obj .panelbox.has-copy>.hdr>span.cnt{right:48px}
 .sp-why{color:var(--fg);font-weight:500}
 .sync-req{font-size:12px}
+/* A field edited by hand since the last sync: a dot after its label, what changed on hover (edited-fields.js). */
+label.lbl-edited{color:var(--fg)}
+label.lbl-edited::after{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warn);margin-left:6px;vertical-align:1px}
+.toolbar .mk-hand,#toolbar .mk-hand{margin-left:6px;cursor:default}
