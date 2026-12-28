@@ -41,7 +41,7 @@ try {
   await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk');
   await until(p, async () => (await import('/js/01-core.js')).objs.length > 0);
   await p.evaluate(async () => (await import('/js/02-views.js')).openObj('a'));
-  const head = name => p.locator('#view .obj .panelbox > .hdr', { hasText: name }).first();
+  const head = name => p.locator('#view .obj .panelbox', { has: p.locator(':scope > .hdr', { hasText: name }) }).first();
   await head('Software').locator('.sec-copy').waitFor();
   assert.equal(await head('Software').locator('.sec-copy').getAttribute('aria-label'), 'Copy Software');
   assert.equal(await head('Links').locator('.sec-copy').count(), 0, 'an empty section has nothing to copy');
@@ -52,7 +52,7 @@ try {
   assert.match(sw, /Mozilla Firefox\t/);
   assert.match(sw, /7-Zip\t/);
   // the section did not fold: the click was the button's
-  assert.equal(await head('Software').evaluate(h => h.parentElement.classList.contains('collapsed')), false);
+  assert.equal(await head('Software').evaluate(h => h.classList.contains('collapsed')), false);
   // Properties: Label: value
   await head('Properties').locator('.sec-copy').click();
   await until(p, async () => /Name: PC-ANNA/.test(await navigator.clipboard.readText()));

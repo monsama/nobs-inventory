@@ -51,8 +51,10 @@ async function copy(text){
 /** Puts the copy button in a section heading of a device's page (once), when the section has something to copy. @param {HTMLElement} head */
 export function addCopyButton(head){
   const panel = /** @type {HTMLElement|null} */ (head.parentElement);
-  if (!panel || head.querySelector('.sec-copy')) return;
-  if (!sectionText(panel, head)) return;
+  /* Not in the heading (it is a button that folds the section): beside it, over its right end. An empty panel (its ×
+     puts it back to Add) has nothing to copy. */
+  if (!panel || panel.querySelector(':scope > .sec-copy') || head.querySelector('.xhide')) return;
+  if (!sectionText(panel, head) || panel.querySelector(':scope > .empty, :scope > p.muted:only-of-type')) return;
   const title = clean(head.childNodes[0] ? head.childNodes[0].textContent : head.textContent) || 'this section';
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'icon ghost sec-copy'; b.innerHTML = COPY_ICON;
@@ -65,5 +67,5 @@ export function addCopyButton(head){
     if (was) panel.classList.add('collapsed');
     toast(text && await copy(text) ? `${title} copied` : 'Nothing to copy here.');
   });
-  head.append(b);
+  head.after(b); panel.classList.add('has-copy');
 }
