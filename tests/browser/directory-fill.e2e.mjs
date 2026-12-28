@@ -90,6 +90,15 @@ try {
   const pop = await p.textContent('#fsrcPop');
   assert.match(pop, /Entra & Intune\s*newest\s*Windows 11 Enterprise\s*last check-in 28\.10\.2026/);
   assert.match(pop, /Active Directory\s*in use\s*Windows 11 Pro\s*last logon 24\.10\.2026/);
+  // what Automatic does, and why the newest value is not in use (here: nothing holds it back, the next sync takes it)
+  assert.match(await p.textContent('#fsrcPop .sp-foot'), /Automatic: the highest build, then the newest value, else Entra & Intune, then Active Directory/);
+  assert.match(await p.textContent('#fsrcPop .sp-why'), /Entra & Intune's value is taken at its next sync/);
+  // a setting that holds it back is named, with where it is
+  await p.keyboard.press('Escape');
+  await p.evaluate(async () => { (await import('/js/01-core.js')).st.fillGraph = false; });
+  await vMark.click(); await p.waitForSelector('#fsrcPop.pick');
+  assert.match(await p.textContent('#fsrcPop .sp-why'), /Entra & Intune does not write fields: turned off in Settings → Entra & Intune/);
+  await p.evaluate(async () => { delete (await import('/js/01-core.js')).st.fillGraph; });
   await p.click('#fsrcPop [data-pick=graph]');
   await stored(st => { const o = st.objs.find(x => x.id === 'v1'); return o.os === 'Windows 11 Enterprise' && o.pick && o.pick.os === 'graph' && o.src.os === 'graph'; });
   await until(p, () => document.querySelector('#f_v1_os').value === 'Windows 11 Enterprise');

@@ -76,18 +76,19 @@ export function maySet(s, o, k, src) {
   /* Newest value wins (Settings → Data sources): among the sources in the order that update the field, the one whose
      report is newer than all the others' sets it, whatever its place; one that another's newer report outdates leaves
      it. Same day, or a time not known: the order decides, as below. A value set by hand stays. */
+  const writes = x => x !== src && fieldMode(s, k, x) !== 'fill' && !(x === 'graph' && s.fillGraph === false) && !(x === 'ad' && s.fillAd === false) && o.vals && o.vals[k] && o.vals[k][x];
+  /* The operating system: a higher build is the newer one, with or without Newest value wins and whatever the dates
+     say (an upgrade only goes up, and a source's date can lag: AD's last logon is updated every 9 to 14 days). A value
+     typed by hand stays. The same build: the dates (Newest value wins) or the order decide, as below. */
+  if (k === 'os' && had !== 'hand' && (!had || order.includes(had)) && o.vals && o.vals[k] && o.vals[k][src]) {
+    const mineB = osBuild(o.vals[k][src][0]);
+    /* Another source that writes it reports a higher build still: that one sets it, not this one on the way. */
+    if (order.filter(writes).some(x => buildCmp(osBuild(o.vals[k][x][0]), mineB) > 0)) return false;
+    const c = buildCmp(mineB, osBuild(o[k]));
+    if (c > 0) return true;
+    if (c < 0 && had !== src) return false;
+  }
   if (newestWins(s, k) && had && had !== 'hand' && order.includes(had)) {
-    /* The operating system: a higher build is the newer one whatever the dates say (an upgrade only goes up, and a
-       source's date can lag: AD's last logon is updated every 9 to 14 days); the dates decide between the same build. */
-    const writes = x => x !== src && fieldMode(s, k, x) !== 'fill' && !(x === 'graph' && s.fillGraph === false) && !(x === 'ad' && s.fillAd === false) && o.vals && o.vals[k] && o.vals[k][x];
-    if (k === 'os' && o.vals && o.vals[k] && o.vals[k][src]) {
-      const mineB = osBuild(o.vals[k][src][0]);
-      /* Another source that writes it reports a higher build still: that one sets it, not this one on the way. */
-      if (order.filter(writes).some(x => buildCmp(osBuild(o.vals[k][x][0]), mineB) > 0)) return false;
-      const c = buildCmp(mineB, osBuild(o[k]));
-      if (c > 0) return true;
-      if (c < 0 && had !== src) return false;
-    }
     const mine = asOfDay(o, k, src);
     const others = order.filter(writes).map(x => asOfDay(o, k, x));
     if (mine && others.some(d => d && d > mine)) return false;

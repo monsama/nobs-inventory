@@ -7,7 +7,7 @@ import { stamp } from './dates.js';
 import { isAdmin, who } from './04-settings.js';
 import { render } from './07-render.js';
 import { html, rawHtml } from './html.js';
-import { ORDER_FIELDS, fieldOrder } from './sync-map.js';
+import { ORDER_FIELDS, fieldOrder, fieldMode, newestWins } from './sync-map.js';
 
 export const NAMES = { ls: 'Lansweeper', graph: 'Entra & Intune', ad: 'Active Directory', hand: 'By hand', unknown: 'Source not noted' };
 const WHEN = { ls: 'last scan', graph: 'last check-in', ad: 'last logon', hand: 'edited', unknown: '' };
@@ -35,7 +35,20 @@ export function choicesOf(o, k){
 /* The sources that fill field k, first one first: the order set in Settings → Data sources for the fields it lists,
    else the usual one (Lansweeper where it owns the field, then Entra & Intune, then Active Directory). */
 const autoOrder = (o, k) => (ORDER_FIELDS.includes(k) ? fieldOrder(st, k) : ['ls', 'graph', 'ad']).filter(s => s !== 'ls' || feedOwns(o, k));
-const autoText = (o, k) => { const l = autoOrder(o, k).map(s => NAMES[s]); return l.length ? l.join(', then ') : 'no source, by hand only'; };
+const autoText = (o, k) => { const l = autoOrder(o, k).map(s => NAMES[s]);
+  const first = k === 'os' ? 'the highest build, then ' : '';
+  return !l.length ? 'no source, by hand only' : (newestWins(st, k) ? `${first}the newest value, else ` : first) + l.join(', then '); };
+/* Why the source with the newest value does not set the field: a setting that holds it back, said with where it is. */
+function whyNot(o, k, src){
+  const name = NAMES[src];
+  if (src === 'ad' && st.fillAd === false) return `${name} does not write fields: turned off in Settings → Active Directory.`;
+  if (src === 'graph' && st.fillGraph === false) return `${name} does not write fields: turned off in Settings → Entra & Intune.`;
+  if (ORDER_FIELDS.includes(k) && !fieldOrder(st, k).includes(src)) return `${name} is not a source of this field (Settings → Data sources).`;
+  if (fieldMode(st, k, src) === 'fill') return `${name} only fills this field when it is empty (Settings → Data sources).`;
+  if (o.excluded || o.detached) return 'This device is detached from the syncs: they leave its fields as they are.';
+  if (k !== 'os' && !newestWins(st, k)) return 'Newest value wins is off for this field, so the order decides (Settings → Data sources).';
+  return `${name}'s value is taken at its next sync.`;
+}
 /* A value written back is of the field's kind: a number field (ports, price) stays a number, as the server checks. */
 const asKind = (was, v) => typeof was === 'number' && v !== '' && Number.isFinite(+v) ? +v : v;
 const LOCK = '<svg class="sp-lock" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5.5" width="8" height="5.5" rx="1.2"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg>';
@@ -65,7 +78,8 @@ function pickerOf(mark, close){
     })}</div>` : html`<p class="sp-none muted">No source has a value for it.</p>`}
     <div class="sp-foot">${!edit ? html`<span class="muted">${fixed ? fixedText : `Filled automatically: ${autoText(o, k)}.`}</span>`
       : fixed ? html`<span class="muted">${fixedText}</span><button type="button" class="link" data-pick="">Back to automatic</button>`
-      : html`<span class="muted">Automatic: ${autoText(o, k)}. Pick a value to fix the field to it.</span>`}</div>`);
+      : html`<span class="muted">Automatic: ${autoText(o, k)}. Pick a value to fix the field to it.</span>`}
+      ${!fixed && newest && newest.src !== inUse && String(newest.value ?? '') !== String(o[k] ?? '') ? html`<span class="sp-why">${whyNot(o, k, newest.src)}</span>` : ''}</div>`);
   box.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
     applyPick(o, k, b.dataset.pick, list);
     close(); render();
