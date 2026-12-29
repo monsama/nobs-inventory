@@ -398,7 +398,9 @@ export function modelFor(s, name) {
 /* A type chosen by hand on the page (or one the history says was changed by a person) is never changed by the rules. */
 /* A message of the type rules has "by the type rules" where a person's has their name; a model in the message ("… (X by
    Y)") does not make it a person's. */
-export const typeSetByHand = (s, o) => pickOf(o, 'type') === 'hand' || ((s.history || {})[o.id] || []).some(h => /^Type changed from .+ by /.test(h.msg || '') && !/^Type changed from .+? by the type rules\b/.test(h.msg || ''));
+/* A reset from sync gives the type back to the rules: only changes after the newest reset count. */
+const sinceReset = list => { const i = list.findIndex(h => /^Reset from sync by /.test((h && h.msg) || '')); return i < 0 ? list : list.slice(0, i); };
+export const typeSetByHand = (s, o) => pickOf(o, 'type') === 'hand' || sinceReset((s.history || {})[o.id] || []).some(h => /^Type changed from .+ by /.test(h.msg || '') && !/^Type changed from .+? by the type rules\b/.test(h.msg || ''));
 /* Returns the type for a device from Lansweeper: name is Lansweeper's type name; model, devName and chassis go to the
    type rules too. role (workstation, server or dc, from Windows) moves a PC to server and back. */
 export function typeFor(s, name, model, role, devName = '', chassis = '') {

@@ -4,7 +4,7 @@
    source or kept as typed. A field no source reports keeps its value: a sync would not touch it either. */
 import { ORDER_FIELDS, SYNC_FIELD_LABEL, syncedValues } from '../public/js/sync-map.js';
 import { KNOWN_TYPES, normalizeVirtual } from './state.js';
-import { typeFor } from './feed.js';
+import { typeFor, stamp } from './feed.js';
 import { graphType } from './graph.js';
 
 /* Whether a device has a source to reset from: Lansweeper, Entra or Intune, or Active Directory. */
@@ -21,7 +21,9 @@ export function resetPlan(s, o) {
   const next = { ...o, ...Object.fromEntries(out.filter(x => !x.unmark).map(x => [x.k, x.to])) };
   const type = typeOf(s, next);
   if (type && type !== o.type) out.push({ k: 'type', label: 'Type', from: o.type, to: type, src: o.feed ? 'ls' : 'graph' });
-  const T = type || o.type, kind = ['server', 'pc'].includes(T) ? kindOf(s, { ...next, type: T }) : '';
+  /* The Kind comes from Lansweeper's record (or a host that runs it): without one, no sync sets it, so it is kept. */
+  const T = type || o.type, rules = !!o.feed || hosted(s, o.id);
+  const kind = !['server', 'pc'].includes(T) ? '' : rules ? kindOf(s, { ...next, type: T }) : (o.kind || '');
   if (kind !== (o.kind || '')) out.push({ k: 'kind', label: 'Kind', from: o.kind || '', to: kind, src: 'rules' });
   return out;
 }
@@ -35,19 +37,26 @@ function typeOf(s, o) {
   else if (o.graph && o.graph.added) t = graphType(s, { platform: /windows/i.test(o.os || '') ? 'Windows' : '', os: o.os, model: o.model, name: o.name, chassis: '' });
   /* The rules' "virtual" is a server or PC whose Kind says so (Windows' workstation role, or a PC already, is a PC). */
   if (t === 'vm') t = (o.feed && o.feed.role === 'workstation') || o.type === 'pc' ? 'pc' : 'server';
+  /* Intune's laptop chassis made a device added from Graph a notebook; it is not kept, so a notebook stays one. */
+  if (!o.feed && o.graph && o.graph.added && o.type === 'notebook' && t === 'pc') t = 'notebook';
   return t && (KNOWN_TYPES.includes(t) || (s.types || {})[t]) ? t : '';
 }
 /* The Kind the type rules give a synced server or PC (virtual machine, hypervisor host, physical), as after a sync. */
 function kindOf(s, o) {
   /* One a host runs (Lansweeper's host scan, or linked so) is a virtual machine. */
-  if ((s.rels || []).some(r => r && r.kind === 'hosted' && r.from === o.id)) return 'vm';
+  if (hosted(s, o.id)) return 'vm';
   const x = { ...o, kind: undefined, kindHand: undefined };
   normalizeVirtual({ ...s, objs: [x], history: {} }, { rules: true });
   return x.kind || '';
 }
 
+const hosted = (s, id) => (s.rels || []).some(r => r && r.kind === 'hosted' && r.from === id);
+const KIND_WORD = { vm: 'virtual machine', host: 'hypervisor host', physical: 'physical' };
+/* For the history: labels, not ids; and no word "Kind", which is how a sync finds who set it last. */
+const said = (s, x) => x.k === 'type' ? `type ${(s.types || {})[x.to] && s.types[x.to].label || x.to}` : x.k === 'kind' ? (x.to ? KIND_WORD[x.to] || x.to : 'no machine kind') : `${x.label}: ${x.to || '(empty)'}`;
+
 /* Applies the plan to o (in s), with a line in its history. Returns how many changed. */
-export function resetFromSync(s, o, who, at) {
+export function resetFromSync(s, o, who, at = stamp(new Date())) {
   const plan = resetPlan(s, o);
   for (const x of plan) {
     if (x.k === 'type') { o.type = x.to; continue; }
@@ -56,7 +65,10 @@ export function resetFromSync(s, o, who, at) {
   }
   delete o.pick; delete o.kindHand; delete o.handAt;
   if (o.src) for (const [k, v] of Object.entries(o.src)) if (v === 'hand') delete o.src[k];
-  const said = plan.filter(x => !x.unmark).map(x => `${x.label}: ${x.to || '(empty)'}`);
-  ((s.history ??= {})[o.id] ??= []).unshift({ t: at, msg: `Reset from sync by ${who}${said.length ? ': ' + said.join(', ') : ': no value changed, nothing kept by hand any more'}` });
+  const list = plan.filter(x => !x.unmark).map(x => said(s, x));
+  const h = ((s.history ??= {})[o.id] ??= []);
+  h.unshift({ t: at, msg: `Reset from sync by ${who}${list.length ? ': ' + list.join(', ') : ': no value changed, nothing kept by hand any more'}` });
+  /* A virtual machine by the type rules is noted as theirs, so a later sync may take it off when they change. */
+  if (o.kind === 'vm' && o.feed && !hosted(s, o.id)) h.unshift({ t: at, msg: 'Kind set to Virtual machine (the type rules call it virtual, at a reset from sync)' });
   return plan.length;
 }

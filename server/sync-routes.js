@@ -136,10 +136,11 @@ export function registerSyncRoutes(app, ctx) {
       const s = loadState(db);
       const o = s.objs.find(x => x.id === String(req.params.id));
       if (!o) throw new HttpError(404, 'No such device.');
-      if (!syncedDevice(o)) throw new HttpError(400, 'This device is in no source: there is nothing to reset it from.');
+      if (!syncedDevice(o)) throw new HttpError(400, 'No source reports this device, so there is nothing to reset it from.');
+      if (o.excluded || o.detached) throw new HttpError(400, 'This device is excluded from sync: include it in sync first.');
       if (!(req.body && req.body.apply === true)) return res.json({ changes: resetPlan(s, o) });
       autoBackup(db, 'before a reset from sync');
-      const n = resetFromSync(s, o, req.user.name || req.user.login, new Date().toISOString().slice(0, 16).replace('T', ' '));
+      const n = resetFromSync(s, o, req.user.name || req.user.login);
       saveState(db, s);
       audit(db, req.user.id, `reset from sync: ${o.name || o.code}`);
       res.json({ changed: n });
