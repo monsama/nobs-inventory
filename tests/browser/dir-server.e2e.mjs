@@ -34,6 +34,10 @@ try {
   assert.equal(Math.round(await x('DC-01', 1)), Math.round(await x('PC-01', 1)));
   // no code squeezed to a sliver after the name (it showed as a colon or a 1 before the IP)
   assert.equal(await p.locator('#cards .lrow .c-nl > .code').first().isVisible(), false, 'no code after the name in the List');
+  // a virtual machine: an icon in Notes, beside In stock and the others; the Detail column has no "Virtual ·"
+  { const r = p.locator('#cards .lrow', { hasText: 'DC-01' });
+    assert.equal(await r.locator('.c-st .st-ico.virt').getAttribute('aria-label'), 'Virtual machine');
+    assert.doesNotMatch(await r.locator('.c-det').textContent(), /Virtual ·/); }
   // compact rows: the round type icon stays clear of the row's lines
   await p.evaluate(() => document.body.classList.add('dense'));
   { const row = await p.locator('#cards .lrow').first().boundingBox(), ico = await p.locator('#cards .lrow .c-ico .tico').first().boundingBox();

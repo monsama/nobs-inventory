@@ -45,9 +45,9 @@ try {
 
   // 2. Edited: shown after an edit by hand; gone once the field is back to automatic
   await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.objs.find(o => o.id === 'c').handAt = new Date(Date.now() + 1000).toISOString(); (await import('/js/07-render.js')).render(); });
-  await until(p, () => !!document.querySelector('#cards .lrow[data-open="c"] .mk-hand'));
+  await until(p, () => !!document.querySelector('#cards .lrow[data-open="c"] .st-ico.edited'));
   await p.evaluate(async () => { const c = await import('/js/01-core.js'), o = c.objs.find(x => x.id === 'c'); (await import('/js/srcpick.js')).applyPick(o, 'purpose', ''); (await import('/js/07-render.js')).render(); });
-  await until(p, () => !document.querySelector('#cards .lrow[data-open="c"] .mk-hand'));
+  await until(p, () => !document.querySelector('#cards .lrow[data-open="c"] .st-ico.edited'));
   assert.equal(await p.evaluate(async () => (await import('/js/01-core.js')).objs.find(x => x.id === 'c').purpose), 'From AD', 'back to AD\'s value');
 
   assert.deepEqual(errors, []);
