@@ -87,6 +87,13 @@ export function maySet(s, o, k, src) {
     const c = buildCmp(mineB, osBuild(o[k]));
     if (c > 0) return true;
     if (c < 0 && had !== src) return false;
+    /* The same build: a name with the edition (AD, Lansweeper: Windows 11 Business) beats one without (Intune writes
+       Windows 11), whatever the dates, so the same Windows reads the same on every device. */
+    if (c === 0 && mineB.length) {
+      const ed = osEdition(o.vals[k][src][0]), now = osEdition(o[k]);
+      if (ed && !now) return true;
+      if (!ed && now) return false;
+    }
   }
   if (newestWins(s, k) && had && had !== 'hand' && order.includes(had)) {
     const mine = asOfDay(o, k, src);
@@ -121,6 +128,9 @@ export function asOfDay(o, k, src){
    An operating system is the same when its name agrees (a name that only says less agrees: "Windows 11" and "Windows 11
    Pro") and its build too, as far as both give one: "Windows 11 Pro (10.0.26100)" is "Windows 11 (10.0.26100.4652)". */
 const osWords = v => v.toLowerCase().replace(/^microsoft\s+/, '').replace(/\([^)]*\)/g, ' ').replace(/\b\d+(\.\d+)+\b/g, ' ').replace(/\s+/g, ' ').trim();
+/* The edition in a Windows name (Business, Pro, Enterprise, Server 2022 Standard…): '' when the name has none, as Intune
+   writes it (Windows 11 (10.0.26200.10251)). */
+export const osEdition = v => { const m = /^\s*(?:microsoft\s+)?windows\s+(?:10|11)(?:\s+([^(]*?))?\s*(?:\(|$)/i.exec(String(v || '')); return m ? (m[1] || '') : (/^\s*windows\s+server\s*\(/i.test(String(v || '')) ? '' : 'x'); };
 const osBuild = v => { const m = String(v).match(/\d+(?:\.\d+)+/g); return m ? m[m.length - 1].split('.').map(Number) : []; };
 /* Two builds compared as far as both go (10.0.26100 and 10.0.26100.4652 are the same): 1, -1, or 0 (or one not known). */
 export function buildCmp(a, b){

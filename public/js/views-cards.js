@@ -156,6 +156,14 @@ const ST_ICON = {
 };
 /* The word is kept beside the icon for paper (the printed list shows it, the screen does not). */
 const stIcon = (k, cls, label, word) => html`<span class="st-ico ${cls}" role="img" aria-label="${label}" title="${label}">${rawHtml(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ST_ICON[k]}</svg>`)}<span class="st-txt" aria-hidden="true">${word}</span></span>`;
+/* Why a device is a virtual machine, for its icon's tip: the reason its history gives (a host runs it, its model or
+   Lansweeper type, by hand), with the model and Lansweeper type it has now. */
+export function virtualWhy(o){
+  const e = (HISTORY[o.id] || []).find(x => x && /Kind (?:set to|changed to|:.*→\s*)\s*Virtual machine/i.test(String(x.msg || '')));
+  const why = e ? (/\(([^)]+)\)\s*$/.exec(String(e.msg)) || [])[1] || (/^(?:Lansweeper|Intune|AD)\b/.test(String(e.msg)) ? '' : 'set by hand') : '';
+  const seen = [o.model && `model ${o.model}`, o.feed && o.feed.assetType && `Lansweeper type ${o.feed.assetType}`].filter(Boolean).join(', ');
+  return ['Virtual machine', why, seen].filter(Boolean).join(' · ');
+}
 function stateIcons(o){
   const s = STATUS[o.status];
   const hasSt = o.status !== 'active' && !!s, hasW = warrantyState(o) === 'ended';
@@ -171,7 +179,7 @@ function stateIcons(o){
   /* Nothing to say: no cell at all, so the row stays as short as it can (on a phone the chips take a line of their own). */
   if (!hasSt && !hasW && !gone.length && !virt && !host && !phys && !hand && !spOn) return '';
   const su = spOn ? stIcon('sup', 'sup-' + sp.state, supportTip(sp), SUPPORT_WORD[sp.state]) : '';
-  const v = virt ? stIcon('vm', 'virt', 'Virtual machine', 'Virtual') : host ? stIcon('host', 'virt', 'Hypervisor host', 'Hypervisor host') : phys ? stIcon('phys', 'virt', 'Physical server', 'Physical') : '';
+  const v = virt ? stIcon('vm', 'virt', virtualWhy(o), 'Virtual') : host ? stIcon('host', 'virt', 'Hypervisor host', 'Hypervisor host') : phys ? stIcon('phys', 'virt', 'Physical server', 'Physical') : '';
   const e = hand ? html`<span class="st-ico edited" role="button" tabindex="0" data-usedby="${o.id}" data-edited="1" aria-label="Edited by hand since the last sync: what changed" title="Edited by hand since the last sync: what changed">${rawHtml(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ST_ICON.hand}</svg>`)}<span class="st-txt" aria-hidden="true">Edited</span></span>` : '';
   /* Side by side from the left of the column, without gaps: every row's icons start in the same place. */
   const st = hasSt ? stIcon(o.status === 'retired' ? 'retired' : 'stock', o.status, s.label, s.label) : '';

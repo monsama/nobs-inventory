@@ -204,9 +204,9 @@ test('newest value wins: the source that reported last sets the field, whatever 
   assert.equal(o.src.os, 'graph');
   // Lansweeper's next push with its scan of 1 December does not replace it
   assert.equal(maySet(newest, o, 'os', 'ls'), false);
-  // Lansweeper scans again later: the same build stays as it is, a newer one is taken
+  // Lansweeper scans again later: the same build with the edition replaces Intune's name without it; a newer one is taken
   o.vals.os.ls = ['Windows 11 Enterprise (10.0.26200)', '2026-12-22'];
-  assert.equal(maySet(newest, o, 'os', 'ls'), false);
+  assert.equal(maySet(newest, o, 'os', 'ls'), true, 'the same build, named with its edition');
   o.vals.os.ls = ['Windows 11 Enterprise (10.0.26300)', '2026-12-22'];
   assert.equal(maySet(newest, o, 'os', 'ls'), true);
   // same day: the order decides (Lansweeper first on a device it reports)
@@ -256,6 +256,14 @@ test('the operating system: a higher build wins whatever the dates; the dates de
   /* typed by hand, or AD only filling empty fields: kept */
   assert.equal(maySet(s, { ...o, src: { os: 'hand' } }, 'os', 'ad'), false);
   assert.equal(maySet({ ...s, fieldMode: { os: { ad: 'fill' } } }, o, 'os', 'ad'), false);
+  /* the same Windows 11 build from Intune (no edition) and from AD (Business): the name with the edition, whatever the dates */
+  const w = (os, src, vals) => ({ id: 'pc', os, feed: { sys: 'Lansweeper' }, src: { os: src }, vals: { os: vals } });
+  const both = { graph: ['Windows 11 (10.0.26200.10251)', '2026-12-28'], ad: ['Windows 11 Business (10.0.26200)', '2026-12-15'] };
+  assert.equal(maySet(s, w('Windows 11 (10.0.26200.10251)', 'graph', both), 'os', 'ad'), true, 'AD\'s name with the edition replaces Intune\'s');
+  assert.equal(maySet(s, w('Windows 11 Business (10.0.26200)', 'ad', both), 'os', 'graph'), false, 'Intune\'s newer report keeps the edition');
+  /* a higher build from Intune still wins, without the edition */
+  const up = { graph: ['Windows 11 (10.0.26300.100)', '2026-12-28'], ad: both.ad };
+  assert.equal(maySet(s, w('Windows 11 Business (10.0.26200)', 'ad', up), 'os', 'graph'), true);
   assert.equal(buildCmp([10, 0, 20348], [10, 0, 17763]), 1);
   assert.equal(buildCmp([10, 0, 26100], [10, 0, 26100, 4652]), 0);
   assert.equal(buildCmp([], [10, 0, 1]), 0);
