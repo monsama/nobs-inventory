@@ -1,5 +1,6 @@
 /* A small copy button that shows when the pointer rests on a value: a device's name, IP, MAC, serial number, user or
-   location, in the List, the Table and the key facts of a device's page. A click copies the value alone (no row opens).
+   location, in the List, the Table and the key facts of a device's page; each field of a device's page (what it
+   shows: a date as 31.12.2026, a choice by its name); and each program and version in its Software. A click copies the value alone (no row opens).
    One button for the whole page, laid over the value's end; touch screens (no hover) go without it. */
 import { toast } from './01-core.js';
 import { COPY_ICON, copy } from './copy-section.js';
@@ -36,6 +37,17 @@ export function copyTarget(t){
     if (!k || !TABLE_COLS.has(k) || td.querySelector('input,select,textarea')) return null;
     return at(td, clean(th.textContent), k === 'name' ? clean((td.querySelector('.rowopen') || td).textContent) : textOf(td));
   }
+  /* A device's page: its fields (the text a field shows, a list's choice by its name; nothing for an empty one or a
+     list with nothing chosen). */
+  const fld = t.closest('.form.props .ctlrow > input:not([type=checkbox]):not([type=radio]):not([type=hidden]), .form.props .ctlrow > select, .form.props .ctlrow .datefield > input[data-date], .form.props .ctlrow .combo > input');
+  if (fld) {
+    const row = fld.closest('.ctlrow'), lab = row && row.previousElementSibling && row.previousElementSibling.matches('label') ? clean(row.previousElementSibling.textContent) : 'Value';
+    const v = fld instanceof HTMLSelectElement ? (fld.value === '' ? '' : clean(fld.selectedOptions[0] && fld.selectedOptions[0].textContent)) : clean(/** @type {HTMLInputElement} */ (fld).value);
+    return at(fld, lab, v);
+  }
+  /* Its Software: a program's name, or its version. */
+  const swTd = t.closest('tr:has(.sw-go) > td:not(.rm-cell)');
+  if (swTd) { const go = swTd.querySelector('.sw-go'); return at(go || swTd, go ? 'Program' : 'Version', clean((go || swTd).textContent)); }
   /* A device's page: its name and code in the header, and the key facts under it. */
   const title = t.closest('#toolbar .obj-title, #toolbar .obj-id > .code');
   if (title) return at(title, title.matches('.code') ? 'Code' : 'Name', clean(title.textContent));
@@ -71,12 +83,23 @@ function button(){
    text it cuts off); in the middle of the line. */
 function place(c){
   const b = button();
+  b.classList.remove('in-field');
   /* The room the value has: its cell or column (the name's button is only as wide as the name). */
   const host = c.el.closest('td, .c-nl, .c-desc, .c-ip, .c-user, .c-loc, .of, .obj-id') || c.el, room = host.getBoundingClientRect();
   /* A key fact is as wide as its text: the button goes into the gap to the next one (36px), clear of it. */
   const roomRight = host.matches('.of') ? room.right + 30 : room.right;
+  const box0 = c.el.getBoundingClientRect(), size = 22, gap = 4;
+  /* A field: inside it, at its right end, left of a list's arrow or a field's own button (its right padding). */
+  if (c.el.matches('input, select')) {
+    const pr = parseFloat(getComputedStyle(c.el).paddingRight) || 0;
+    const left = box0.right - Math.max(4, pr > 12 ? pr + 2 : 4) - size;
+    b.style.left = `${Math.round(left)}px`; b.style.top = `${Math.round(box0.top + box0.height / 2 - size / 2)}px`;
+    b.classList.add('over', 'in-field');
+    b.title = `Copy ${c.what.toLowerCase()}`; b.setAttribute('aria-label', `Copy ${c.what.toLowerCase()}: ${c.value}`);
+    b.hidden = false; return;
+  }
   const r = document.createRange(); r.selectNodeContents(c.el);
-  const text = r.getBoundingClientRect(), box = c.el.getBoundingClientRect(), size = 22, gap = 4;
+  const text = r.getBoundingClientRect(), box = box0;
   const end = Math.min(text.width ? text.right : box.right, box.right);
   const right = Math.min(roomRight, window.innerWidth - 2);
   const left = end + gap + size <= right ? end + gap : right - size;
