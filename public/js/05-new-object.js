@@ -25,7 +25,7 @@ const EXAMPLES = {
   vm: ['VM-APP01', 'Windows Server 2022'], switch: ['SW-2OG-01', '48-port PoE switch'], router: ['RT-01', 'Branch router'],
   firewall: ['FW-01', 'Next-generation firewall'], accesspoint: ['AP-2OG-01', 'Wi-Fi 6 access point'], printer: ['PRN-2OG-01', 'A4 laser printer'],
   monitor: ['MON-0412', '24" monitor'], sip: ['Phone 2OG-12', 'Desk phone with display'], pbx: ['PBX-01', 'IP phone system'],
-  rack: ['RACK-01', '42U server rack'], patch: ['PP-2OG-01', 'Cat6A, 24 ports'], plc: ['Line 3 PLC', 'Modular PLC'],
+  rack: ['RACK-01', '42U server rack'], patch: ['PP-2OG-01', 'Cat6A, 24 ports'], plc: ['Line 3 PLC', 'Modular PLC'], timeclock: ['ZE-EG-01', 'Time clock at the entrance'],
   camera: ['CAM-Entrance', '4 MP dome camera'], bmc: ['SRV-01-BMC', 'Server management board'], storage: ['NAS-01', '8-bay rack NAS'],
   modem: ['MODEM-01', 'Fibre modem'], android: ['Phone A. Muster', 'Android phone'], ios: ['iPhone A. Muster', 'iPhone'], mobile: ['Scanner 3', 'Handheld scanner'],
 };

@@ -21,6 +21,8 @@ export const DEFAULT_TYPE_RULES = [
   /* What the model or name says beats Lansweeper's type: it files industrial and video devices it reaches over the
      network as switches, network devices or web servers. */
   r('any', 'simatic, s7-300, s7-400, s7-1200, s7-1500, logo!, modicon, controllogix, compactlogix, guardlogix, micrologix, melsec, plc, programmable controller, saia, pcd, hms industrial, anybus, ewon, wago', 'plc'),
+  /* Time clocks (time and attendance terminals) by their maker's line or a name that says so. */
+  r('any', 'zeiterfassung, time clock, timeclock, time recorder, time and attendance, dormakaba terminal, kaba b-web, b-web 9, b-net 9, interflex, intus 5, intus 7, pcs intus, timemoto, zkteco, datafox, gantner gt', 'timeclock'),
   r('any', 'sinamics, sinumerik, simotion, motion control, powerflex, kinetix, altivar, lexium, movidrive, frequency converter, frequency inverter, servo drive', 'plc'),
   r('any', 'hikvision, ds-2cd, ds-2de, ds-2df, ds-2cv, ds-76, ds-77, ds-86, ds-96, ip camera, network camera, network video recorder, nvr, dvr, axis communications, dahua, cctv', 'camera'),
   /* HPE SimpliVity's OmniStack Virtual Controller: a VM on each node, though Lansweeper may call it a remote access controller.

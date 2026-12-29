@@ -4,7 +4,7 @@
    prices. Types without a lifetime (virtual machines, patch panels, racks) are not planned. Shared by the page and the
    server's checks. No DOM. */
 export const LIFE_DEFAULT = { pc: 5, notebook: 4, server: 6, accesspoint: 6, sip: 7, pbx: 8, monitor: 7, switch: 8, printer: 6, router: 7, firewall: 6,
-  modem: 6, storage: 6, android: 3, ios: 3, mobile: 3, plc: 12, camera: 7, bmc: 0, vm: 0, patch: 0, rack: 0, other: 0 };
+  modem: 6, storage: 6, android: 3, ios: 3, mobile: 3, plc: 12, timeclock: 10, camera: 7, bmc: 0, vm: 0, patch: 0, rack: 0, other: 0 };
 export const lifeOf = (life, type) => {
   const set = life && life[type];
   const years = set && Number.isInteger(set.years) ? set.years : LIFE_DEFAULT[type] || 0;

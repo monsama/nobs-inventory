@@ -136,3 +136,11 @@ test('printers by name or model line, Instant On as access points (its 1930 / 19
   assert.equal(ty({ name: 'blueprinter-app', type: 'Linux' }), 'server');
   assert.equal(ty({ name: 'PRT-LIS-NB05', chassis: 'notebook' }), 'notebook');
 });
+
+test('time clocks by maker or name', async () => {
+  const { typeByRules: t } = await import('../public/js/type-rules.js');
+  const ty = d => t(null, d).type;
+  for (const d of [{ name: 'Zeiterfassung Eingang' }, { name: 'ZE-01', model: 'dormakaba terminal 97 00' }, { name: 'x', model: 'PCS INTUS 5600' }, { name: 'x', model: 'Interflex IF-6040' }, { name: 'x', model: 'ZKTeco SpeedFace' }, { name: 'x', type: 'Network device', model: 'TimeMoto TM-626' }])
+    assert.equal(ty(d), 'timeclock', JSON.stringify(d));
+  assert.equal(ty({ name: 'ZH-PC-0142', type: 'Windows' }), 'pc');
+});
