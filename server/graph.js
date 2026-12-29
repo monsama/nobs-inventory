@@ -4,7 +4,7 @@ import { historyLens, noteChanges } from './sync-changes.js';
 import { GRAPH_FILL } from '../public/js/sync-map.js';
 import crypto from 'node:crypto';
 import { HttpError } from './errors.js';
-import { MAX_BYTES, freeUserId, loadState, saveState, intakeOf } from './state.js';
+import { MAX_BYTES, freeUserId, loadState, saveState, intakeOf, newDevices } from './state.js';
 import { autoBackup } from './backup.js';
 import { readSecret } from './secrets.js';
 import { stamp, typeFor, modelFor } from './feed.js';
@@ -797,6 +797,7 @@ export async function syncGraph(db, cfg, now = new Date(), fetchImpl = fetch, { 
   }
   const { records, users, peopleError, machines, defenderError, autopilot, autopilotError, fallback, secureBootError } = await fetchGraphAll(cfg, now, fetchImpl);
   const s = loadState(db);
+  const idsBefore = new Set(s.objs.map(o => o.id));
   s.graphFields = graphFieldReport(records, fallback, now);
   const lens = historyLens(s);
   const counts = applyGraph(s, records, now);
@@ -833,6 +834,7 @@ export async function syncGraph(db, cfg, now = new Date(), fetchImpl = fetch, { 
   { const used = stockToInUse(s, stamp(now)); if (used) counts.inUse = used; }
   { const settled = settleWaiting(s, stamp(now), now); if (settled) counts.settled = settled; }
   noteChanges(s, 'graph', lens, now);
+  { const nw = newDevices(s, idsBefore); if (nw.length) counts.newDevices = nw; }
   if (dryRun) return counts;
   autoBackup(db, 'before a Microsoft Graph sync', { daily: true });
   saveState(db, s);

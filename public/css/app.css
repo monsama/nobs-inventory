@@ -3406,3 +3406,10 @@ table.grid.mini.sup-tbl{min-width:0}
 .obj.otabbed .of:has(>.of-sup){max-width:none}
 .obj.otabbed .of>span.of-sup{white-space:normal;overflow:visible;text-overflow:clip}
 .obj.otabbed .of>span.of-sup>span{white-space:nowrap}
+
+/* Settings › Log: fixed columns, What happened wraps (a sync's numbers as words, its new devices by name). */
+table.grid.mini.logtbl{table-layout:fixed;width:100%;min-width:560px}
+.logtbl td{vertical-align:baseline}
+.logtbl td.lg-what{white-space:normal;overflow-wrap:anywhere}
+.logtbl .lg-nums>span{display:inline-block;white-space:nowrap;margin-right:12px}
+.logtbl .lg-new,.logtbl .lg-txt{margin-top:2px}

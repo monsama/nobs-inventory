@@ -74,12 +74,26 @@ function logRows(){
   const entries = LOG_DATA.entries.filter(e => LOG_FILTER === 'all' || (LOG_FILTER === 'errors' ? e.level === 'error' : logKind(e) === LOG_FILTER))
     .filter(e => !q || `${e.action} ${e.who} ${e.detail ? JSON.stringify(e.detail.changes || []) : ''}`.toLowerCase().includes(q));
   const idx = new Map(LOG_DATA.entries.map((e, i) => [e, i]));
-  return entries.length ? html`<div style="overflow-x:auto"><table class="grid mini stack" style="min-width:560px"><thead><tr><th style="width:170px">Time</th><th style="width:90px">Level</th><th style="width:160px">Who</th><th>What happened</th></tr></thead><tbody>
-      ${entries.map(e => html`<tr class="${e.level === 'error' ? 'logerr' : ''}"><td class="mono">${pushDate(e.at)}</td><td>${e.level === 'error' ? html`<span class="chip warn">Error</span>` : html`<span class="chip kept">Info</span>`}</td><td>${e.who}</td><td style="white-space:normal">${e.action}${detailHtml(e.detail, idx.get(e))}</td></tr>`)}
+  return entries.length ? html`<div style="overflow-x:auto"><table class="grid mini stack logtbl"><colgroup><col style="width:140px"><col style="width:72px"><col style="width:130px"><col></colgroup><thead><tr><th>Time</th><th>Level</th><th>Who</th><th>What happened</th></tr></thead><tbody>
+      ${entries.map(e => html`<tr class="${e.level === 'error' ? 'logerr' : ''}"><td class="mono">${pushDate(e.at)}</td><td>${e.level === 'error' ? html`<span class="chip warn">Error</span>` : html`<span class="chip kept">Info</span>`}</td><td>${e.who}</td><td class="lg-what">${actionHtml(e.action)}${detailHtml(e.detail, idx.get(e))}</td></tr>`)}
       </tbody></table></div>` : html`<p class="note" style="padding:12px">Nothing to show for this ${q ? 'search' : 'filter'}.</p>`;
 }
 /* What a settings change changed, under its log line: each value before and after, or the items added, changed and removed. */
 /* A plain value the log kept whole has Restore (public/js/restore.js); secrets, lists and pictures do not. */
+/* A sync's line ("Microsoft Graph sync: {...counts}") as words: what it did, its numbers other than 0 (nested ones by
+   their path), and the devices it added by name. Any other line as it is. */
+export function actionHtml(a){
+  const m = /^([^:{]{1,80}): (\{[\s\S]*\})$/.exec(String(a || ''));
+  let c = null; if (m) { try { c = JSON.parse(m[2]); } catch { c = null; } }
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return html`${a}`;
+  const nums = [], texts = [];
+  const walk = (o, pre) => { for (const [k, v] of Object.entries(o)) { if (k === 'newDevices') continue; const key = pre && pre !== k ? `${pre} ${k}` : k;
+    if (typeof v === 'number') { if (v) nums.push([key, v]); } else if (typeof v === 'string') { if (v) texts.push([key, v]); }
+    else if (v === true) texts.push([key, 'yes']); else if (v && typeof v === 'object' && !Array.isArray(v)) walk(v, key); } };
+  walk(c, '');
+  const nw = Array.isArray(c.newDevices) ? c.newDevices.map(String) : [];
+  return html`<b>${m[1]}</b> ${nums.length ? html`<span class="lg-nums">${nums.map(([k, v]) => html`<span><span class="muted">${k}</span> ${v}</span>`)}</span>` : html` <span class="muted">nothing changed</span>`}${texts.map(([k, v]) => html`<div class="lg-txt"><span class="muted">${k}:</span> ${v}</div>`)}${nw.length ? html`<div class="lg-new"><span class="muted">New:</span> ${nw.join(', ')}</div>` : ''}`;
+}
 function detailHtml(d, i){
   const list = d && Array.isArray(d.changes) ? d.changes : [];
   if (!list.length) return '';
