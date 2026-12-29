@@ -164,14 +164,15 @@ const CHECK = () => {
 };
 const views = [['overview'], ['cards'], ['table'], ['plans'], ['net', { portsDevice: 'o1', portNo: 3 }], ['ips'], ['queues', { qShow: '' }], ['cards', { type: 'printer' }], ['rack', { rackId: 'R-SRV' }], ['sw', { swOpen: ['7-Zip 24.08 (x64)', 'Mozilla Firefox (x64 de)'] }], ['contracts'], ['contacts'], ['o2'], ['o1']];
 try {
-  for (const [vp, tag, scheme] of [[{ width: 1440, height: 900 }, 'wide', 'light'], [{ width: 1440, height: 900 }, 'wide dark', 'dark'], [{ width: 1280, height: 800 }, 'touch', 'light'], [{ width: 1100, height: 800 }, 'narrow', 'light'], [{ width: 1180, height: 800 }, 'narrow side', 'light'], [{ width: 390, height: 844 }, 'phone', 'light']]) {
-    const ctx = await browser.newContext({ viewport: vp, colorScheme: scheme, ...(tag === 'phone' ? { isMobile: true, hasTouch: true } : {}) });
+  for (const [vp, tag, scheme] of [[{ width: 1440, height: 900 }, 'wide', 'light'], [{ width: 1440, height: 900 }, 'wide dark', 'dark'], [{ width: 1280, height: 800 }, 'touch', 'light'], [{ width: 1100, height: 800 }, 'narrow', 'light'], [{ width: 1180, height: 800 }, 'narrow side', 'light'], [{ width: 390, height: 844 }, 'phone', 'light'], [{ width: 1440, height: 900 }, 'hidpi', 'light']]) {
+    /* hidpi: the List at twice the pixels, as on a 4K screen, where a font's metrics can put texts half a pixel apart. */
+    const ctx = await browser.newContext({ viewport: vp, colorScheme: scheme, ...(tag === 'phone' ? { isMobile: true, hasTouch: true } : {}), ...(tag === 'hidpi' ? { deviceScaleFactor: 2 } : {}) });
     await ctx.addInitScript(t => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); localStorage.setItem('ni-card-join', '1'); if (t === 'touch' || t === 'phone') localStorage.setItem('ni-touch', '1'); if (t === 'narrow side') localStorage.setItem('ni-side-pin', '1'); } catch { /* none */ } }, tag);
     const p = await ctx.newPage(); p.on('pageerror', e => report.push(`${tag} page error ${e.message}`));
     await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForSelector('#lgUser');
     await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk');
     await p.waitForSelector('#cards .lrow');
-    for (const [tab, extra] of views) {
+    for (const [tab, extra] of tag === 'hidpi' ? views.filter(([t, x]) => t === 'cards' && !x) : views) {
       await p.evaluate(async ([t, ex]) => { const c = await import('/js/01-core.js'); c.SYNC.graph = true; if (c.byId(t)) { (await import('/js/02-views.js')).openObj(t); return; } (await import('/js/02-views.js')).resetFilters(); c.st.tab = t; if (ex) Object.assign(c.st, ex); (await import('/js/07-render.js')).render(); }, [tab, extra || null]);
       await p.waitForTimeout(250);
       const bad = await p.evaluate(CHECK);
