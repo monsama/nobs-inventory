@@ -212,10 +212,12 @@ export function typeChangeProblem(o, t){
   return '';
 }
 /* Makes o a device of type t as its page does: a line in its history, the type kept as set by hand (the type rules and
-   syncs leave it alone), and a device becoming a switch gets a new switch's port counts where it has none. */
+   syncs leave it alone), and a device becoming a switch gets a new switch's port counts where it has none. Edited by hand
+   (the pencil in the list, the dot at the Type label), as any field changed by hand. */
 export function setType(o, t){
   if (!TYPES[t] || o.type === t) return;
-  hist(o, now(), `Type changed from ${TYPES[o.type] ? TYPES[o.type].label : o.type} to ${TYPES[t].label} by ${who()}`);
+  hist(o, now(), `Type changed from ${TYPES[o.type] ? TYPES[o.type].label : o.type} to ${TYPES[t].label} by ${who()}`, { f: 'type' });
+  o.handAt = new Date().toISOString();
   pickHand(o, 'type');
   if (t === 'switch'){ o.ports ??= 24; o.sfp ??= 4; }
   setByHand(o, 'type', t);
@@ -778,7 +780,7 @@ export function renderObj(o){
       if (k === 'ports') st.addPorts = null;   /* from now on the saved count decides whether the port fields show */
       if (k === 'units') v = +v;
       if (k === 'type' && o.type !== v && TYPES[v]){
-        hist(o, now(), `Type changed from ${TYPES[o.type] ? TYPES[o.type].label : o.type} to ${TYPES[v].label} by ${who()}`);
+        hist(o, now(), `Type changed from ${TYPES[o.type] ? TYPES[o.type].label : o.type} to ${TYPES[v].label} by ${who()}`, { f: 'type' });
         pickHand(o, 'type');   /* set by hand: the type rules leave it alone */
         /* A device that becomes a switch gets the port counts a new switch has, where it has none yet. */
         if (v === 'switch'){ o.ports ??= 24; o.sfp ??= 4; }

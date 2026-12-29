@@ -50,6 +50,12 @@ try {
   assert.equal(await p.locator('label.lbl-edited').count(), 1, 'only the field edited');
   await p.hover('#toolbar .mk-hand'); await p.waitForSelector('#usedByPop');
   assert.match(await p.textContent('#usedByPop'), /PC-EDIT: edited by hand/);
+  // a type changed by hand (a drop onto a type) is Edited too: the pencil in the list, the dot at the Type label
+  await p.evaluate(async () => { (await import('/js/drag-type.js')).changeTypes(['e2'], 'notebook'); const c = (await import('/js/01-core.js')).st; c.tab = 'cards'; (await import('/js/07-render.js')).render(); });
+  await p.waitForSelector('#cards .lrow[data-open="e2"] .st-ico.edited');
+  await p.evaluate(async () => (await import('/js/02-views.js')).openObj('e2'));
+  await until(p, () => !!document.querySelector('label[for="f_e2_type"].lbl-edited'));
+  assert.match(await p.getAttribute('label[for="f_e2_type"]', 'title'), /Type changed from PC to Notebook by Administrator/);
   assert.deepEqual(errors, [], 'page errors');
   console.log('edited card: all checks passed');
 } finally { await browser.close(); server.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); }
