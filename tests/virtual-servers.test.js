@@ -161,3 +161,13 @@ test('a sync names the devices it added (at most 50, those to review marked)', a
   const many = { objs: Array.from({ length: 60 }, (_, i) => ({ id: 'x' + i, name: 'N' + i })) };
   assert.equal(newDevices(many, new Set()).length, 50);
 });
+
+test('Kind Virtual machine the type rules set once is taken off when they no longer call the device virtual', () => {
+  const auto = { t: '2026-11-01', msg: 'Kind set to Virtual machine (its model or Lansweeper type says virtual)' };
+  const dev = (id, x = {}) => ({ id, type: 'pc', kind: 'vm', name: 'ACMENB-' + id, model: '', status: 'active', feed: { sys: 'Lansweeper', ref: id, assetType: 'Windows' }, ...x });
+  const s = { objs: [dev('a'), dev('b', { kindHand: true }), dev('c', { model: 'Microsoft Corporation Virtual Machine' }), dev('d'), dev('e')],
+    rels: [{ from: 'd', to: 'h', kind: 'hosted' }], history: { a: [auto], b: [auto], c: [auto], d: [auto], e: [{ t: 'x', msg: 'Kind changed to Virtual machine by Anna' }, auto] } };
+  normalizeVirtual(s, { rules: true });
+  assert.deepEqual(s.objs.map(o => o.kind || ''), ['', 'vm', 'vm', 'vm', 'vm'], 'only the one the rules set and no longer give; never by hand, a virtual model or a guest');
+  assert.match(s.history.a[0].msg, /taken off/);
+});

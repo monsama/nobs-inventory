@@ -33,6 +33,12 @@ s.objs.push({ id: 'prn1', code: 'INV-90', type: 'printer', name: 'PRN-2OG', ip: 
   { id: 'srv1', code: 'INV-91', type: 'server', name: 'PRINTSRV', os: 'Windows Server 2022 Standard', status: 'active', loc: room, ovr: {}, feed: null,
     lsPrinters: [{ name: 'Colour A3', port: 'IP_10.10.1.90', kind: 'ip', ip: '10.10.1.90', location: 'Printer corner', comment: 'Colour, A3' }] });
 s.adPrintQueues = [{ name: 'Drucker Fuhr', server: 'PRINTSRV', port: 'Fuhr_Port', location: 'Packmittel' }];
+/* One-line rows of every kind: a management board (no user, no room), a virtual notebook named by Autopilot with a user,
+   one edited by hand, a hypervisor host with ended support. */
+s.objs.push({ id: 'ilo1', code: 'INV-92', type: 'other', name: 'ILOCZ22120K8K', model: 'Hewlett-Packard iLO 5 in ProLiant DL380 Gen10', ip: '172.21.103.251', status: 'active', loc: '', ovr: {}, feed: { sys: 'Lansweeper', ref: 'i1' } },
+  { id: 'nbv1', code: 'INV-93', type: 'pc', kind: 'vm', name: 'ACMENB-ljEFsMk9', os: 'Windows 11 (10.0.26200.10251)', ip: '172.21.103.49', user: 'Anna Beispiel', status: 'active', loc: room, ovr: {}, feed: { sys: 'Lansweeper', ref: 'i2' } },
+  { id: 'nbv2', code: 'INV-94', type: 'pc', name: 'ACMENB-x7', os: 'Windows 11 Business (10.0.26200)', ip: '172.21.103.50', status: 'active', loc: room, ovr: {}, feed: { sys: 'Lansweeper', ref: 'i3' }, handAt: '2099-01-01T00:00:00Z' },
+  { id: 'hv9', code: 'INV-95', type: 'server', kind: 'host', name: 'HV-09', os: 'Windows Server 2016 Standard (10.0.14393)', software: [{ name: 'Microsoft SQL Server 2014 (64-bit)', version: '12.0.6024.0' }], ip: '10.0.0.5', status: 'active', loc: room, ovr: {}, feed: { sys: 'Lansweeper', ref: 'i4' } });
 saveState(db, s);
 
 const server = await new Promise(r => { const x = createApp({ db }).listen(0, '127.0.0.1', () => r(x)); });
@@ -88,6 +94,22 @@ const CHECK = () => {
     if (!vis(f) || !/grid/.test(getComputedStyle(f).display)) continue;
     const labels = [...f.querySelectorAll(':scope > label:not(.pchk)')].filter(vis).map(l => Math.round(l.getBoundingClientRect().left));
     if (labels.length > 1 && Math.max(...labels) - Math.min(...labels) > 1 && innerWidth > 760) out.push(`form labels start at ${Math.min(...labels)} to ${Math.max(...labels)}px: ${path(f)}`);
+  }
+  // G2. a list row of one line: its texts (name, user, room, IP in its smaller monospace font, detail, Last seen) stand on
+  // one baseline, as the eye reads them, not only their boxes centred
+  for (const row of innerWidth > 760 ? root.querySelectorAll('#cards.lst > .lrow:has(.c-name.nodesc)') : []) {
+    if (!vis(row)) continue;
+    const bl = [];
+    for (const c of row.children) {
+      const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); let n;
+      while ((n = w.nextNode()) && (!n.textContent.trim() || !n.parentElement.getClientRects().length || n.parentElement.closest('.st-txt, .code, .mk, .chip, .jb, button:not(.nm)')));
+      if (!n) continue;
+      const m = document.createElement('span'); m.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+      n.parentElement.insertBefore(m, n); bl.push([sig(c), m.getBoundingClientRect().top]); m.remove();
+    }
+    if (bl.length < 2) continue;
+    const ys = bl.map(x => x[1]), d = Math.max(...ys) - Math.min(...ys);
+    if (d > 0.6) out.push(`list row texts on ${Math.round(d * 10) / 10}px different baselines: ${path(row)} (${bl.map(([k, y]) => k + ' ' + (y - Math.min(...ys)).toFixed(1)).join(', ')})`);
   }
   // F2. the chips of a list row are in sight: none is cut off, or hidden, by its column
   for (const cell of root.querySelectorAll('#cards .lrow > .c-chips, #cards .lrow > .c-dir')) {

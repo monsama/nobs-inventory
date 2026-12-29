@@ -683,6 +683,12 @@ export function normalizeVirtual(s, { rules = false } = {}) {
     if (rules && (o.type === 'server' || o.type === 'pc') && !o.kind && o.feed && virtualByRules(s, o)) {
       o.kind = 'vm'; n++;
       if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: new Date().toISOString(), msg: `Kind set to Virtual machine (the type rules call it virtual: ${[o.model && `model ${o.model}`, o.feed.assetType && `Lansweeper type ${o.feed.assetType}`, `name ${o.name || '-'}`].filter(Boolean).join(', ')})` });
+    } else if (rules && (o.type === 'server' || o.type === 'pc') && o.kind === 'vm' && o.feed && !o.kindHand && !guestOf(s, o.id)
+      && autoVm(s, o) && !virtualByRules(s, o)) {
+      /* Kind Virtual machine the type rules set once, that they no longer give (Lansweeper now reports another model or
+         type): taken off. Never one a person set, nor one a host runs. */
+      delete o.kind; n++;
+      if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: new Date().toISOString(), msg: 'Kind Virtual machine taken off (the type rules no longer call it virtual)' });
     } else if (rules && o.type === 'server' && !o.kind && isServerModel(o.model)) {
       /* A server line's model (ProLiant, PowerEdge) is a physical machine. */
       o.kind = 'physical'; n++;
@@ -706,6 +712,10 @@ export function virtualType(o) {
   o.kind = 'vm';
   return true;
 }
+/* A device that runs on a host (linked as hosted). */
+const guestOf = (s, id) => (Array.isArray(s && s.rels) ? s.rels : []).some(r => r && r.kind === 'hosted' && r.from === id);
+/* Its Kind Virtual machine came from the type rules: the newest history entry about its Kind says so. */
+const autoVm = (s, o) => { const e = ((s.history && s.history[o.id]) || []).find(x => x && /\bKind\b/.test(String(x.msg || ''))); return !!e && /^Kind set to Virtual machine \((its model|the type rules)/.test(String(e.msg)); };
 /* What the type rules make of a device's model, Lansweeper type, name and chassis: virtual (their target vm). */
 export const virtualByRules = (s, o) => typeMapSaysVm(s, o) || typeByRules(s.typeRules, { type: (o.feed && o.feed.assetType) || '', model: o.model || '', name: o.name || '', chassis: (o.feed && o.feed.chassis) || '' }).type === 'vm';
 const typeMapSaysVm = (s, o) => { const t = String((o.feed && o.feed.assetType) || '').toLowerCase(), m = s.typeMap || {}; const k = t && Object.keys(m).find(x => x.toLowerCase() === t); return !!k && m[k] === 'vm'; };
