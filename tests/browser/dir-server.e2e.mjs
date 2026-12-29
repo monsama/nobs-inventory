@@ -1,0 +1,38 @@
+/* A server shows its AD, Entra and Defender marks in the list as a PC does; Intune's place stays empty unless it is managed there. */
+import { chromium } from 'playwright';
+import { createApp } from '../../server/app.js';
+import { openDb } from '../../server/db.js';
+import { bootstrap } from '../../server/index.js';
+import { loadState, saveState } from '../../server/state.js';
+import { until } from './until.mjs';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import assert from 'node:assert/strict';
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ni-dirsrv-'));
+const db = openDb(path.join(dir, 'inventory.db'));
+bootstrap(db, { NI_ADMIN_PASSWORD: 'adminpass123' }, () => {});
+const srv = (id, name, kind) => ({ id, code: 'INV-' + id, type: 'server', name, status: 'active', loc: '', ovr: {}, ...(kind ? { kind } : {}) });
+saveState(db, { ...loadState(db), objs: [{ ...srv('d1', 'DC-01', 'vm'), inAd: true }, { id: 'p', code: 'INV-p', type: 'pc', name: 'PC-01', status: 'active', loc: '', ovr: {}, inAd: true }], rels: [], history: {} });
+const server = await new Promise(r => { const x = createApp({ db }).listen(0, '127.0.0.1', () => r(x)); });
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, args: ['--no-sandbox'] });
+const errors = [];
+try {
+  const p = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+  p.on('pageerror', e => errors.push(e.message));
+  await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForSelector('#lgUser');
+  await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk');
+  await until(p, async () => (await import('/js/01-core.js')).objs.length === 2);
+  await p.evaluate(async () => { localStorage.setItem('ni-card-join', '1'); location.reload(); });
+  await p.waitForSelector('#cards .lrow');
+  const marks = name => p.locator('#cards .lrow', { hasText: name }).locator('.c-dir .jb');
+  assert.equal(await marks('DC-01').count(), 3, 'AD, Entra and the empty Intune place');
+  assert.match(await marks('DC-01').first().getAttribute('class'), /(^| )on ad( |$)/, 'AD: joined');
+  assert.equal(await p.locator('#cards .lrow', { hasText: 'DC-01' }).locator('.jb.na').evaluate(e => getComputedStyle(e).visibility), 'hidden', 'no Intune mark for a server');
+  // in line with a PC's marks: AD and Entra in the same places
+  const x = async (name, i) => (await marks(name).nth(i).boundingBox()).x;
+  assert.equal(Math.round(await x('DC-01', 0)), Math.round(await x('PC-01', 0)));
+  assert.equal(Math.round(await x('DC-01', 1)), Math.round(await x('PC-01', 1)));
+  if (process.env.SHOT_DIR) await p.screenshot({ path: process.env.SHOT_DIR + '/dir-server.png', clip: { x: 250, y: 120, width: 1150, height: 200 } });
+  assert.deepEqual(errors, [], 'page errors');
+  console.log('server directory marks: all checks passed');
+} finally { await browser.close(); server.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); }

@@ -3353,3 +3353,4 @@ label.lbl-edited::after{content:'';display:inline-block;width:7px;height:7px;bor
 .cv-btn:hover{color:var(--fg);border-color:var(--accent)}
 .cv-btn .i{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
 .cv-btn.done{color:var(--oktext);border-color:currentColor}
+.jb.na{visibility:hidden}

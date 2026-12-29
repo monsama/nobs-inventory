@@ -86,14 +86,22 @@ function place(c){
   b.title = `Copy ${c.what.toLowerCase()}`; b.setAttribute('aria-label', `Copy ${c.what.toLowerCase()}: ${c.value}`);
   b.hidden = false;
 }
+/* It shows once the pointer has rested on a value for a moment: a quick click on a row or a cell (open, pick, edit)
+   always reaches the row, never the button. */
+const REST_MS = 350;
+let wait = /** @type {any} */ (0), next = /** @type {ReturnType<typeof copyTarget>} */ (null);
 document.addEventListener('mouseover', e => {
   if (document.documentElement.classList.contains('touch')) return;
   const t = /** @type {Element} */ (e.target);
   if (btn && (t === btn || btn.contains(t))) return;
   const c = copyTarget(t);
-  if (!c) { hide(); return; }
-  if (cur && cur.el === c.el) return;
-  cur = c; place(c);
+  if (cur && c && cur.el === c.el) return;
+  if (next && c && next.el === c.el) return;
+  clearTimeout(wait); hide(); next = c;
+  if (c) wait = setTimeout(() => { if (next === c && c.el.isConnected) { cur = c; place(c); } }, REST_MS);
 });
+/* A press anywhere else, or the page moving: gone until the pointer rests again. */
+const away = () => { clearTimeout(wait); next = null; hide(); };
+document.addEventListener('mousedown', e => { if (!btn || !btn.contains(/** @type {Node} */ (e.target))) away(); }, true);
 /* The page moved or changed under it: gone until the pointer moves again. */
-for (const ev of ['scroll', 'wheel', 'keydown', 'resize']) window.addEventListener(ev, hide, { capture: true, passive: true });
+for (const ev of ['scroll', 'wheel', 'keydown', 'resize']) window.addEventListener(ev, away, { capture: true, passive: true });
