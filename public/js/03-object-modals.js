@@ -527,7 +527,8 @@ export function renderObj(o){
   bindPrinterCards($('#toolbar')); markEditedFields(o);
   /* A panel stays open or closed as the person left it. The choice is kept in this browser, by the panel's title. */
   $('#view').querySelectorAll('.obj .panelbox > .hdr').forEach(h => {
-    if (h.closest('#objPorts')) return;
+    /* A panel that folds by itself (All changes: a <details>) is left to it: both at once showed it open and empty. */
+    if (h.closest('#objPorts') || h.tagName === 'SUMMARY') return;
     h.classList.add('sechdr'); h.setAttribute('role', 'button'); h.tabIndex = 0;
     const key = h.dataset.key || (h.childNodes[0] ? h.childNodes[0].textContent : h.textContent).trim();
     const closed = !!collapsedPanels()[key];
