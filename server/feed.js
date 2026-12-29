@@ -412,8 +412,10 @@ export function typeFor(s, name, model, role, devName = '', chassis = '') {
   const byRules = virt(typeByRules(s.typeRules, { type: text, model, name: devName, chassis }).type);
   /* Windows says whether it is a workstation, a server or a domain controller, which is surer than the type's name:
      it moves a computer between PC and server. */
-  if ((role === 'server' || role === 'dc' || isServerModel(model)) && ['pc', 'notebook', 'other'].includes(byRules)) return 'server';
-  if (role === 'workstation' && byRules === 'server' && !isServerModel(model)) return 'pc';
+  /* A time clock by its name or maker that Windows calls a server or a workstation is a computer that runs the time
+     clocks' software (SRV-ZEITERFASSUNG). */
+  if ((role === 'server' || role === 'dc' || isServerModel(model)) && ['pc', 'notebook', 'other', 'timeclock'].includes(byRules)) return 'server';
+  if (role === 'workstation' && (byRules === 'server' || byRules === 'timeclock') && !isServerModel(model)) return 'pc';
   return byRules;
 }
 

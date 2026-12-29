@@ -140,7 +140,12 @@ test('printers by name or model line, Instant On as access points (its 1930 / 19
 test('time clocks by maker or name', async () => {
   const { typeByRules: t } = await import('../public/js/type-rules.js');
   const ty = d => t(null, d).type;
-  for (const d of [{ name: 'Zeiterfassung Eingang' }, { name: 'ZE-01', model: 'dormakaba terminal 97 00' }, { name: 'x', model: 'PCS INTUS 5600' }, { name: 'x', model: 'Interflex IF-6040' }, { name: 'x', model: 'ZKTeco SpeedFace' }, { name: 'x', type: 'Network device', model: 'TimeMoto TM-626' }])
+  for (const d of [{ name: 'Zeiterfassung Eingang' }, { name: 'ZE-01', model: 'dormakaba terminal 97 00' }, { name: 'x', model: 'PCS INTUS 5600' }, { name: 'x', model: 'Interflex IF-6040' }, { name: 'x', model: 'ZKTeco SpeedFace' }, { name: 'x', type: 'Network device', model: 'TimeMoto TM-626' }, { name: 'x', type: 'Time clock' }])
     assert.equal(ty(d), 'timeclock', JSON.stringify(d));
   assert.equal(ty({ name: 'ZH-PC-0142', type: 'Windows' }), 'pc');
+  // servers and PCs named after the time clocks' software stay computers
+  assert.equal(ty({ name: 'SRV-ZEITERFASSUNG', type: 'Windows', model: 'VMware Virtual Platform' }), 'vm');
+  assert.equal(ty({ name: 'SRV-ZEITERFASSUNG', type: 'Windows', model: 'HP ProLiant DL380 Gen10' }), 'server');
+  assert.equal(ty({ name: 'INTERFLEX-APP', type: 'Windows' }), 'pc');
+  assert.equal(ty({ name: 'SRV-DATAFOX', type: 'Windows Server' }), 'server');
 });

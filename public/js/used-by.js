@@ -133,6 +133,8 @@ export function bindUsedBy(root, dataOf, { clickRuns = false } = {}){
       withData(d, x => open(b, x, true));
     });
     b.addEventListener('keydown', e => {
+      /* A mark that is not a button (role="button", as Edited in the list) answers Enter and Space as a button does. */
+      if ((e.key === 'Enter' || e.key === ' ') && b.tagName !== 'BUTTON' && b.getAttribute('role') === 'button') { e.preventDefault(); e.stopPropagation(); b.click(); return; }
       /* Down arrow goes into the card, to its first device (opened first when it is not). */
       if (e.key !== 'ArrowDown') return;
       e.preventDefault();

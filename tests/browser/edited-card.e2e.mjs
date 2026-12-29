@@ -41,6 +41,11 @@ try {
   assert.match(card, /IP address changed from 10\.0\.0\.1 to 10\.0\.0\.2/);
   assert.match(card, /Administrator/);
   assert.doesNotMatch(card, /model filled in/, 'a sync\'s change is not one made by hand');
+  // by keyboard: Escape closes the card, Enter on the pencil opens it again
+  await p.focus('#cards .lrow[data-open="e1"] .st-ico.edited'); await p.keyboard.press('Escape');
+  await until(p, () => !document.querySelector('#usedByPop'));
+  await p.focus('#cards .lrow[data-open="e1"] .st-ico.edited'); await p.keyboard.press('Enter');
+  await p.waitForSelector('#usedByPop');
   await p.click('#usedByPop [data-ubfoot]');
   await until(p, async () => { const c = (await import('/js/01-core.js')).st; return c.tab === 'e1' && c.objTab === 'history'; });
   // on its page: Edited in the header, and the field changed marked at its label, with what changed

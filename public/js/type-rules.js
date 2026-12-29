@@ -21,8 +21,10 @@ export const DEFAULT_TYPE_RULES = [
   /* What the model or name says beats Lansweeper's type: it files industrial and video devices it reaches over the
      network as switches, network devices or web servers. */
   r('any', 'simatic, s7-300, s7-400, s7-1200, s7-1500, logo!, modicon, controllogix, compactlogix, guardlogix, micrologix, melsec, plc, programmable controller, saia, pcd, hms industrial, anybus, ewon, wago', 'plc'),
-  /* Time clocks (time and attendance terminals) by their maker's line or a name that says so. */
-  r('any', 'zeiterfassung, time clock, timeclock, time recorder, time and attendance, dormakaba terminal, kaba b-web, b-web 9, b-net 9, interflex, intus 5, intus 7, pcs intus, timemoto, zkteco, datafox, gantner gt', 'timeclock'),
+  /* Time clocks (time and attendance terminals) by their maker's line in the model, or a type that says so. Their
+     makers' names alone also name servers (INTERFLEX-APP, SRV-DATAFOX): those are in the model only. */
+  r('model', 'dormakaba terminal, kaba b-web, b-web 9, b-net 9, interflex if-, intus 5, intus 7, pcs intus, timemoto, zkteco, datafox evo, datafox ix, gantner gt', 'timeclock'),
+  r('type', 'zeiterfassung, time clock, timeclock, time recorder, time and attendance', 'timeclock'),
   r('any', 'sinamics, sinumerik, simotion, motion control, powerflex, kinetix, altivar, lexium, movidrive, frequency converter, frequency inverter, servo drive', 'plc'),
   r('any', 'hikvision, ds-2cd, ds-2de, ds-2df, ds-2cv, ds-76, ds-77, ds-86, ds-96, ip camera, network camera, network video recorder, nvr, dvr, axis communications, dahua, cctv', 'camera'),
   /* HPE SimpliVity's OmniStack Virtual Controller: a VM on each node, though Lansweeper may call it a remote access controller.
@@ -71,6 +73,9 @@ export const DEFAULT_TYPE_RULES = [
   r('type', 'laptop, notebook', 'notebook'),
   r('type', 'windows, mac, computer, workstation, pc', 'pc'),
   r('type', 'switch', 'switch'),
+  /* A time clock by its name (Zeiterfassung Eingang), after the computers: SRV-ZEITERFASSUNG, a Windows server, stays a
+     server. */
+  r('name', 'zeiterfassung, time clock, timeclock, stempeluhr', 'timeclock'),
   /* Printers and multifunction devices by their name (MFP-2OG, ZH-PRN-04, Drucker Empfang), and HPE Instant On's access
      points: Lansweeper often files them as web servers or network devices. */
   r('name', 'printer, drucker, mfp, prn, copier, kopierer, plotter, multifunction', 'printer'),

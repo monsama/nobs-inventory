@@ -315,7 +315,7 @@ export const updateSync = () => {
 /* Edited by hand is a word, not a pencil: a pencil reads as an Edit button. A card shows it in its footer (hand false
    here), so its top right corner is left to the pick box. */
 /* Edited: a card on it says what was changed by hand since the last sync (the device's history lines with a name). */
-export const handHtml = o => o.handAt && Date.parse(o.handAt) > SYNC.time ? `<span class="mk mk-hand" data-usedby="${esc(o.id)}" data-edited="1" tabindex="0" title="Edited by hand after the last sync: what changed">Edited</span>` : '';
+export const handHtml = o => o.handAt && Date.parse(o.handAt) > SYNC.time ? `<span class="mk mk-hand" data-usedby="${esc(o.id)}" data-edited="1" role="button" tabindex="0" title="Edited by hand after the last sync: what changed">Edited</span>` : '';
 /* When a device came into the inventory: its added date (by hand, a sync, or taken from Pending devices), else when Lansweeper
    first brought it. 0 when not known. */
 export const NEW_DAYS = 7;
@@ -541,8 +541,8 @@ export const joinBadges = o => {
   const g = SYNC.graph && o.graph && !o.graph.gone ? o.graph : null, j = g ? joinOf(o) : o.inAd ? 'AD joined' : '';
   const ad = !!o.inAd || j === 'Hybrid joined', en = JOIN_STATE[j], it = !!(g && isIntune(g.managed));
   const c = it ? COMPLIANCE[g.compliance] : null, cls = !c ? 'ok' : c[0] === 'bad' ? 'bad' : c[0] === 'warn' ? 'warn' : c[0] === 'ok' ? 'ok' : 'nc';
-  /* data-k: the short mark the List's Directory column shows, one fixed slot per source (AD, EN Entra, IN Intune,
-     DF Defender), so the same source sits in the same place on every row. */
+  /* data-k: the short mark the List's Directory column shows, in one order (AD, EN Entra, IN Intune, DF Defender); a
+     server not in Intune has no IN, and its DF moves up. */
   const seg = (on, kind, label, state, tip) => `<span class="jb ${on ? 'on ' + kind : 'no'}" title="${esc(tip)}"><i aria-hidden="true"></i><b data-k="${JB_SHORT[label]}">${label}</b> <small>${esc(state)}</small></span>`;
   const tips = [
     ad ? (o.inAd ? 'Active Directory: has a computer account' + (j === 'Hybrid joined' ? ', hybrid joined' : '') : 'Active Directory: hybrid joined') : 'Active Directory: no computer account found',
