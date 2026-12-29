@@ -18,6 +18,7 @@ const HANDBACK_DAYS = 14;
 const SERVER_ON = () => !!SERVER.on;
 import { newObjModal } from './05-new-object.js';
 import { reportsModal } from './21-reports.js';
+import { supportFilter } from './support-view.js';
 import { html, rawHtml } from './html.js';
 import { openUnlinked, unlinked } from './printer-queues.js';
 
@@ -86,7 +87,8 @@ export function renderOverview(){
     other.hint = names.slice(0, 6).map(([k, n]) => `${k} (${n})`).join(', ') + (names.length > 6 ? ` and ${names.length - 6} more` : '');
   }
   const withOs = osRows.reduce((t, r) => t + r.n, 0);
-  const osEnded = osRows.filter(r => OS_ENDED.includes(r.key)).map(r => [r.key, r.n]);
+  /* Microsoft's support of the devices' Windows and SQL Server (support-view.js): ended, and ending within six months. */
+  const supEnded = live.filter(o => supportFilter(o, 'ended')), supSoon = live.filter(o => supportFilter(o, 'soon'));
   /* How the computers and phones are joined: Entra, hybrid, AD only, registered, or not at all. Shown once Graph is set
      up or the directory sync has found computer accounts. */
   const joinable = live.filter(o => GRAPH_TYPES.includes(o.type));
@@ -145,7 +147,8 @@ export function renderOverview(){
     [over.length, 'bad', 'Licences over-used', over.slice(0, 3).map(l => l.name).join(', ') + (over.length > 3 ? '…' : ''), 'data-ovtab="sw"'],
     [missing.ids.length, missing.gone ? 'bad' : 'warn', 'Where are they?', missing.parts.join(' · '), 'data-ovmissing="1"'],
     ...(SYNC.graph ? ['noncompliant', 'unencrypted', 'secureboot'].map(k => [live.filter(GRAPH_FILTERS[k][2]).length, GRAPH_FILTERS[k][1], GRAPH_FILTERS[k][0], 'in Microsoft Intune', `data-ovintune="${k}"`]) : []),
-    ...osEnded.map(([fam, n]) => [n, 'bad', `${fam}: no more updates`, 'the maker has ended support; upgrade or replace', String(html`data-ovos="${fam}"`)]),
+    [supEnded.length, 'bad', 'Support ended', `Windows or SQL Server without security updates: ${few(supEnded)}`, 'data-ovsup="ended"'],
+    [supSoon.length, 'warn', 'Support ends soon', `security updates end within six months: ${few(supSoon)}`, 'data-ovsup="soon"'],
     certAttention() || [0],
   ].filter(a => a[0] > 0);
   /* The certificate is read once; the overview is drawn again when it is known, if it is still shown. */
@@ -216,6 +219,7 @@ export function renderOverview(){
   v.querySelectorAll('[data-ovl]').forEach(b => b.onclick = () => go('cards', { loc: b.dataset.ovl, live: true }));
   v.querySelectorAll('[data-ovintune]').forEach(b => b.onclick = () => go('table', { intune: b.dataset.ovintune, live: true }));
   v.querySelectorAll('[data-ovos]').forEach(b => b.onclick = () => go('table', { osFam: b.dataset.ovos, live: true }));
+  v.querySelectorAll('[data-ovsup]').forEach(b => b.onclick = () => go('table', { supFilter: b.dataset.ovsup }));
   v.querySelectorAll('[data-ovrv]').forEach(b => b.onclick = () => go('cards', { scope: 'review' }));
   v.querySelectorAll('[data-ovplan]').forEach(b => b.onclick = () => {
     const row = replacementPlan(objs, st.lifecycle, new Date().getFullYear()).rows.find(r => r.key === b.dataset.ovplan);

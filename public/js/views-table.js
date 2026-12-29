@@ -20,6 +20,8 @@ import { patchImportModal } from './24-patch.js';
 import { bindSaveView, saveViewBtn } from './views-saved.js';
 import { remapTable } from './saved-views.js';
 import { bindPrintMenu, moreBtnAttrs, printItems } from './print-view.js';
+import { deviceSupport, supportTip } from './support-view.js';
+import { SUPPORT_PRODUCTS } from './support.js';
 import { html, rawHtml } from './html.js';
 import { waitReason } from './15-review.js';
 import { bindTableEdit, editableCell } from './table-edit.js';
@@ -47,6 +49,10 @@ export const TABLE_COLS = [
   {k:'serial', w:160, label:'Serial', cell: o => String(html`<td class="n">${o.serial}</td>`)},
   {k:'rack', w:130, label:'Rack', cell: o => String(html`<td class="n">${o.rack && o.u != null && rackOf(o.rack) ? rackOf(o.rack).name + ' · U' + o.u : ''}</td>`)},
   {k:'warranty', w:130, label:'Warranty ends', cell: o => String(html`<td>${o.warranty ? html`<span class="wty ${warrantyState(o)}">${dayText(o.warranty)}</span>` : ''}</td>`)},
+  /* When Microsoft's support of its Windows or SQL Server ends, the first to end (support-view.js); the date first, so it sorts. */
+  {k:'support', w:230, label:'Support ends', cell: o => { const sp = o.status === 'retired' ? null : deviceSupport(o), end = x => x.row.security || x.row.regular;
+    const i = sp && sp.items.filter(x => x.row).sort((a, b) => end(a).localeCompare(end(b)))[0], r = i && i.row;
+    return String(html`<td>${r ? html`<span class="sup-d sup-${i.state}" title="${supportTip(sp)}">${dayText(r.security || r.regular)}</span> <span class="muted">· ${i.product === 'sql' ? 'SQL Server ' : SUPPORT_PRODUCTS[i.product] + ' '}${i.version}</span>` : ''}</td>`); }},
   /* Replacement planning: when it was bought, the year it is due (and why), and what replacing it costs. */
   {k:'purchased', w:130, label:'Purchased', cell: o => String(html`<td>${o.purchased ? dayText(o.purchased) : ''}</td>`)},
   {k:'due', w:200, label:'Due for replacement', cell: o => { const d = dueOf(o, st.lifecycle); return String(html`<td>${d ? html`${d.year} <span class="muted">· ${d.from === 'purchase' ? 'by purchase' : 'warranty ends'}</span>` : ''}</td>`); }},
@@ -99,9 +105,9 @@ export function tablePrintData(){
 export const tableCols = () => TABLE_COLS.filter(c => (c.k !== 'ls' || LS_USED()) && (c.k !== 'found' || st.scope) && (c.k !== 'why' || st.scope === 'review'));
 /* Rack is hidden until it is wanted: most devices do not go in a rack. */
 /* At first the Table shows what the List showed (COL_PRESETS.list); the rest is a click away in Columns. */
-export const DEFAULT_HIDDEN_COLS = ['code', 'model', 'status', 'mac', 'serial', 'warranty', 'purpose', 'conn', 'gone', 'ls', 'kind', 'host', 'vms', 'dir', 'dloc', 'rack', 'price', 'supplier', 'invoice', 'resp', 'urls', 'purchased', 'due', 'replPrice', 'maint', 'secureBoot'];
+export const DEFAULT_HIDDEN_COLS = ['code', 'model', 'status', 'mac', 'serial', 'warranty', 'support', 'purpose', 'conn', 'gone', 'ls', 'kind', 'host', 'vms', 'dir', 'dloc', 'rack', 'price', 'supplier', 'invoice', 'resp', 'urls', 'purchased', 'due', 'replPrice', 'maint', 'secureBoot'];
 /* Columns added after a browser kept its choice: hidden there too until they are picked. */
-const LATER_COLS = {2: ['price', 'supplier', 'invoice'], 3: ['resp'], 4: ['urls'], 5: ['purchased', 'due', 'replPrice'], 6: ['maint'], 7: ['secureBoot'], 8: ['kind', 'host', 'dir'], 9: ['dloc'], 10: ['vms'], 11: ['detail', 'chips']};
+const LATER_COLS = {2: ['price', 'supplier', 'invoice'], 3: ['resp'], 4: ['urls'], 5: ['purchased', 'due', 'replPrice'], 6: ['maint'], 7: ['secureBoot'], 8: ['kind', 'host', 'dir'], 9: ['dloc'], 10: ['vms'], 11: ['detail', 'chips'], 12: ['support']};
 export function hiddenCols(){
   if (!st.hiddenCols){
     try {
@@ -110,7 +116,7 @@ export function hiddenCols(){
       /* Only a choice kept from before has columns added since: a browser without one has the defaults as they are. */
       const seen = +localStorage.getItem('ni-cols-v') || 1;
       if (kept) for (const [v, cols] of Object.entries(LATER_COLS)) if (seen < +v) st.hiddenCols = [...new Set([...st.hiddenCols, ...cols])];
-      localStorage.setItem('ni-cols-v', '11');
+      localStorage.setItem('ni-cols-v', '12');
     } catch { st.hiddenCols = DEFAULT_HIDDEN_COLS; }
   }
   return st.hiddenCols;
@@ -135,7 +141,7 @@ const COL_TOPICS = [
   ['Device', ['code', 'name', 'type', 'kind', 'host', 'vms', 'model', 'serial', 'status', 'purpose', 'detail', 'chips', 'urls']],
   ['Place and people', ['loc', 'user', 'resp', 'rack', 'dloc']],
   ['Network', ['ip', 'mac', 'conn', 'dir']],
-  ['Purchase and lifecycle', ['purchased', 'warranty', 'due', 'replPrice', 'maint', 'price', 'supplier', 'invoice']],
+  ['Purchase and lifecycle', ['purchased', 'warranty', 'support', 'due', 'replPrice', 'maint', 'price', 'supplier', 'invoice']],
   ['Sources', ['seen', 'gone', 'ls', 'secureBoot', 'why', 'found']],
 ];
 /** @returns {[string, any[]][]} */

@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { HttpError } from './errors.js';
 import { licenceUse } from '../public/js/costs.js';
+import { sqlOf } from '../public/js/support.js';
 import { purgeOrphanImages } from './device-images.js';
 
 /* Adds the inventory routes: GET /api/state (all of it, or what changed since, cut to what the person may see, without
@@ -170,6 +171,26 @@ export function registerStateRoutes(app, ctx) {
       sendPacked(req, res, text, next);
     } catch (e) { next(e); }
   });
+  /* The SQL Server versions on each device the person may see (support.js sqlOf), for the support marks of a page that
+     loaded the inventory without the software: { id: ['2016', …] }, devices without one left out. */
+  app.get('/api/software/sql', requireUser, (req, res, next) => {
+    try {
+      const sc = scopeOf(req.user);
+      const text = answer(db, 'sql|' + scopeKey(sc), () => {
+        const sql = {};
+        for (const r of db.prepare("SELECT id, data FROM docs WHERE kind = 'object'").all()){
+          const o = JSON.parse(r.data);
+          if (!Array.isArray(o.software) || !o.software.length || !inScope(o, sc)) continue;
+          const v = sqlOf(o.software).map(x => x.version);
+          if (v.length) sql[r.id] = v;
+        }
+        return { text: JSON.stringify({ sql }) };
+      });
+      res.set('Cache-Control', 'no-store');
+      sendPacked(req, res, text, next);
+    } catch (e) { next(e); }
+  });
+
   /* One device's software, for its page (a page that loaded the inventory without software reads it only here). */
   app.get('/api/software/:id', requireUser, (req, res, next) => {
     try {

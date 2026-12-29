@@ -15,6 +15,7 @@ import { groupRolesProblem } from '../public/js/group-roles.js';
 import { MERGED } from '../public/js/people-match.js';
 import { audit } from './db.js';
 import { lifecycleProblem } from '../public/js/lifecycle.js';
+import { supportProblem } from '../public/js/support.js';
 import { whereDaysProblem } from '../public/js/where.js';
 import { stocktakesProblem, verifiedProblem } from '../public/js/stocktake.js';
 import { savedViewsProblem } from '../public/js/saved-views.js';
@@ -26,7 +27,7 @@ import { newLines } from '../public/js/history-merge.js';
    checked, the changes a page sends (with revisions against lost updates), and the deltas a page asks for. */
 
 /* The settings that live beside the lists. Their names are the keys the page uses. */
-export const SETTING_KEYS = ['whereDays', 'stockRooms', 'savedViews', 'syncSchedule', 'typeRules', 'company', 'graph', 'graphUnmatched', 'graphAmbiguous', 'adUnmatched', 'adPrintQueues', 'syncRuns', 'feedRequest', 'testRuns', 'graphFields', 'backupExport', 'backupExportRun', 'restoreTest', 'digest', 'digestRun', 'viewMailRuns', 'smtp', 'ldapCa', 'contracts', 'licences', 'currency', 'contacts', 'graphCerts', 'lsIpLocations', 'lsNets', 'lsPresence', 'adShort', 'autoBackups', 'fieldLayout', 'locs', 'sites', 'vlans', 'domains', 'models', 'subnets', 'typeFields', 'racks', 'policy', 'feedOn', 'feedSync', 'ldap', 'lansweeper', 'mapPos', 'plans', 'typeMap', 'modelMap', 'skipIpOnly', 'backupKeep', 'useLansweeper', 'useAd', 'useGraph', 'lsSource', 'fillGraph', 'fillAd', 'intake', 'mergeTwins', 'adLocMap', 'locMap', 'locFromOffice', 'adLocAuto', 'fieldOrder', 'fieldMode', 'fieldNewest', 'hiddenParts', 'syncChanges', 'stocktakes', 'peopleNotSame', 'groupRoles', 'lifecycle', 'seq', 'codeN', 'rseq'];
+export const SETTING_KEYS = ['whereDays', 'stockRooms', 'savedViews', 'syncSchedule', 'typeRules', 'company', 'graph', 'graphUnmatched', 'graphAmbiguous', 'adUnmatched', 'adPrintQueues', 'syncRuns', 'feedRequest', 'testRuns', 'graphFields', 'backupExport', 'backupExportRun', 'restoreTest', 'digest', 'digestRun', 'viewMailRuns', 'smtp', 'ldapCa', 'contracts', 'licences', 'currency', 'contacts', 'graphCerts', 'lsIpLocations', 'lsNets', 'lsPresence', 'adShort', 'autoBackups', 'fieldLayout', 'locs', 'sites', 'vlans', 'domains', 'models', 'subnets', 'typeFields', 'racks', 'policy', 'feedOn', 'feedSync', 'ldap', 'lansweeper', 'mapPos', 'plans', 'typeMap', 'modelMap', 'skipIpOnly', 'backupKeep', 'useLansweeper', 'useAd', 'useGraph', 'lsSource', 'fillGraph', 'fillAd', 'intake', 'mergeTwins', 'adLocMap', 'locMap', 'locFromOffice', 'adLocAuto', 'fieldOrder', 'fieldMode', 'fieldNewest', 'hiddenParts', 'syncChanges', 'stocktakes', 'peopleNotSame', 'groupRoles', 'lifecycle', 'seq', 'codeN', 'rseq', 'support'];
 /* Preferences that are saved without a revision: the last save wins. */
 export const LAST_WINS = ['mapPos'];
 /* The settings a page may change. The counters, the connections' results and the certificates belong to the server. */
@@ -35,7 +36,7 @@ export const INTAKE_SOURCES = ['lansweeper', 'ad', 'graph'];
 /* New devices go straight into the inventory, as asset tools do: only what needs a person's decision waits (a second
    record, an address without a name, a device no source has seen for long). A source set to wait (Settings) waits. */
 export const intakeOf = (s, src) => ((s.intake || {})[src] === 'review' ? 'review' : 'direct');
-export const PAGE_SETTINGS = ['whereDays', 'stockRooms', 'savedViews', 'syncSchedule', 'typeRules', 'company', 'contracts', 'licences', 'currency', 'contacts', 'autoBackups', 'fieldLayout', 'locs', 'sites', 'vlans', 'domains', 'models', 'subnets', 'typeFields', 'racks', 'policy', 'feedOn', 'feedSync', 'ldap', 'lansweeper', 'mapPos', 'plans', 'typeMap', 'modelMap', 'skipIpOnly', 'backupKeep', 'useLansweeper', 'useAd', 'useGraph', 'lsSource', 'fillGraph', 'fillAd', 'mergeTwins', 'adLocMap', 'locMap', 'locFromOffice', 'adLocAuto', 'fieldOrder', 'fieldMode', 'fieldNewest', 'hiddenParts', 'stocktakes', 'intake', 'peopleNotSame', 'groupRoles', 'lifecycle'];
+export const PAGE_SETTINGS = ['whereDays', 'stockRooms', 'savedViews', 'syncSchedule', 'typeRules', 'company', 'contracts', 'licences', 'currency', 'contacts', 'autoBackups', 'fieldLayout', 'locs', 'sites', 'vlans', 'domains', 'models', 'subnets', 'typeFields', 'racks', 'policy', 'feedOn', 'feedSync', 'ldap', 'lansweeper', 'mapPos', 'plans', 'typeMap', 'modelMap', 'skipIpOnly', 'backupKeep', 'useLansweeper', 'useAd', 'useGraph', 'lsSource', 'fillGraph', 'fillAd', 'mergeTwins', 'adLocMap', 'locMap', 'locFromOffice', 'adLocAuto', 'fieldOrder', 'fieldMode', 'fieldNewest', 'hiddenParts', 'stocktakes', 'intake', 'peopleNotSame', 'groupRoles', 'lifecycle', 'support'];
 const KINDS = ['object', 'rel', 'user', 'type', 'history', 'setting'];
 /* The largest inventory stored: generous (5000 devices with their software are about 11 MB), it only guards against a
    runaway import. A page save is limited to 30 MB before it gets here. The devices' history is not counted in it: it
@@ -281,6 +282,7 @@ function checkStateRules(s, size = true, newRels = null, portRels = null) {
     || s.hiddenParts.some(x => !['plans', 'network', 'racks'].includes(x)))) bad('The parts of the app turned off are floor plans, network and racks.');
   if (s.groupRoles !== undefined && s.groupRoles !== null) { const p = groupRolesProblem(s.groupRoles); if (p) bad(p); }
   { const p = lifecycleProblem(s.lifecycle); if (p) bad(p); }
+  { const p = supportProblem(s.support); if (p) bad(p); }
   { const p = whereDaysProblem(s.whereDays); if (p) bad(p); }
   /* Inventory checks (the Inventory check view): started, finished, what they found. */
   { const p = stocktakesProblem(s.stocktakes); if (p) bad(p); }
@@ -437,9 +439,10 @@ function checkStateRules(s, size = true, newRels = null, portRels = null) {
     if (o.src !== undefined && (!o.src || typeof o.src !== 'object' || Array.isArray(o.src) || Object.values(o.src).some(v => !['hand', 'ls', 'graph', 'ad'].includes(v)))) bad(`${o.name}: the sources of its fields are hand, Lansweeper, Intune or AD.`);
     if (o.defender !== undefined && (!o.defender || typeof o.defender !== 'object' || Array.isArray(o.defender) || Object.values(o.defender).some(v => typeof v !== 'string' || v.length > 60))) bad(`${o.name}: what Defender says is an object of short texts.`);
     if (o.notTwin !== undefined && o.notTwin !== true) bad(`${o.name}: "not a duplicate" is set or left out.`);
-    /* A device found by a sync and waiting in Pending devices: which source found it, when, and when it was ignored. */
+    /* A device found by a sync and waiting in Pending devices: which source found it, when, and when it was ignored; part:
+       merged into a device by hand as a part of it (a firewall's interface), which no sync takes the device's fields from. */
     if (o.review !== undefined && (!o.review || typeof o.review !== 'object' || Array.isArray(o.review) || !INTAKE_SOURCES.includes(o.review.src)
-      || Object.entries(o.review).some(([k, v]) => !['src', 'at', 'ignored', 'merged', 'filled', 'moved'].includes(k) || typeof v !== 'string' || v.length > (k === 'moved' ? 4000 : k === 'filled' ? 100 : 40)))) bad(`${o.name}: the review mark names its source and when.`);
+      || Object.entries(o.review).some(([k, v]) => !['src', 'at', 'ignored', 'merged', 'filled', 'moved', 'part'].includes(k) || (k === 'part' && v !== '1') || typeof v !== 'string' || v.length > (k === 'moved' ? 4000 : k === 'filled' ? 100 : 40)))) bad(`${o.name}: the review mark names its source and when.`);
     if (o.ad !== undefined && (!o.ad || typeof o.ad !== 'object' || Array.isArray(o.ad)
       || Object.values(o.ad).some(v => Array.isArray(v) ? v.length > 30 || v.some(x => typeof x !== 'string' || x.length > 60) : typeof v !== 'string' || v.length > 400))) bad(`${o.name}: the Active Directory data is an object of short texts.`);
     /* What each source says of a field ([value, as of]) and the source a person picked for it. */
@@ -733,7 +736,7 @@ export function movePersonRows(db, keepId, dropId, keepHadLogin) {
 
 /* A line for the log saying what a save from the page changed: the objects added, changed and removed by name, and how
    many relations, users, types and which settings. The history lines that go with an object change are not counted. */
-export const SETTING_NAMES = { whereDays: 'limits of Where are they?', stockRooms: 'store rooms', savedViews: 'saved views', typeRules: 'type rules', contracts: 'contracts', licences: 'licences', contacts: 'contacts', lifecycle: 'lifetimes and replacement prices', groupRoles: 'roles from groups', company: 'company', locs: 'locations', sites: 'sites',
+export const SETTING_NAMES = { support: 'support dates', whereDays: 'limits of Where are they?', stockRooms: 'store rooms', savedViews: 'saved views', typeRules: 'type rules', contracts: 'contracts', licences: 'licences', contacts: 'contacts', lifecycle: 'lifetimes and replacement prices', groupRoles: 'roles from groups', company: 'company', locs: 'locations', sites: 'sites',
   vlans: 'VLANs', domains: 'domains', models: 'models', subnets: 'subnets', typeFields: 'type fields', fieldLayout: 'field layout', racks: 'racks',
   policy: 'feed fields', ldap: 'LDAP', plans: 'floor plans', mapPos: 'map layout', typeMap: 'Lansweeper type names', modelMap: 'model renames', fieldOrder: 'field sources', fieldNewest: 'newest value wins', hiddenParts: 'parts of the app turned off', stocktakes: 'stocktakes',
   locMap: 'location texts', adLocMap: 'AD location texts', locFromOffice: 'location from the user\'s office', adLocAuto: 'rooms from AD\'s location', intake: 'new devices from the sources', fillGraph: 'Intune fills fields',

@@ -121,11 +121,11 @@ try {
   assert.equal(await p.locator('#grList [data-intune="managed"]').count(), 1, 'an Overview-only filter shows while it filters');
   // a column filter typed in the table before does not hide what the Overview opens
   await p.evaluate(async () => { const t = await import('/js/06-topbar.js'); Object.values(t.TBL).forEach(x => { x.filters = { name: 'zzz' }; }); });
-  await overview(); await p.click('.ov-row[data-ovos="Windows 10"]'); assert.deepEqual(await ids(), ['b'], 'the retired Windows 10 device is not in the list, as it is not in the count');
+  // Support ended (Windows 10 22H2 Home / Pro since October 2025): the retired one is not counted, nor listed
+  await overview(); await p.click('.ov-row[data-ovsup="ended"]'); assert.deepEqual(await ids(), ['b'], 'the retired Windows 10 device is not in the list, as it is not in the count');
   assert.ok(await p.evaluate(async () => Object.values((await import('/js/06-topbar.js')).TBL).every(x => !Object.keys(x.filters || {}).length)), 'column filters are cleared');
-  assert.equal(await p.locator('#statList [data-live].sel').count(), 1, 'Not retired shows in the sidebar while it filters');
-  assert.match(await p.textContent('#osList'), /Windows 10/);
-  await p.click('#osList [data-osfam]'); assert.equal((await ids()).length, 7, 'the way out of the system filter');
+  assert.equal(await p.locator('#supList [data-supfilter="ended"].sel').count(), 1, 'Support ended shows in the sidebar while it filters');
+  await p.click('#supList [data-supfilter="ended"]'); assert.equal((await ids()).length, 7, 'the way out of the support filter');
   assert.deepEqual(await p.evaluate(async () => { const { osFamily } = await import('/js/01-core.js');
     return ['Windows 10.0.22631', 'Windows 10.0.19045', 'Microsoft Windows 11 Enterprise', 'Win 10 Pro', 'Windows Server 2019 Standard', 'Windows Server 2012 R2 Datacenter', 'macOS 14.5', 'iPadOS 17.1', 'Android 14', 'Ubuntu 22.04', 'Win 2019', 'Win 2012 R2', 'Windows 2016 Standard', 'Windows 2000', 'VMware ESXi 8.0', 'Windows 10 Enterprise (10.0.22631)', 'Windows 10 Pro (10.0.19045)', 'Cisco IOS XE 17.9', 'FortiOS v7.2.8', ''].map(os => osFamily({ os })); }),
     ['Windows 11', 'Windows 10', 'Windows 11', 'Windows 10', 'Windows Server 2019', 'Windows Server 2012 R2', 'macOS', 'iOS / iPadOS', 'Android', 'Linux', 'Windows Server 2019', 'Windows Server 2012 R2', 'Windows Server 2016', 'Windows (other)', 'VMware ESXi', 'Windows 11', 'Windows 10', 'Cisco IOS', 'FortiOS', '']);
@@ -135,7 +135,7 @@ try {
     ['FortiOS', 'VMware ESXi', 'iOS / iPadOS', 'Other', '']);
 
   // Settings: a Graph record that fits two devices here is listed there
-  await p.click('#clearF');
+  if (await p.locator('#clearF').count()) await p.click('#clearF');
   await p.click('#setBtn'); await openSetTab(p, 'entra');
   await p.waitForSelector('#gaList');
   assert.match(await p.textContent('#gaList'), /Kiosk.*name.*INV-k1 KIOSK.*INV-k2 kiosk/s);

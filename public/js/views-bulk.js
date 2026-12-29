@@ -9,7 +9,7 @@ import { closeModal, confirmModal, modal } from './19-modal.js';
 import { locOptions } from './loc-pick.js';
 import { takeBackModal } from './27-handout.js';
 import { html, rawHtml } from './html.js';
-import { dupOf, resolveModal, reviewDo, reviewStale } from './15-review.js';
+import { dupOf, mergePickedModal, resolveModal, reviewDo, reviewStale } from './15-review.js';
 import { openObj } from './02-views.js';
 import { renderCards } from './views-cards.js';
 import { renderTable } from './views-table.js';
@@ -67,7 +67,7 @@ export function bindScopeActs(list){
 export function pickBar(list){
   const n = (st.bulk || new Set()).size;
   /* The picked devices' actions on a row of their own, always in one order: count, the Pending devices actions, Resolve, the rest. */
-  return n ? `<div class="pickrow"><b class="pick-n">${n} selected</b>${scopeActs(list)}${mergeBtn()}<button id="cdOpen" title="Open each as a tab">Open in tabs</button>${isAdmin() && !st.scope ? '<button id="cdGive" title="Give them to one person">Hand out…</button><button id="cdBack" title="Into stock, nobody assigned (where they go is asked)">Take back…</button><button id="cdMove" title="Put them all in one room; the next sync does not move them back">Move to room…</button><button id="cdEdit" title="Set or clear fields of them all, with a preview">Edit fields…</button><button id="cdRetire" title="Retire them: kept for the record, with their history; one Undo">Retire…</button><button id="cdDelete" class="danger-text" title="Delete them for good">Delete…</button>' : ''}${st.scope ? '' : '<button id="cdTable" title="The Table shows the same selection, with actions for all of them">Edit in Table</button>'}<button id="cdClear">Clear selection</button></div>`
+  return n ? `<div class="pickrow"><b class="pick-n">${n} selected</b>${scopeActs(list)}${mergeBtn()}<button id="cdOpen" title="Open each as a tab">Open in tabs</button>${isAdmin() && !st.scope ? '<button id="cdGive" title="Give them to one person">Hand out…</button><button id="cdBack" title="Into stock, nobody assigned (where they go is asked)">Take back…</button><button id="cdMove" title="Put them all in one room; the next sync does not move them back">Move to room…</button>' + (n > 1 ? '<button id="cdMerge" title="Records of one device, as a firewall found at the .1 of each network: keep one, the others go into it">Merge…</button>' : '') + '<button id="cdEdit" title="Set or clear fields of them all, with a preview">Edit fields…</button><button id="cdRetire" title="Retire them: kept for the record, with their history; one Undo">Retire…</button><button id="cdDelete" class="danger-text" title="Delete them for good">Delete…</button>' : ''}${st.scope ? '' : '<button id="cdTable" title="The Table shows the same selection, with actions for all of them">Edit in Table</button>'}<button id="cdClear">Clear selection</button></div>`
     : scopeActs(list, true);
 }
 /* The picked devices that are still among those shown (the inventory, or Pending devices): a pick does not reach across. */
@@ -85,6 +85,7 @@ export function bindPickBar(){
   const t = $('#cdTable'); if (t) t.onclick = () => { st.tab = 'table'; view(); };
   const c = $('#cdClear'); if (c) c.onclick = () => { st.bulk.clear(); keepScroll(renderCards); };
   const r = $('#cdRetire'); if (r) r.onclick = () => retirePicked();
+  const mg = $('#cdMerge'); if (mg) mg.onclick = () => mergePickedModal([...st.bulk], () => { st.bulk.clear(); render(); });
   const d = $('#cdDelete'); if (d) d.onclick = () => deletePicked();
 }
 /* The selected devices retired (those not retired yet) or deleted, from the List's or the Table's bar; the selection is
@@ -161,7 +162,7 @@ document.addEventListener('keydown', e => {
    the status, the responsible or any field of them all. */
 export const tableBulkBar = (list, n) => String(html`${n && st.scope ? html`<div class="pickrow"><b class="pick-n">${n} selected</b>${rawHtml(scopeActs(list))}${rawHtml(mergeBtn())}<button id="bkOpen" title="Open each as a tab">Open in tabs</button><button id="bkClear">Clear selection</button></div>` : ''}
 ${n && !st.scope ? html`<div class="pickrow"><b class="pick-n">${n} selected</b>${rawHtml(mergeBtn())}<select id="bkAct" aria-label="Do with the selected"><option value="">Actions…</option><option value="open">Open in tabs</option>${isAdmin() ? html`<option value="handout">Hand out to a person…</option><option value="edit">Edit fields…</option>` : ''}
-${isAdmin() ? html`<optgroup label="Move"><option value="move">Move to room…</option></optgroup>
+${isAdmin() ? html`<optgroup label="Move"><option value="move">Move to room…</option>${n > 1 ? html`<option value="merge">Merge into one…</option>` : ''}</optgroup>
 <optgroup label="Set status">${Object.entries(STATUS).map(([k, v]) => html`<option value="status:${k}">${v.label}</option>`)}<option value="status:__back">Take back…</option></optgroup>
 <optgroup label="Retire or delete"><option value="retire">Retire…</option><option value="delete">Delete…</option></optgroup>
 ${CONTACTS.list.length && isAdmin() ? Object.entries(CONTACT_KINDS).map(([k, l]) => html`<optgroup label="${l} responsible">${CONTACTS.list.filter(c => c.kind === k).sort((a, b) => a.name.localeCompare(b.name)).map(c => html`<option value="resp:${k}:${c.id}">${contactLabel(c)}</option>`)}<option value="resp:${k}:">- no ${l.toLowerCase()} responsible</option></optgroup>`) : ''}` : ''}</select><button id="bkClear">Clear selection</button></div>` : ''}`);
@@ -197,7 +198,7 @@ export function bindTableBulk(n){
   /* One menu for what is done with the selected: open them, move them, set their status, responsible or fields. */
   const ba = $('#bkAct'); if (ba) ba.onchange = () => {
     const v = ba.value, at = v.indexOf(':'), what = at < 0 ? v : v.slice(0, at), arg = v.slice(at + 1); ba.value = '';
-    if (what === 'open') openObjs([...st.bulk]); else if (what === 'handout') handOutModal([...st.bulk]); else if (what === 'edit') bulkEditModal([...st.bulk]); else if (what === 'move') moveModal([...st.bulk], renderTable); else if (what === 'status') bulkStatus(arg); else if (what === 'resp') bulkResp(arg); else if (what === 'retire') retirePicked(); else if (what === 'delete') deletePicked();
+    if (what === 'open') openObjs([...st.bulk]); else if (what === 'handout') handOutModal([...st.bulk]); else if (what === 'edit') bulkEditModal([...st.bulk]); else if (what === 'move') moveModal([...st.bulk], renderTable); else if (what === 'status') bulkStatus(arg); else if (what === 'resp') bulkResp(arg); else if (what === 'retire') retirePicked(); else if (what === 'delete') deletePicked(); else if (what === 'merge') mergePickedModal([...st.bulk], () => { st.bulk.clear(); renderTable(); });
   };
 }
 

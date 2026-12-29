@@ -497,6 +497,8 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
     for (const r of records) {
       const ref = refOf(r), o = ref && byAsset.get(ref);
       if (!o) continue;
+      /* A part merged in by hand (one of a firewall's interfaces) is no second record of the device: it never updates it. */
+      if (o.excluded && o.review && o.review.part) continue;
       const t = o.excluded && o.review && o.review.merged ? s.objs.find(x => x.id === o.review.merged) : o;
       if (!t || t.excluded || t.detached || (o !== t && (t.accessories || []).some(a => lc(a.seenAs) === lc(o.name)))) continue;
       const cand = { ref, day: scanOf.get(ref), merged: o !== t }, had = best.get(t.id);
@@ -547,7 +549,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
     if (!found && (sameName.length > 1 || sameSerial.length > 1)) { counts.ambiguous = (counts.ambiguous || 0) + 1; continue; }
     /* A record merged into a device as the same device (a reinstall or a new mainboard: its serial number or name changed)
        is that device: it is updated, so it does not go quiet. One merged as a docking station stays the dock's (below). */
-    if (found && found.excluded && found.review && found.review.merged) {
+    if (found && found.excluded && found.review && found.review.merged && !found.review.part) {
       const t = s.objs.find(o => o.id === found.review.merged);
       const asDock = t && (t.accessories || []).some(a => lc(a.seenAs) === lc(found.name));
       if (t && !asDock && !t.excluded && !t.detached && !(ref && superseded.has(ref)) && !matched.has(t.id)) found = t;
@@ -564,6 +566,13 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
       /* Saved only when its links changed, not on every push. */
       if (t && Array.isArray(r.links) && JSON.stringify(linksOf(r.links)) !== JSON.stringify((found.feed || {}).links || [])) { found.feed = { ...(found.feed || { sys: 'Lansweeper' }), links: linksOf(r.links), linksAt: seen }; counts.scans = (counts.scans || 0) + 1; }
       if (t && Array.isArray(r.links)) pairs.push({ r: { links: r.links }, obj: t, linksOnly: true });
+      /* A part merged in by hand (an interface of a firewall) whose address changed: its interface on the device follows. */
+      const nip = t && found.review.part && typeof r.ip === 'string' ? r.ip.trim() : '';
+      if (nip && nip !== found.ip && !(t.nics || []).some(n => n.ip === nip) && t.ip !== nip) {
+        const n = (t.nics || []).find(x => x.merged === found.name && x.ip === found.ip);
+        if (n) { ((s.history ??= {})[t.id] ??= []).unshift({ t: seen, msg: `Lansweeper: interface ${n.ip} (${found.name}) is now ${nip}` }); n.ip = nip; n.name = 'Interface ' + nip; counts.updated++; }
+        found.ip = nip;
+      }
       counts.excluded = (counts.excluded || 0) + 1; continue;
     }
     if (found && found.detached) { counts.detached = (counts.detached || 0) + 1; continue; }

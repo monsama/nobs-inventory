@@ -4,6 +4,7 @@ import { renderSetMaint, renderSetLog } from './settings-maint.js';
 import { renderSetUsers, renderSetCompany, renderSetAccess } from './settings-users.js';
 import { renderSetApi } from './settings-api.js';
 import { renderSetTypes } from './settings-types.js';
+import { renderSetSupport } from './settings-support.js';
 import { renderSetGraph } from './settings-graph.js';
 import { renderSetLdap } from './settings-ldap.js';
 import { renderLsToggle, renderSetFeed, renderTypeMap, renderTypeRules } from './settings-feed.js';
@@ -28,10 +29,10 @@ export * from './settings-types.js';
 /* ---------- settings ---------- */
 /* ---------- settings: tabs, as in NOBS SQL ---------- */
 /* What everyone sets up first comes first; the sources (each optional) after them. */
-export const SET_TABS = [['locations','Locations'],['users','People'],['access','Access'],['company','Company'],['types','Device types'],['vlans','Network'],['subnets','Subnets'],['domains','Domains'],['sources','Data sources'],['feed','Lansweeper'],['directory','Active Directory'],['entra','Entra & Intune'],['maintenance','Health'],['backups','Backups'],['mail','E-mail'],['log','Log'],['about','About']];
+export const SET_TABS = [['locations','Locations'],['users','People'],['access','Access'],['company','Company'],['types','Device types'],['support','Support dates'],['vlans','Network'],['subnets','Subnets'],['domains','Domains'],['sources','Data sources'],['feed','Lansweeper'],['directory','Active Directory'],['entra','Entra & Intune'],['maintenance','Health'],['backups','Backups'],['mail','E-mail'],['log','Log'],['about','About']];
 /* Six tabs: the sources (all their fields together, then Lansweeper, AD, Entra a page each) under Data sources, and backups,
    e-mail and the log under System, each group with a row of its own; About is a link at the foot. */
-const SET_GROUPS = { users: [['users', 'People'], ['access', 'Access'], ['company', 'Company']], vlans: [['vlans', 'VLANs'], ['subnets', 'Subnets'], ['domains', 'Domains']], sources: [['sources', 'All fields'], ['feed', 'Lansweeper'], ['directory', 'Active Directory'], ['entra', 'Entra & Intune']], maintenance: [['maintenance', 'Health'], ['backups', 'Backups'], ['mail', 'E-mail'], ['log', 'Log']] };
+const SET_GROUPS = { types: [['types', 'Device types'], ['support', 'Support dates']], users: [['users', 'People'], ['access', 'Access'], ['company', 'Company']], vlans: [['vlans', 'VLANs'], ['subnets', 'Subnets'], ['domains', 'Domains']], sources: [['sources', 'All fields'], ['feed', 'Lansweeper'], ['directory', 'Active Directory'], ['entra', 'Entra & Intune']], maintenance: [['maintenance', 'Health'], ['backups', 'Backups'], ['mail', 'E-mail'], ['log', 'Log']] };
 const TOP_TABS = [['locations','Locations'],['users','Users'],['types','Device types'],['vlans','Network'],['sources','Data sources'],['maintenance','System']];
 export const setGroupOf = k => Object.keys(SET_GROUPS).find(g => SET_GROUPS[g].some(([x]) => x === k)) || null;
 /* Opens the Settings dialog: the top row of tabs, a second row for a group's tabs, and the pane of st.setTab. */
@@ -118,7 +119,7 @@ export function renderSetPane(){
     sources: '<div id="setSources"></div>',
     locations: '<div id="setLocs"></div>',
     vlans: '<div class="panelbox"><div class="hdr">VLANs <span class="cnt" id="vlCnt"></span></div><div id="setVlans"></div></div>', subnets: '<div class="panelbox" id="setSubnets"></div>', domains: '<div class="panelbox" id="setDomains"></div>',
-    types: '<div id="setTypes"></div>',
+    types: '<div id="setTypes"></div>', support: '<div id="setSupport"></div>',
     users: '<div id="setUsers"></div>', access: '<div id="setAccess"></div><div id="setApi"></div>', company: '<div id="setCompany"></div>',
     maintenance: '<div id="setMaint"></div>', backups: '<div id="setMaint"></div>', mail: '<div id="setMaint"></div>',
     log: '<div id="setLog"></div>',
@@ -132,7 +133,7 @@ export function renderSetPane(){
   const mt = $('#mergeTwins'); if (mt) mt.onchange = () => { st.mergeTwins = mt.checked; queueServerSave(); };
   bindIntakeRows(document);
   fullTextTooltips(pane);
-  ({feed: () => { renderLsToggle(); renderSetFeed(); renderTypeMap(); renderTypeRules(); renderSourceFields(); }, directory: () => { renderSetLdap(); renderSourceFields(); }, entra: () => { renderSetGraph(); renderSourceFields(); }, sources: renderSetSources, locations: renderSetLocs, vlans: renderSetVlans, subnets: renderSetSubnets, domains: renderSetDomains, types: renderSetTypes, users: renderSetUsers, access: () => { renderSetAccess(); renderSetApi(); }, company: renderSetCompany, maintenance: renderSetMaint, backups: renderSetMaint, mail: renderSetMaint, log: renderSetLog, about: renderSetAbout})[st.setTab]();
+  ({feed: () => { renderLsToggle(); renderSetFeed(); renderTypeMap(); renderTypeRules(); renderSourceFields(); }, directory: () => { renderSetLdap(); renderSourceFields(); }, entra: () => { renderSetGraph(); renderSourceFields(); }, sources: renderSetSources, locations: renderSetLocs, vlans: renderSetVlans, subnets: renderSetSubnets, domains: renderSetDomains, types: renderSetTypes, support: renderSetSupport, users: renderSetUsers, access: () => { renderSetAccess(); renderSetApi(); }, company: renderSetCompany, maintenance: renderSetMaint, backups: renderSetMaint, mail: renderSetMaint, log: renderSetLog, about: renderSetAbout})[st.setTab]();
   applyRole();
 }
 

@@ -2408,6 +2408,9 @@ table.grid.prns td{white-space:normal;vertical-align:top}
 .pv-list .lrow .st-ico .st-txt{display:inline}
 .lrow .st-ico.stock,td.t-chips .st-ico.stock{background:var(--hover);color:var(--muted)}
 .lrow .st-ico.retired,td.t-chips .st-ico.retired{background:var(--hover);color:var(--muted);opacity:.8}
+.lrow .st-ico.sup-ended,td.t-chips .st-ico.sup-ended{background:color-mix(in srgb,var(--danger) 13%,transparent);color:var(--badtext)}
+.lrow .st-ico.sup-soon,td.t-chips .st-ico.sup-soon{background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warntext)}
+.lrow .st-ico.sup-regular,td.t-chips .st-ico.sup-regular{background:var(--hover);color:var(--muted)}
 .lrow .st-ico.wty-ended,td.t-chips .st-ico.wty-ended{background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warntext)}
 .lrow .st-ico.virt,td.t-chips .st-ico.virt{background:color-mix(in srgb,var(--t-server) 13%,transparent);color:var(--t-server)}
 .lrow .st-ico.edited,td.t-chips .st-ico.edited{background:var(--hover);color:var(--muted);cursor:pointer}
@@ -2617,7 +2620,7 @@ body.dense table.grid:is(.ips,.prns,.sw,.contracts) th{height:28px}
   .box.settings #setTabs .set-find{order:0}
   .box.settings #setTabs [data-st="locations"]{order:10}
   .box.settings #setTabs [data-sg="users"]{order:20}.box.settings #setTabs [data-sub="users"]{order:21}
-  .box.settings #setTabs [data-st="types"]{order:30}
+  .box.settings #setTabs [data-sg="types"]{order:30}.box.settings #setTabs [data-sub="types"]{order:31}
   .box.settings #setTabs [data-sg="vlans"]{order:40}.box.settings #setTabs [data-sub="vlans"]{order:41}
   .box.settings #setTabs [data-sg="sources"]{order:50}.box.settings #setTabs [data-sub="sources"]{order:51}
   .box.settings #setTabs [data-sg="maintenance"],.box.settings #setTabs [data-st="maintenance"]{order:60}.box.settings #setTabs [data-sub="maintenance"]{order:61}
@@ -3372,3 +3375,33 @@ label.lbl-edited::after{content:'';display:inline-block;width:7px;height:7px;bor
 .cv-btn .i{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
 .cv-btn.done{color:var(--oktext);border-color:currentColor}
 #objbar>.tabs-cap{margin-right:8px}
+/* Merge...: the devices picked, one to keep. */
+.mg-list{display:flex;flex-direction:column;gap:4px;margin:8px 0 12px;max-height:46vh;overflow:auto}
+.mg-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--bd2);border-radius:6px;cursor:pointer}
+.mg-row:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.mg-row input{margin:0;flex:none}
+.mg-name{display:flex;flex-direction:column;min-width:0}
+.mg-name b,.mg-name small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mg-name small{color:var(--muted)}
+/* The device page's Support fact, coloured as the list's icon: ended red, ending soon amber. */
+.ofacts .of-sup .sup-ended{color:var(--badtext);font-weight:600}
+.ofacts .of-sup .sup-soon{color:var(--warntext);font-weight:600}
+/* On a phone the products wrap rather than being cut. */
+@media (max-width:760px){ .obj.otabbed .of>span.of-sup{white-space:normal} }
+/* Support dates: the state in words (settings, Table), and the settings' table. */
+.sup-d.sup-ended{color:var(--badtext);font-weight:600}
+.sup-d.sup-soon{color:var(--warntext);font-weight:600}
+.sup-d.sup-regular{color:var(--muted)}
+table.grid.mini.sup-tbl{min-width:0}
+.sup-tbl td.sup-ed{white-space:normal;min-width:90px}
+.sup-tbl tr.sup-grp th{background:var(--hover);text-align:left;font-weight:600;padding-top:6px;padding-bottom:6px}
+.sup-tbl tr.sup-old td{color:var(--muted)}
+.sup-tbl .datefield{width:132px}
+.sup-add .datefield{width:140px}
+.sup-more{padding-left:10px}
+.sup-tbl .mk.sup-mine{background:var(--hover);color:var(--muted)}
+.sup-add{flex-wrap:wrap;gap:8px;align-items:center}
+.sup-add .sup-dl{display:inline-flex;align-items:center;gap:6px;color:var(--muted);white-space:nowrap}
+.sup-add #supVer{width:200px}
+/* Support names up to two products with their dates: room for both (still cut on a narrow screen, the tooltip has all). */
+.obj.otabbed .of:has(>.of-sup){max-width:560px}

@@ -1,4 +1,5 @@
 /* Loading from the server: reloads, checks for other people's changes, unsaved changes put back on top. */
+import { SQL_VERSIONS } from './support-view.js';
 import { applyDelta } from './delta.js';
 import { $, REVIEW, UNDO, CONTACTS, SYNC, oncePerDraw } from './01-core.js';
 import { setUsers } from './04-settings.js';
@@ -102,6 +103,16 @@ function knownSoftwareNow(){
   for (const o of objs) if (Object.hasOwn(o, 'software')) m.set(o.id, Array.isArray(o.software) ? o.software : []);
   return m;
 }
+/* The SQL Server versions on each device (api/software/sql), for the support marks (support-view.js) of the devices
+   whose software the page has not read. */
+function loadSqlVersions(){
+  fetch('api/software/sql', {credentials: 'same-origin'}).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j || !j.sql || typeof j.sql !== 'object') return;
+    const was = JSON.stringify([...SQL_VERSIONS]);
+    SQL_VERSIONS.clear(); for (const [id, v] of Object.entries(j.sql)) if (Array.isArray(v)) SQL_VERSIONS.set(id, v.map(String));
+    if (was !== JSON.stringify([...SQL_VERSIONS]) && !heldBack()) render();
+  }).catch(() => { /* offline: read again with the next load */ });
+}
 /* How many devices use each licence, from the server, for the Overview while the software is not read. */
 function loadLicenceUse(){
   fetch('api/licence-use', {credentials: 'same-origin'}).then(r => r.ok ? r.json() : null).then(j => {
@@ -196,7 +207,7 @@ export async function reloadFromServer({ flush = true, skip = [], discard = fals
   dropMissingTabs();
   render();
   SW.pkgs = null; pkgGen++;
-  setTimeout(loadLicenceUse, 0);
+  setTimeout(loadLicenceUse, 0); setTimeout(loadSqlVersions, 0);
   return true;
 }
 /* Puts unsaved records back after a reload: objects, connections, users, types and history. */
@@ -307,7 +318,7 @@ function applyState(d){
   st.lsPresence = d.lsPresence && typeof d.lsPresence === 'object' ? d.lsPresence : null;
   st.adShort = d.adShort && typeof d.adShort === 'object' ? d.adShort : null;   /* an AD read set aside as short */   /* the newest Lansweeper push day, for Gone from */
   st.lsNets = Array.isArray(d.lsNets) ? d.lsNets : [];   /* subnet suggestions from Lansweeper, read only */
-  st.whereDays = d.whereDays && typeof d.whereDays === 'object' ? d.whereDays : {}; st.autoBackups = d.autoBackups !== false; st.typeMap = d.typeMap || {}; st.modelMap = d.modelMap || {}; st.skipIpOnly = !!d.skipIpOnly; st.mergeTwins = !!d.mergeTwins; st.adLocMap = d.adLocMap || {}; st.locMap = d.locMap || {}; st.locFromOffice = !!d.locFromOffice; st.adLocAuto = typeof d.adLocAuto === 'string' ? d.adLocAuto : ''; st.stockRooms = d.stockRooms && typeof d.stockRooms === 'object' ? d.stockRooms : {}; st.savedViews = Array.isArray(d.savedViews) ? d.savedViews : []; st.fieldOrder = d.fieldOrder || null; st.fieldNewest = Array.isArray(d.fieldNewest) ? d.fieldNewest : null; st.hiddenParts = Array.isArray(d.hiddenParts) ? d.hiddenParts : []; st.fieldMode = d.fieldMode || null; st.syncChanges = d.syncChanges || {}; st.stocktakes = Array.isArray(d.stocktakes) ? d.stocktakes : []; st.peopleNotSame = Array.isArray(d.peopleNotSame) ? d.peopleNotSame : []; st.groupRoles = Array.isArray(d.groupRoles) ? d.groupRoles : []; st.lifecycle = d.lifecycle && typeof d.lifecycle === 'object' ? d.lifecycle : {}; st.fillGraph = d.fillGraph !== false; st.fillAd = d.fillAd !== false; st.intake = d.intake && typeof d.intake === 'object' ? d.intake : {}; st.syncRuns = d.syncRuns && typeof d.syncRuns === 'object' ? d.syncRuns : {}; st.feedRequest = d.feedRequest && typeof d.feedRequest === 'object' ? d.feedRequest : {}; st.testRuns = d.testRuns && typeof d.testRuns === 'object' ? d.testRuns : {}; st.backupKeep = d.backupKeep || 10;
+  st.whereDays = d.whereDays && typeof d.whereDays === 'object' ? d.whereDays : {}; st.autoBackups = d.autoBackups !== false; st.typeMap = d.typeMap || {}; st.modelMap = d.modelMap || {}; st.skipIpOnly = !!d.skipIpOnly; st.mergeTwins = !!d.mergeTwins; st.adLocMap = d.adLocMap || {}; st.locMap = d.locMap || {}; st.locFromOffice = !!d.locFromOffice; st.adLocAuto = typeof d.adLocAuto === 'string' ? d.adLocAuto : ''; st.stockRooms = d.stockRooms && typeof d.stockRooms === 'object' ? d.stockRooms : {}; st.savedViews = Array.isArray(d.savedViews) ? d.savedViews : []; st.fieldOrder = d.fieldOrder || null; st.fieldNewest = Array.isArray(d.fieldNewest) ? d.fieldNewest : null; st.hiddenParts = Array.isArray(d.hiddenParts) ? d.hiddenParts : []; st.fieldMode = d.fieldMode || null; st.syncChanges = d.syncChanges || {}; st.stocktakes = Array.isArray(d.stocktakes) ? d.stocktakes : []; st.peopleNotSame = Array.isArray(d.peopleNotSame) ? d.peopleNotSame : []; st.groupRoles = Array.isArray(d.groupRoles) ? d.groupRoles : []; st.lifecycle = d.lifecycle && typeof d.lifecycle === 'object' ? d.lifecycle : {}; st.support = Array.isArray(d.support) ? d.support : []; st.fillGraph = d.fillGraph !== false; st.fillAd = d.fillAd !== false; st.intake = d.intake && typeof d.intake === 'object' ? d.intake : {}; st.syncRuns = d.syncRuns && typeof d.syncRuns === 'object' ? d.syncRuns : {}; st.feedRequest = d.feedRequest && typeof d.feedRequest === 'object' ? d.feedRequest : {}; st.testRuns = d.testRuns && typeof d.testRuns === 'object' ? d.testRuns : {}; st.backupKeep = d.backupKeep || 10;
   /* For an admin: the last restore test and copy of the backups (for the bell), the last mail of each saved view. */
   st.restoreTest = d.restoreTest || null; st.backupExportRun = d.backupExportRun || null; st.viewMailRuns = d.viewMailRuns && typeof d.viewMailRuns === 'object' ? d.viewMailRuns : {};
   LOCS.forEach(l => { const x = l.split(' / ')[0]; if (!SITES.includes(x)) SITES.push(x); });   /* locations saved before sites existed */

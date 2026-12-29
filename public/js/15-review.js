@@ -1,7 +1,7 @@
 /* Pending devices: the devices a sync found (Lansweeper, AD, Entra or Intune) that wait for someone to say whether they belong
    in the inventory. Cards and Table show them (st.scope, 01-core.js); Accept makes one an ordinary device, Ignore keeps it
    out of every sync from then on, so it does not come back. Ignored devices can be brought back from their own list. */
-import { evEl, $, $$, byId, PERSONAL, REVIEW, REVIEW_SRC, REVIEW_STALE_DAYS, dayText, hist, lastSeenOf, now, objs, rels, setWhyOf, st, toastUndo, twinOf } from './01-core.js';
+import { evEl, $, $$, byId, PERSONAL, TYPES, REVIEW, REVIEW_SRC, REVIEW_STALE_DAYS, dayText, hist, lastSeenOf, now, objs, rels, setWhyOf, st, toastUndo, twinOf } from './01-core.js';
 import { closeModal, confirmModal, modal } from './19-modal.js';
 import { html } from './html.js';
 import { unplace } from './03-object-modals.js';
@@ -112,6 +112,12 @@ function merge(pairs, how = ''){
       /* One already there keeps its name, kind and serial as typed; a device holds up to 100 attachments. */
       const acc = { name: had ? had.name : 'Docking station', kind: had && had.kind ? had.kind : 'Dock', ...(had && had.serial ? { serial: had.serial } : o.serial ? { serial: o.serial } : {}), ...(o.mac ? { mac: o.mac } : had && had.mac ? { mac: had.mac } : {}), seenAs: String(o.name).slice(0, 120) };
       if (had) t.accessories = accs.map(a => a === had ? acc : a); else if (accs.length < 100) t.accessories = [...accs, acc];
+    } else if (how === 'hand'){
+      /* Merged by hand (several records of one device, as a firewall's interfaces each found at its own address): each
+         of its addresses becomes an interface of the device, so a search for any of them finds it. */
+      const ips = [...new Set([o.ip, ...(o.nics || []).map(n => n && n.ip)].filter(ip => ip && ip !== t.ip))];
+      const nics = ips.map((ip, i) => ({ name: 'Interface ' + ip, ip, ...(i === 0 && o.mac ? { mac: o.mac } : {}), merged: o.name }));
+      if (nics.length) t.nics = [...(t.nics || []).filter(n => !ips.includes(n.ip) && n.merged !== o.name), ...nics];
     } else if (o.ip && o.ip !== t.ip){
       const nic = { name: 'Second record', ip: o.ip, ...(o.mac ? { mac: o.mac } : {}), merged: o.name };
       t.nics = [...(t.nics || []).filter(n => n.ip !== o.ip && n.merged !== o.name), nic];
@@ -130,10 +136,39 @@ function merge(pairs, how = ''){
     if (!REVIEW.includes(o)) REVIEW.push(o);
     const src = (o.review && o.review.src) || (o.feed ? 'lansweeper' : o.inAd ? 'ad' : o.graph ? 'graph' : 'lansweeper');
     const kept = movedIds.filter(m => rels.some(r => `${r.id}:` === m.slice(0, m.lastIndexOf(':') + 1))).join(',');
-    o.review = { src, at: (o.review && o.review.at) || now(), ignored: now(), merged: t.id, ...(filled.length ? { filled: filled.join(',') } : {}), ...(kept && kept.length <= 4000 ? { moved: kept } : {}) }; o.excluded = true;
+    o.review = { src, at: (o.review && o.review.at) || now(), ignored: now(), merged: t.id, ...(how === 'hand' ? { part: '1' } : {}), ...(filled.length ? { filled: filled.join(',') } : {}), ...(kept && kept.length <= 4000 ? { moved: kept } : {}) }; o.excluded = true;
     hist(o, now(), `Merged into ${t.name} by ${who()}: kept as ignored, so no sync brings it back`);
-    hist(t, now(), dock ? `${o.name} merged into this device as a docking station by ${who()}` : `${o.name} merged into this device by ${who()}${o.ip && o.ip !== t.ip ? ` (its address ${o.ip} kept as an adapter)` : ''}`);
+    hist(t, now(), dock ? `${o.name} merged into this device as a docking station by ${who()}` : `${o.name} merged into this device by ${who()}${o.ip && o.ip !== t.ip ? ` (its address ${o.ip} kept as ${how === 'hand' ? 'an interface' : 'an adapter'})` : ''}`);
   }
+}
+/* Merge... on picked devices (admin only): several records of one device (a firewall found once per interface, at each
+   VLAN's .1) become one. The one kept is picked; the others go into it as merge does: their addresses as interfaces,
+   their empty fields filled in, their connections moved, kept as ignored so no sync brings them back. Undo, and
+   Unignore under Pending devices -> Ignored (Unmerge), give them back. */
+const IP_NAME = /^\d{1,3}(\.\d{1,3}){3}$/;
+const keepScore = o => (o.status === 'retired' ? -100 : 0) + (IP_NAME.test(String(o.name || '').trim()) ? -10 : 0)
+  + ['serial', 'model', 'purpose', 'loc', 'mac'].filter(k => o[k]).length + rels.filter(r => r.from === o.id || r.to === o.id).length;
+export function mergePickedModal(ids, after = () => {}){
+  const list = ids.map(byId).filter(o => o && objs.includes(o) && !o.review);
+  if (!isAdmin() || list.length < 2) return;
+  let keep = [...list].sort((a, b) => keepScore(b) - keepScore(a))[0];
+  const srcOf = o => o.feed ? 'Lansweeper' : o.inAd ? 'AD' : o.graph ? 'Intune' : 'by hand';
+  const rows = list.map(o => html`<label class="mg-row"><input type="radio" name="mgKeep" value="${o.id}"${o === keep ? html` checked` : ''}><span class="mg-name"><b>${o.name}</b><small>${[TYPES[o.type] ? TYPES[o.type].label : o.type, o.ip, srcOf(o)].filter(Boolean).join(' · ')}</small></span></label>`);
+  modal(html`<div class="mh">Merge ${list.length} devices into one</div><div class="mb">
+    <p class="note">For records of one device, as a firewall found once per network at each .1 address. Pick the one to keep:</p>
+    <div class="mg-list" role="radiogroup" aria-label="The device to keep">${rows}</div>
+    <p class="note">The others go into it: their addresses become its interfaces, their empty fields fill its own, their connections move to it. They are kept under Pending devices → Ignored, so no sync brings them back; Unignore there takes one out again.</p>
+    </div><div class="mf"><button id="mgCancel">Cancel</button><button id="mgOk" class="primary"></button></div>`, 'sm');
+  const label = () => { $('#mgOk').textContent = `Merge into ${keep.name}`; };
+  label();
+  $$('input[name="mgKeep"]').forEach(r => { r.onchange = () => { keep = list.find(o => o.id === /** @type {HTMLInputElement} */ (r).value) || keep; label(); }; });
+  $('#mgCancel').onclick = closeModal;
+  $('#mgOk').onclick = () => {
+    const t = keep, others = list.filter(o => o !== t);
+    closeModal();
+    withUndo([t, ...others], `${others.length === 1 ? others[0].name : others.length + ' devices'} merged into ${t.name}`, () => merge(others.map(o => [o, t]), 'hand'));
+    queueServerSave(); after();
+  };
 }
 /* Undo puts every device touched back as it was: its fields, and in which list it sits; and the relations a merge moved. */
 function withUndo(list, msg, change, { reload = false } = {}){

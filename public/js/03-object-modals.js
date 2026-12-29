@@ -30,6 +30,7 @@ import { editText, fieldNote } from './restore.js';
 import { bindHistory, historyPanel, refreshHistory } from './28-restore.js';
 import { ensureHistory } from './server-load.js';
 import { timelinePanel, bindTimeline } from './29-timeline.js';
+import { supportFact } from './support-view.js';
 import { html, rawHtml } from './html.js';
 import { anyOutlets, bindPatchPanel, patchPanel } from './24-patch.js';
 import { cordTarget, findOutlet, outletLabel, outletOf, panelPortNo } from './cabling.js';
@@ -381,6 +382,9 @@ export function renderObj(o){
   const srcs = o.status === 'retired' ? [] : sourcesOf(o);
   if (srcs.length) facts.push(['Sources', srcs.length > 1 && srcs.every(x => x.gone) ? 'Gone from all' : srcs.map(x => x.gone ? `${x.src === 'ad' ? 'AD' : x.name} gone` : (x.src === 'ad' ? 'AD' : x.name)).join(' · '),
     srcs.map(x => `${x.name}: ${x.gone ? 'gone, ' + x.when : 'lists it'}`).join('\n')]);
+  /* Microsoft's support of its Windows and SQL Server (support-view.js), coloured as the list's icon. */
+  const sup = o.status === 'retired' ? null : supportFact(o);
+  if (sup) facts.push(['Support', sup.text, sup.tip]);
   /** @type {[string, string, number|string][]} */ const TABS = [['details', 'Details', 0], ['relations', 'Relations', rs.length], ...(srcHtml ? [/** @type {[string, string, number]} */ (['sources', 'Sources', 0])] : []), ['history', 'History', 0]];
   /* A device with ports (a switch, router, firewall): its ports are a tab of its own page, with the ports in use. */
   const portsUsed = hasPorts(o) ? used(o) : 0;   /* as the List counts them: the ports with a device, and linked LAGs */
@@ -391,7 +395,7 @@ export function renderObj(o){
   if (st.objTabFor !== o.id){ st.objTab = 'details'; st.objTabFor = o.id; }
   const tab = TABS.some(t => t[0] === st.objTab) ? st.objTab : 'details';
   $('#view').innerHTML = html`${rawHtml(reviewBanner(o))}${twinBanner(o)}${retiredBar}<div class="obj otabbed${o.status === 'retired' ? ' is-retired' : ''}" data-otab="${tab}">
-    <div class="ofacts" aria-label="Key facts">${facts.map(([k, v, t]) => html`<span class="of"><small>${k}</small>${k === 'User' && o.uid && o.user ? html`<button type="button" class="link of-person" data-showperson="${o.uid}" title="${o.user}'s devices">${v}</button>` : k === 'Network' && plug ? html`<button type="button" class="link of-person of-net mono" data-netport="${plug.sw.id}" title="${t}">${v}</button>` : html`<span title="${t || v}">${v || '-'}</span>`}</span>`)}</div>
+    <div class="ofacts" aria-label="Key facts">${facts.map(([k, v, t]) => html`<span class="of"><small>${k}</small>${k === 'User' && o.uid && o.user ? html`<button type="button" class="link of-person" data-showperson="${o.uid}" title="${o.user}'s devices">${v}</button>` : k === 'Network' && plug ? html`<button type="button" class="link of-person of-net mono" data-netport="${plug.sw.id}" title="${t}">${v}</button>` : k === 'Support' && sup ? html`<span class="of-sup" title="${t}">${sup.parts.map((x, i) => html`${i ? ' · ' : ''}<span class="sup-${x.state}">${x.text}</span>`)}</span>` : html`<span title="${t || v}">${v || '-'}</span>`}</span>`)}</div>
     <div class="otabs"><div class="otablist" role="tablist" aria-label="Parts of the device page">${TABS.map(([k, l, n]) => html`<button type="button" role="tab" class="otab${tab === k ? ' on' : ''}" data-otabgo="${k}" aria-selected="${String(tab === k)}" tabindex="${tab === k ? '0' : '-1'}">${l}${n ? html` <span class="cnt">${n}</span>` : ''}</button>`)}</div></div>
     <section class="opane ogrid" data-pane="details"><div class="col">
       <div class="panelbox"><div class="hdr">Properties</div><div class="form props${edit ? "" : " ro"}" data-edit>${fields.map(row)}
