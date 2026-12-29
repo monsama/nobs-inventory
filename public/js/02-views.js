@@ -16,6 +16,7 @@ import { QUALITY_FIX, qfix, tableShownList } from './views-table.js';
 import { renderSavedViews } from './views-saved.js';
 import './drag-type.js';
 import './copy-value.js';
+import { SUPPORT_FILTERS, SUPPORT_TIPS, deviceSupport, supportFilter } from './support-view.js';
 import { html, rawHtml } from './html.js';
 /* ---------- sidebar ---------- */
 /* What the problem filters mean, on hover. */
@@ -68,6 +69,11 @@ function drawSide(){
     LOCS.filter(l => l.startsWith(s + ' / ')).map(l => html`<button class="item sub ${st.loc===l?'sel':''}" data-loc="${l}"><span class="lbl">${l.split(' / ')[1]}</span><span class="cnt">${cntIn('loc')(o=>o.loc===l)}</span></button>`)}`)}`;
   /* Warranty: devices whose warranty ends within 90 days, and those whose has ended. */
   $('#wtyList').innerHTML = html`${[['soon', `Ends within ${WARRANTY_SOON_DAYS} days`, 'off'], ['ended', 'Ended', 'off']].map(([k, l, c]) => html`<button class="item ${st.warranty===k?'sel':''}" data-warranty="${k}"><span class="dot ${c}"></span><span class="lbl">${l}</span><span class="cnt">${cntIn('warranty')(o => warrantyState(o) === k)}</span></button>`)}`;
+  /* Support: Microsoft's support of the devices' Windows and SQL Server (support-view.js); shown once some device has
+     either. */
+  { const cnt = cntIn('supFilter'), n = Object.keys(SUPPORT_FILTERS).map(k => [k, cnt(o => supportFilter(o, k))]);
+    const sec = $('#supSec'); if (sec) sec.hidden = !st.supFilter && !n.some(([, c]) => c) && !objs.some(o => deviceSupport(o).items.length);
+    $('#supList').innerHTML = html`${n.map(([k, c]) => html`<button class="item ${st.supFilter===k?'sel':''}" data-supfilter="${k}" title="${SUPPORT_TIPS[k]}"><span class="dot ${k === 'ended' ? 'bad' : k === 'soon' ? 'warn' : 'off'}"></span><span class="lbl">${SUPPORT_FILTERS[k]}</span><span class="cnt">${c}</span></button>`)}`; }
   $('#seenList').innerHTML = html`${Object.entries(SEEN_FILTERS).map(([k, [l, f]]) => html`<button class="item ${st.seen===k?'sel':''}" data-seen="${k}"><span class="dot ${k === 'd30' ? 'warn' : 'bad'}"></span><span class="lbl">${l}</span><span class="cnt">${cntIn('seen')(f)}</span></button>`)}<button class="item ${st.where ? 'sel' : ''}" data-where="1" title="Gone from every source, not seen or not scanned for long (Settings → Data sources)"><span class="dot bad"></span><span class="lbl">Where are they?</span><span class="cnt">${cntIn('where')(o => o.status !== 'retired' && !!whereSignOf(o))}</span></button>`;
   /* Gone from a source: one source in particular (only the sources some device has been in), any of them, or all of
      the ones the device was in. Hidden while no device has ever been in a source. */
@@ -137,6 +143,7 @@ function sideSummaries(){
   const rc = st.resp ? contactOf(st.resp) : null;
   const said = { types: typeSelLabel(st.type), locs: st.loc || '', status: st.status && STATUS[st.status] ? STATUS[st.status].label : st.live ? 'Not retired' : '',
     wty: st.warranty === 'soon' ? `ends within ${WARRANTY_SOON_DAYS} days` : st.warranty === 'ended' ? 'ended' : '',
+    sup: st.supFilter ? SUPPORT_FILTERS[st.supFilter].toLowerCase() : '',
     os: st.osFam || '', resp: rc ? rc.name : '', adg: st.adGroup || '' };
   for (const [sec, txt] of Object.entries(said)){
     const h = document.querySelector(`#side .sidesec[data-sec="${sec}"] > .hdr`); if (!h) continue;
@@ -169,6 +176,7 @@ $('#side').addEventListener('click', e => {
   if ('live' in b.dataset) st.live = false;
   if ('status' in b.dataset) st.status = st.status === b.dataset.status ? null : b.dataset.status;
   if ('warranty' in b.dataset) st.warranty = st.warranty === b.dataset.warranty ? null : b.dataset.warranty;
+  if ('supfilter' in b.dataset) st.supFilter = st.supFilter === b.dataset.supfilter ? null : b.dataset.supfilter;
   if ('seen' in b.dataset) st.seen = st.seen === b.dataset.seen ? null : b.dataset.seen;
   if ('where' in b.dataset) st.where = !st.where;
   if ('gone' in b.dataset) st.gone = st.gone === b.dataset.gone ? null : b.dataset.gone;
@@ -216,7 +224,7 @@ export function enterCheck(type = null){
   if (!LIST_TABS.includes(st.tab)) st.tab = 'cards';
 }
 export function resetFilters(){
-  st.type = st.srvKind = st.loc = st.status = st.warranty = st.seen = st.gone = st.where = st.adGroup = st.intune = st.osFam = st.resp = st.person = st.quality = st.ids = st.handField = null; st.scanOld = st.ipOnly = st.twins = st.live = st.newWeek = false; st.q = '';
+  st.type = st.srvKind = st.loc = st.status = st.warranty = st.supFilter = st.seen = st.gone = st.where = st.adGroup = st.intune = st.osFam = st.resp = st.person = st.quality = st.ids = st.handField = null; st.scanOld = st.ipOnly = st.twins = st.live = st.newWeek = false; st.q = '';
   Object.values(TBL).forEach(t => { t.filters = {}; }); saveTBL();
 }
 /** A filter typed under a column of the device table counts too: Clear filters clears it. */
@@ -252,6 +260,7 @@ export function renderFilterBar(){
     st.status && STATUS[st.status] && ['status', 'Status', STATUS[st.status].label],
     st.live && ['live', '', 'Not retired'],
     st.warranty && ['warranty', 'Warranty', st.warranty === 'soon' ? `ends within ${WARRANTY_SOON_DAYS} days` : 'ended'],
+    st.supFilter && SUPPORT_FILTERS[st.supFilter] && ['supFilter', 'Support', SUPPORT_FILTERS[st.supFilter].toLowerCase()],
     st.seen && SEEN_FILTERS[st.seen] && ['seen', 'Last seen', SEEN_FILTERS[st.seen][0].replace(/^Not seen/, 'not').replace(/^Never seen by a source/, 'never')],
     st.gone && GONE_FILTERS[st.gone] && ['gone', 'Gone', GONE_FILTERS[st.gone][0].replace(/^From/, 'from')],
     st.where && ['where', '', 'Where are they?'],
@@ -425,7 +434,7 @@ export function placeSide(){
   const g = $('#sideGrip'); if (g){ g.setAttribute('aria-valuenow', String(sidePinned() ? sideWidth() : 0)); g.setAttribute('aria-valuemin', '0'); g.setAttribute('aria-valuemax', String(SIDE_MAX)); }
   const rail = $('#sideRail'); if (rail) rail.setAttribute('aria-expanded', String(sidePinned()));
   const sb = $('#sideBtn');
-  const n = $('#sideN'); if (n){ const k = [st.type, st.srvKind, st.loc, st.status, st.warranty, st.seen, st.gone, st.where, st.adGroup, st.intune, st.osFam, st.resp, st.quality, st.handField].filter(Boolean).length + (st.scanOld ? 1 : 0) + (st.twins ? 1 : 0) + (st.live ? 1 : 0) + (st.newWeek ? 1 : 0); n.textContent = String(k); n.hidden = !k; const rl = $('#sideRail'); if (rl) rl.setAttribute('aria-label', `Show the filters${k ? `, ${k} in force` : ''}`); if (sb) sb.setAttribute('aria-label', `Filters${k ? `, ${k} in force` : ''}${sidePinned() ? ', kept open' : ''}`); }
+  const n = $('#sideN'); if (n){ const k = [st.type, st.srvKind, st.loc, st.status, st.warranty, st.supFilter, st.seen, st.gone, st.where, st.adGroup, st.intune, st.osFam, st.resp, st.quality, st.handField].filter(Boolean).length + (st.scanOld ? 1 : 0) + (st.twins ? 1 : 0) + (st.live ? 1 : 0) + (st.newWeek ? 1 : 0); n.textContent = String(k); n.hidden = !k; const rl = $('#sideRail'); if (rl) rl.setAttribute('aria-label', `Show the filters${k ? `, ${k} in force` : ''}`); if (sb) sb.setAttribute('aria-label', `Filters${k ? `, ${k} in force` : ''}${sidePinned() ? ', kept open' : ''}`); }
 }
 /* The Filters button says whether the drawer is open, however it closes (Escape, a tap beside it, a filter picked). */
 new MutationObserver(() => { const b = $('#sideBtn'); if (b) b.setAttribute('aria-expanded', String(document.body.classList.contains('side-open'))); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });

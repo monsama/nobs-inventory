@@ -3,6 +3,8 @@
    now. The devices are picked by the page's own filter (filtered() in public/js/01-core.js, after applyViewFilters), so
    the mail lists what the page does. The last send of each view is kept (setting viewMailRuns, for admins) and every
    send is in the log. Uses the mail server of the weekly e-mail (server/digest.js); nothing secret goes in the mail. */
+/* The Support filter's states (support-view.js registers them with the page's filter). */
+import '../public/js/support-view.js';
 import { applyViewFilters, mailDue } from '../public/js/saved-views.js';
 import { buildReport } from '../public/js/reports.js';
 import { dateText } from '../public/js/dates.js';
@@ -25,7 +27,7 @@ export function viewDevices(s, view, { graphOn = false } = {}) {
     core.CONTACTS.list = s.contacts || [];
     core.setPeople(s.users || []);
     core.SYNC.graph = !!graphOn;
-    Object.assign(core.st, { lsPresence: s.lsPresence || null, whereDays: s.whereDays || {}, useLansweeper: s.useLansweeper !== false, feedOn: s.feedOn ?? true, graphAmbiguous: s.graphAmbiguous || [], stocktakes: s.stocktakes || [],
+    Object.assign(core.st, { support: Array.isArray(s.support) ? s.support : [], lsPresence: s.lsPresence || null, whereDays: s.whereDays || {}, useLansweeper: s.useLansweeper !== false, feedOn: s.feedOn ?? true, graphAmbiguous: s.graphAmbiguous || [], stocktakes: s.stocktakes || [],
       scope: null, rvSrc: '', ids: null, quality: null, handField: null });
     applyViewFilters(view, core.st);
     return core.filtered();

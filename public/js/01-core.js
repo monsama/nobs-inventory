@@ -1033,10 +1033,13 @@ const adOnly = (o, rest) => { const ws = fold(rest).split(/\s+/).filter(Boolean)
 const userInAnyOrder = (o, q) => /\s/.test(q) && !!o.user && q.split(/\s+/).filter(Boolean).every(w => String(o.user).toLowerCase().includes(w));
 export const matchesQ = (o, q) => !q || (/^ad:/.test(q) ? adOnly(o, q.slice(3)) : userInAnyOrder(o, q) || foldedMatch(o, q) || outletWords(o).some(v => v && String(v).toLowerCase().includes(q)) || [o.code,o.name,o.notes,o.ip,o.ip6,o.mac,o.serial,o.user,o.model,o.ext,...(o.nics || []).flatMap(n => [n.ip, n.mac]),...(o.accessories || []).flatMap(a => [a.name, a.serial, a.mac, a.seenAs]),...(o.adGroups || []),(contactOf(o.respIn) || {}).name,(contactOf(o.respEx) || {}).name,...(o.urls || []).flatMap(l => [l.label, l.url]),...(o.graph ? [o.graph.aadId, o.graph.entraId, o.graph.intuneId] : []),o.purpose,...dirTexts(o)].some(v => v && String(v).toLowerCase().includes(q)));
 /* The filters picked on the left (type, place, status and the others), in words, for a message: "PC", "PC in Bern". */
-export const leftFilters = () => !!(st.newWeek || st.type || (st.type === 'server' && st.srvKind) || st.loc || st.status || st.warranty || st.seen || st.gone || st.where || st.scanOld || st.ipOnly || st.twins || st.intune || st.osFam || st.live || st.resp || st.person || st.adGroup || st.quality || st.ids || st.handField);
+export const leftFilters = () => !!(st.newWeek || st.supFilter || st.type || (st.type === 'server' && st.srvKind) || st.loc || st.status || st.warranty || st.seen || st.gone || st.where || st.scanOld || st.ipOnly || st.twins || st.intune || st.osFam || st.live || st.resp || st.person || st.adGroup || st.quality || st.ids || st.handField);
 /* Why a device waits (15-review.js waitReason), set there: Pending devices is filtered by it. */
 let whyOf = null;
 export const setWhyOf = f => { whyOf = f; };
+/* Whether a device's Windows or SQL Server support is in a state (support-view.js), set there: the Support filter. */
+let supportIs = null;
+export const setSupportIs = f => { supportIs = f; };
 /* What Cards, Table and the sidebar show: the inventory, or (st.scope) the devices a sync found that wait in Pending devices,
    one source of them (st.rvSrc), or the ones ignored there. */
 export const scopePool = () => st.scope === 'ignored' ? REVIEW.filter(o => o.review && o.review.ignored)
@@ -1090,6 +1093,7 @@ const FILTER_TESTS = {
   status: o => (!st.status || o.status === st.status) && (!st.live || o.status !== 'retired'),
   newWeek: o => !st.newWeek || addedRecently(o),
   warranty: o => !st.warranty || warrantyState(o) === st.warranty,
+  supFilter: o => !st.supFilter || !supportIs || supportIs(o, st.supFilter),
   seen: o => !st.seen || !SEEN_FILTERS[st.seen] || SEEN_FILTERS[st.seen][1](o),
   gone: o => !st.gone || !GONE_FILTERS[st.gone] || GONE_FILTERS[st.gone][1](o),
   where: o => !st.where || !!whereSignOf(o),

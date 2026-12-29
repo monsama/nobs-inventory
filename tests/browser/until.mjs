@@ -40,7 +40,7 @@ export async function eventually(check, ms = 8000) {
 /* Opens a tab of Settings (open already): the sources and the log sit in a group of their own, About at the foot. */
 export async function openSetTab(p, tab) {
   if (tab === 'about') return p.click('#setAboutBtn');
-  const group = { users: 'users', access: 'users', company: 'users', sources: 'sources', feed: 'sources', directory: 'sources', entra: 'sources', maintenance: 'maintenance', backups: 'maintenance', mail: 'maintenance', log: 'maintenance', vlans: 'vlans', subnets: 'vlans', domains: 'vlans' }[tab];
+  const group = { users: 'users', access: 'users', company: 'users', sources: 'sources', feed: 'sources', directory: 'sources', entra: 'sources', maintenance: 'maintenance', backups: 'maintenance', mail: 'maintenance', log: 'maintenance', vlans: 'vlans', subnets: 'vlans', domains: 'vlans', types: 'types', support: 'types' }[tab];
   if (group) await p.click(`#setTabs [data-sg=${group}]`);
   /* The sub-tab too, even when it is the group's own: a group may open on another one (Data sources with none set up). */
   if (!group || tab !== group || group === 'sources') await p.click(`#setTabs [data-st=${tab}]`);

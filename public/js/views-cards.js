@@ -13,6 +13,7 @@ import { pickBar, bindScopeActs, pickedInPool, bindPickBar } from './views-bulk.
 import { bindSaveView, saveViewBtn } from './views-saved.js';
 import { bindPrintMenu, printMenuHtml } from './print-view.js';
 import { html, rawHtml } from './html.js';
+import { deviceSupport, supportTip, SUPPORT_WORD } from './support-view.js';
 import { quickEditBtn } from './quick-edit.js';
 import { isServerPc, printerDevice, printerIndex, printerUse, queueRows } from './printers.js';
 import { bindUsedBy, howText } from './used-by.js';
@@ -149,6 +150,7 @@ const ST_ICON = {
   vm: '<rect x="7" y="7" width="13" height="11" rx="1.5"/><path d="M4 15V5.5A1.5 1.5 0 015.5 4H16"/>',
   host: '<rect x="3" y="14" width="18" height="6" rx="1.5"/><rect x="6" y="5" width="12" height="6" rx="1.2"/><path d="M12 11v3M7 17h.01"/>',
   hand: '<path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
+  sup: '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M12 8v4l2.5 1.5"/>',
 };
 /* The word is kept beside the icon for paper (the printed list shows it, the screen does not). */
 const stIcon = (k, cls, label, word) => html`<span class="st-ico ${cls}" role="img" aria-label="${label}" title="${label}">${rawHtml(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ST_ICON[k]}</svg>`)}<span class="st-txt" aria-hidden="true">${word}</span></span>`;
@@ -161,15 +163,19 @@ function stateIcons(o){
      card says what changed). */
   const virt = o.kind === 'vm' && (o.type === 'server' || o.type === 'pc'), host = o.kind === 'host' && o.type === 'server';
   const hand = !!o.handAt && Date.parse(o.handAt) > SYNC.time;
+  /* Microsoft's support of its Windows and SQL Server (support.js): ended, ending within half a year, or only security
+     updates left. */
+  const sp = o.status !== 'retired' ? deviceSupport(o) : null, spOn = !!sp && ['ended', 'soon', 'regular'].includes(sp.state);
   /* Nothing to say: no cell at all, so the row stays as short as it can (on a phone the chips take a line of their own). */
-  if (!hasSt && !hasW && !gone.length && !virt && !host && !hand) return '';
+  if (!hasSt && !hasW && !gone.length && !virt && !host && !hand && !spOn) return '';
+  const su = spOn ? stIcon('sup', 'sup-' + sp.state, supportTip(sp), SUPPORT_WORD[sp.state]) : '';
   const v = virt ? stIcon('vm', 'virt', 'Virtual machine', 'Virtual') : host ? stIcon('host', 'virt', 'Hypervisor host', 'Hypervisor host') : '';
   const e = hand ? html`<span class="st-ico edited" role="button" tabindex="0" data-usedby="${o.id}" data-edited="1" aria-label="Edited by hand since the last sync: what changed" title="Edited by hand since the last sync: what changed">${rawHtml(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ST_ICON.hand}</svg>`)}<span class="st-txt" aria-hidden="true">Edited</span></span>` : '';
   /* Side by side from the left of the column, without gaps: every row's icons start in the same place. */
   const st = hasSt ? stIcon(o.status === 'retired' ? 'retired' : 'stock', o.status, s.label, s.label) : '';
   const w = hasW ? stIcon('wty', 'wty-ended', `Warranty ended on ${dayText(o.warranty)}`, 'Warranty ended') : '';
   const g = gone.length ? stIcon('gone', 'gone', `No longer in any source: ${gone.map(x => `${x.name} (${x.when})`).join(', ')}`, 'Gone from every source') : '';
-  return html`<span class="c-st">${v}${st}${w}${g}${e}</span>`;
+  return html`<span class="c-st">${v}${st}${su}${w}${g}${e}</span>`;
 }
 /* A print queue: a page in a tray, as the chip of a printer's queues and in their card. */
 const QUEUE_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="1.5"/><path d="M8 14h8v6H8z"/></svg>';
