@@ -7,7 +7,7 @@ import nodemailer from 'nodemailer';
 import { readSecret } from './secrets.js';
 import { writeDoc } from './db.js';
 import { dateText } from '../public/js/dates.js';
-import { WARRANTY_SOON_DAYS, attention } from '../public/js/notices.js';
+import { WARRANTY_SOON_DAYS, attention, supportWords } from '../public/js/notices.js';
 import { MAIL_ADDRESS } from '../public/js/saved-views.js';
 import { whereAreThey, whereCtxOf, whereLabel } from '../public/js/where.js';
 
@@ -77,7 +77,7 @@ export const lastDigest = db => getDoc(db, 'digestRun', null);
 export function buildDigest(s, { link = '', backups = null, copy = null, health = [] } = {}, today = new Date()) {
   const live = (s.objs || []).filter(o => !o.review && o.status !== 'retired');
   /* The same lists as the bell in the page (public/js/notices.js); maintenance due in the next two weeks, as the mail comes weekly. */
-  const { wEnded, wSoon, contracts: due, ctEnded, licences: lics, returns, maint, reported, review: waiting } = attention(s, today, { maintWithin: 14 });
+  const { wEnded, wSoon, contracts: due, ctEnded, licences: lics, returns, maint, reported, review: waiting, supEnded, supSoon } = attention(s, today, { maintWithin: 14 });
   const held = new Map();
   for (const o of live) if (o.uid && o.status !== 'stock') held.set(o.uid, (held.get(o.uid) || 0) + 1);
   const leavers = (s.users || []).filter(u => u.active === false && held.get(u.id));
@@ -86,6 +86,10 @@ export function buildDigest(s, { link = '', backups = null, copy = null, health 
   const list = (items, fmt, max = 10) => [...items.slice(0, max).map(fmt), ...(items.length > max ? [`… and ${items.length - max} more`] : [])];
   if (wEnded.length) sections.push([`Warranty ended on ${wEnded.length} device${wEnded.length === 1 ? '' : 's'} in use`, list(wEnded, o => `${o.name}${o.code ? ` (${o.code})` : ''}: ended ${dateText(o.warranty)}`)]);
   if (wSoon.length) sections.push([`Warranty ends within ${WARRANTY_SOON_DAYS} days on ${wSoon.length} device${wSoon.length === 1 ? '' : 's'} in use`, list(wSoon, o => `${o.name}${o.code ? ` (${o.code})` : ''}: ${dateText(o.warranty)}`)]);
+  /* Windows and SQL Server without security updates, or whose end within six months. */
+  const dev = o => `${o.name}${o.code ? ` (${o.code})` : ''}`;
+  if (supEnded.length) sections.push([`Support ended on ${supEnded.length} device${supEnded.length === 1 ? '' : 's'}: no more security updates`, list(supEnded, x => `${dev(x.o)}: ${supportWords(x)}`)]);
+  if (supSoon.length) sections.push([`Support ends within six months on ${supSoon.length} device${supSoon.length === 1 ? '' : 's'}`, list(supSoon, x => `${dev(x.o)}: ${supportWords(x)}`)]);
   if (due.length) sections.push([`Contract notice due on ${due.length} contract${due.length === 1 ? '' : 's'}`, list(due, x => `${x.c.name}: ${x.st.state === 'late' ? 'notice date passed' : 'give notice by'} ${dateText(x.st.noticeBy || x.st.end)}`)]);
   if (returns.length) sections.push([`Leased devices to return: ${returns.reduce((n, x) => n + x.objs.length, 0)} retired`, list(returns, x => `${x.c.name}: ${x.objs.map(o => o.name).join(', ')}`)]);
   if (ctEnded.length) sections.push([`${ctEnded.length} contract${ctEnded.length === 1 ? '' : 's'} ended in the last 30 days`, list(ctEnded, x => `${x.c.name}: ended ${dateText(x.st.end)}`)]);

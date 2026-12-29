@@ -9,6 +9,7 @@ import { MAINT_SOON_DAYS, dueTasks, todayDay } from './maintenance.js';
 import { scheduleOf, syncState } from './schedule.js';
 import { patchGaps } from './cabling.js';
 import { syncFix } from './sync-errors.js';
+import { supportOf, supportRows } from './support.js';
 
 /* Warranty: a date as YYYY-MM-DD. Soon is within 90 days; the sidebar filters on both. */
 export const WARRANTY_SOON_DAYS = 90;
@@ -39,8 +40,27 @@ export function attention(s, today = new Date(), { maintWithin = MAINT_SOON_DAYS
     maint: dueTasks(live, todayDay(today), maintWithin),
     reported: live.filter(o => o.reported && !o.reported.done).sort((a, b) => String(a.reported.at).localeCompare(String(b.reported.at))),
     review: all.filter(o => o.review && !o.review.ignored),
+    ...supportLists(live, s, today),
   };
 }
+/* Windows and SQL Server whose security updates have ended, or end within half a year (support.js), on devices not
+   retired: [{ o, items }] with the products in that state, the first to end first. s.support: the saved rows;
+   s.sql: the SQL Server versions by device id, for a page that has not read the devices' software. */
+function supportLists(live, s, today) {
+  const rows = supportRows(s.support), t = today.getTime(), sql = s.sql instanceof Map ? s.sql : null;
+  const end = x => x.row.security || x.row.regular, ended = [], soon = [];
+  for (const o of live) {
+    const sp = supportOf(o, s.support, t, rows, sql ? sql.get(o.id) || null : null);
+    const e = sp.items.filter(i => i.state === 'ended' && i.row), n = sp.items.filter(i => i.state === 'soon' && i.row);
+    if (e.length) ended.push({ o, items: e });
+    if (n.length) soon.push({ o, items: n });
+  }
+  const first = x => x.items.map(end).sort()[0];
+  const by = (a, b) => first(a).localeCompare(first(b)) || String(a.o.name).localeCompare(String(b.o.name));
+  return { supEnded: ended.sort(by), supSoon: soon.sort(by) };
+}
+/* One device's products in a state, in words: "SQL Server 2014 (09.07.2024)". */
+export const supportWords = x => x.items.map(i => `${i.label} (${dateText(i.row.security || i.row.regular)})`).join(', ');
 
 /* A short fingerprint of a list of keys (FNV-1a), so a notice about many devices stays small in the browser's storage. */
 export const fingerprint = keys => {
@@ -61,13 +81,19 @@ export function notices(s, { admin = false, sites = null, sources = [], today = 
   const inSite = o => !sites || sites.includes(String(o.loc || '').split(' / ')[0]);
   const objs = (s.objs || []).filter(inSite), seen = new Set(objs.map(o => o.id));
   const contracts = sites ? (s.contracts || []).filter(c => (c.devices || []).some(id => seen.has(id))) : s.contracts || [];
-  const a = attention({ objs, contracts, licences: sites ? [] : s.licences }, today);
+  const a = attention({ objs, contracts, licences: sites ? [] : s.licences, support: s.support, sql: s.sql }, today);
   const out = [];
   const devices = (list, table) => list.length === 1 ? { device: list[0].id } : { table };
   if (a.wEnded.length) out.push({ id: 'warranty-ended', sev: 'bad', title: 'Warranty ended', text: `${plural(a.wEnded.length, 'device', 'devices')} in use: ${names(a.wEnded)}`,
     fp: fingerprint(a.wEnded.map(o => o.id)), go: devices(a.wEnded, { warranty: 'ended', status: 'active' }) });
   if (a.wSoon.length) out.push({ id: 'warranty-soon', sev: 'warn', title: 'Warranty ends soon', text: `${plural(a.wSoon.length, 'device', 'devices')} in use, within ${WARRANTY_SOON_DAYS} days: ${names(a.wSoon)}`,
     fp: fingerprint(a.wSoon.map(o => o.id)), go: devices(a.wSoon, { warranty: 'soon', status: 'active' }) });
+  /* Microsoft's support of the devices' Windows and SQL Server. */
+  const sOs = a.supEnded.map(x => x.o), sSoon = a.supSoon.map(x => x.o);
+  if (sOs.length) out.push({ id: 'support-ended', sev: 'bad', title: 'Support ended', text: `Windows or SQL Server without security updates on ${plural(sOs.length, 'device', 'devices')}: ${names(sOs)}`,
+    fp: fingerprint(a.supEnded.map(x => x.o.id + '/' + x.items.map(i => i.label).join('+'))), go: devices(sOs, { supFilter: 'ended' }) });
+  if (sSoon.length) out.push({ id: 'support-soon', sev: 'warn', title: 'Support ends soon', text: `Security updates end within six months on ${plural(sSoon.length, 'device', 'devices')}: ${names(sSoon)}`,
+    fp: fingerprint(a.supSoon.map(x => x.o.id + '/' + x.items.map(i => i.label).join('+'))), go: devices(sSoon, { supFilter: 'soon' }) });
   const late = a.maint.filter(x => x.days < 0), due = a.maint.filter(x => x.days >= 0);
   const task = x => `${x.o.name}: ${x.m.what}`, taskKey = x => `${x.o.id}/${x.m.id}/${x.m.due}`;
   if (late.length) out.push({ id: 'maint-late', sev: 'bad', title: 'Maintenance overdue', text: names(late, task), fp: fingerprint(late.map(taskKey)),
