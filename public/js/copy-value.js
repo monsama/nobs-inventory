@@ -1,6 +1,7 @@
 /* A small copy button that shows when the pointer rests on a value: a device's name, IP, MAC, serial number, user or
-   location, in the List, the Table and the key facts of a device's page; each field of a device's page (what it
-   shows: a date as 31.12.2026, a choice by its name); and each program and version in its Software. A click copies the value alone (no row opens).
+   location, in the List, the Table and the key facts of a device's page; each field of a device's page (on its place
+   right of the field, while the pointer rests on the row; it copies what the field shows: a date as 31.12.2026, a
+   choice by its name); and each program and version in its Software. A click copies the value alone (no row opens).
    One button for the whole page, laid over the value's end; touch screens (no hover) go without it. */
 import { toast } from './01-core.js';
 import { COPY_ICON, copy } from './copy-section.js';
@@ -39,9 +40,10 @@ export function copyTarget(t){
   }
   /* A device's page: its fields (the text a field shows, a list's choice by its name; nothing for an empty one or a
      list with nothing chosen). */
-  const fld = t.closest('.form.props .ctlrow > input:not([type=checkbox]):not([type=radio]):not([type=hidden]), .form.props .ctlrow > select, .form.props .ctlrow .datefield > input[data-date], .form.props .ctlrow .combo > input');
+  const fRow = !t.closest('.menubox') && t.closest('.form.props .ctlrow:has(> .fcopy-slot)');
+  const fld = fRow && fRow.querySelector(':scope > input:not([type=checkbox]):not([type=radio]):not([type=hidden]), :scope > select, :scope > .datefield > input[data-date], :scope > .combo > input');
   if (fld) {
-    const row = fld.closest('.ctlrow'), lab = row && row.previousElementSibling && row.previousElementSibling.matches('label') ? clean(row.previousElementSibling.textContent) : 'Value';
+    const row = fRow, lab = row && row.previousElementSibling && row.previousElementSibling.matches('label') ? clean(row.previousElementSibling.textContent) : 'Value';
     const v = fld instanceof HTMLSelectElement ? (fld.value === '' ? '' : clean(fld.selectedOptions[0] && fld.selectedOptions[0].textContent)) : clean(/** @type {HTMLInputElement} */ (fld).value);
     return at(fld, lab, v);
   }
@@ -75,7 +77,7 @@ function button(){
     toast(ok ? `${what} copied: ${value.length > 60 ? value.slice(0, 57) + '…' : value}` : 'Could not copy.');
     if (ok && btn) { btn.classList.add('done'); setTimeout(() => btn && btn.classList.remove('done'), 900); }
   });
-  btn.addEventListener('mouseleave', e => { if (!cur || !cur.el.contains(/** @type {Node} */ (e.relatedTarget))) hide(); });
+  btn.addEventListener('mouseleave', e => { const area = cur && (cur.el.closest('.form.props .ctlrow') || cur.el); if (!area || !area.contains(/** @type {Node} */ (e.relatedTarget))) hide(); });
   document.body.append(btn);
   return btn;
 }
@@ -83,18 +85,18 @@ function button(){
    text it cuts off); in the middle of the line. */
 function place(c){
   const b = button();
-  b.classList.remove('in-field');
+  b.classList.remove('in-field', 'over');
   /* The room the value has: its cell or column (the name's button is only as wide as the name). */
   const host = c.el.closest('td, .c-nl, .c-desc, .c-ip, .c-user, .c-loc, .of, .obj-id') || c.el, room = host.getBoundingClientRect();
   /* A key fact is as wide as its text: the button goes into the gap to the next one (36px), clear of it. */
   const roomRight = host.matches('.of') ? room.right + 30 : room.right;
   const box0 = c.el.getBoundingClientRect(), size = 22, gap = 4;
-  /* A field: inside it, at its right end, left of a list's arrow or a field's own button (its right padding). */
-  if (c.el.matches('input, select')) {
-    const pr = parseFloat(getComputedStyle(c.el).paddingRight) || 0;
-    const left = box0.right - Math.max(4, pr > 12 ? pr + 2 : 4) - size;
-    b.style.left = `${Math.round(left)}px`; b.style.top = `${Math.round(box0.top + box0.height / 2 - size / 2)}px`;
-    b.classList.add('over', 'in-field');
+  /* A field: on its place right of it, in the middle of the field's height. */
+  const slot = c.el.matches('input, select') && c.el.closest('.ctlrow') && c.el.closest('.ctlrow').querySelector(':scope > .fcopy-slot');
+  if (slot) {
+    const s = slot.getBoundingClientRect();
+    b.style.left = `${Math.round(s.left + (s.width - size) / 2)}px`; b.style.top = `${Math.round(box0.top + box0.height / 2 - size / 2)}px`;
+    b.classList.add('in-field');
     b.title = `Copy ${c.what.toLowerCase()}`; b.setAttribute('aria-label', `Copy ${c.what.toLowerCase()}: ${c.value}`);
     b.hidden = false; return;
   }

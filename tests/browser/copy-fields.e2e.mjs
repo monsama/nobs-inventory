@@ -1,5 +1,6 @@
 /* The copy button on a device page's fields (text, list, address with its list, date) and on each program and version
-   in its Software: inside the field, clear of its arrow, in the middle; nothing for an empty field; a click copies. */
+   in its Software: right of the field on its own place, before the source mark, in the middle; also while the pointer
+   rests beside the field; nothing for an empty field; a click copies. */
 import { chromium } from 'playwright';
 import { createApp } from '../../server/app.js';
 import { openDb } from '../../server/db.js';
@@ -28,14 +29,20 @@ try {
     await p.mouse.move(5, 5); await p.waitForTimeout(80);
     const el = p.locator(sel).first(); await el.scrollIntoViewIfNeeded(); await el.hover({ position: { x: 20, y: 8 } });
     await until(p, () => { const b = document.querySelector('.cv-btn'); return !!b && !b.hidden; });
-    return p.evaluate(s => { const b = document.querySelector('.cv-btn'), f = document.querySelector(s), r = b.getBoundingClientRect(), fr = f.getBoundingClientRect(), pr = parseFloat(getComputedStyle(f).paddingRight) || 0;
-      return { label: b.getAttribute('aria-label'), inside: r.left >= fr.left && r.right <= fr.right - Math.min(pr, 4) + 0.5 && r.top >= fr.top - 0.5 && r.bottom <= fr.bottom + 0.5,
-        clear: f.matches('input, select') ? r.right <= fr.right - (pr > 12 ? pr : 4) + 0.5 : true, mid: Math.abs((r.top + r.bottom) / 2 - (fr.top + fr.bottom) / 2) <= 1 }; }, sel);
+    return p.evaluate(s => { const b = document.querySelector('.cv-btn'), f = document.querySelector(s), r = b.getBoundingClientRect(), fr = f.getBoundingClientRect();
+      const row = f.closest('.ctlrow'), slot = row && row.querySelector(':scope > .fcopy-slot'), src = row && row.querySelector(':scope > .fsrc, :scope > .fsrc-slot');
+      const sr = slot ? slot.getBoundingClientRect() : null, nx = src ? src.getBoundingClientRect() : null;
+      return { label: b.getAttribute('aria-label'), inside: !!sr && r.left >= fr.right + 1 && Math.abs((r.left + r.right) / 2 - (sr.left + sr.right) / 2) <= 1,
+        clear: !nx || r.right <= nx.left, mid: Math.abs((r.top + r.bottom) / 2 - (fr.top + fr.bottom) / 2) <= 1 }; }, sel);
   };
   for (const [sel, label] of [['#f_s_serial', 'Copy serial number: ABC123'], ['select[data-k="type"]', 'Copy type: Server'], ['[data-k="ip"]', 'Copy ip address: 10.1.1.5'], ['[data-k="warranty"]', 'Copy warranty ends: 31.03.2028']]) {
     const h = await hov(sel);
-    assert.equal(h.label, label); assert.ok(h.inside, sel + ': inside the field'); assert.ok(h.clear, sel + ': clear of the arrow or calendar'); assert.ok(h.mid, sel + ': in the middle');
+    assert.equal(h.label, label); assert.ok(h.inside, sel + ': right of the field, on its place'); assert.ok(h.clear, sel + ': before the source mark'); assert.ok(h.mid, sel + ': in the middle');
   }
+  // resting beside the field (on the row's free place) shows it too
+  await p.mouse.move(5, 5); await p.waitForTimeout(80);
+  { const s = await p.locator('.ctlrow:has(#f_s_serial) > .fcopy-slot').boundingBox(); await p.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
+    await until(p, () => { const b = document.querySelector('.cv-btn'); return !!b && !b.hidden && /serial number/.test(b.getAttribute('aria-label')); }); }
   // an empty field, or a list with nothing chosen: no button
   await p.mouse.move(5, 5); await p.locator('[data-k="purpose"]').first().hover(); await p.waitForTimeout(500);
   assert.equal(await p.evaluate(() => { const b = document.querySelector('.cv-btn'); return !b || b.hidden; }), true, 'nothing to copy in an empty field');
