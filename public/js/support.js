@@ -49,10 +49,10 @@ export const supportLabel = r => {
 /* The rows in use: the built-in ones with the saved ones over them (same product, version and edition), and the saved
    ones the built-in table has not got. */
 export function supportRows(custom){
-  const by = new Map(SUPPORT_BUILTIN.map(r => [supportKey(r), { ...r, builtin: true }]));
-  for (const r of Array.isArray(custom) ? custom : []) if (r && SUPPORT_PRODUCTS[r.product] && r.version) {
+  /** @type {Map<string, any>} */ const by = new Map(SUPPORT_BUILTIN.map(r => [supportKey(r), { ...r, builtin: true, saved: false }]));
+  for (const r of Array.isArray(custom) ? custom : []) if (r && Object.hasOwn(SUPPORT_PRODUCTS, r.product) && typeof r.version === 'string' && r.version && typeof r.regular === 'string') {
     const k = supportKey(r), b = by.get(k);
-    by.set(k, { ...r, builtin: !!b, changed: !!b, was: b ? { regular: b.regular, security: b.security } : undefined });
+    by.set(k, { ...r, builtin: !!b, changed: !!b, saved: true, was: b ? { regular: b.regular, security: b.security } : undefined });
   }
   return [...by.values()];
 }
@@ -78,10 +78,11 @@ export function windowsOf(osText){
   if (!is11 && !is10) return null;
   const product = is11 ? 'win11' : 'win10';
   if (/\blts[bc]\b/.test(l)) {
-    const year = (/\blts[bc] ?(20\d\d)\b/.exec(l) || [])[1], v = year ? (+year < 2019 ? 'LTSB ' : 'LTSC ') + year : LTSC_BUILD[build];
+    const year = (/\blts[bc] ?(20\d\d)\b/.exec(l) || /\b(20\d\d) ?lts[bc]\b/.exec(l) || [])[1], v = year ? (+year < 2019 ? 'LTSB ' : 'LTSC ') + year : LTSC_BUILD[build];
     return v ? { product, version: v, edition: /\biot\b/.test(l) ? 'iot' : '' } : null;
   }
-  const ent = /enterprise|education|\biot\b/.test(l), pro = /\b(pro|home|professional|core)\b/.test(l);
+  /* Pro Education and Pro for Workstations go by the Home / Pro dates. */
+  const pro = /\b(pro|home|professional|core)\b/.test(l), ent = !pro && /enterprise|education|\biot\b/.test(l);
   const edition = ent ? 'ent' : 'pro', edGuess = !ent && !pro;
   const version = (is11 ? WIN11_BUILD : WIN10_BUILD)[build] || (/\b(\d{2}h\d|1[5-9]0\d|2004)\b/i.exec(l) || [])[1]?.toUpperCase();
   /* Windows 10 without its version: every version has ended by 22H2's end, the last one, so that is what it goes by. */
@@ -108,7 +109,8 @@ export function sqlOf(software){
 }
 
 const DAY = 86400000, SOON_DAYS = 183;
-const dayOf = v => { const t = Date.parse(String(v || '') + 'T00:00:00Z'); return Number.isNaN(t) ? null : t; };
+/* The end of a day: support ends after its last day (as the words say, "until 13.10.2026"). */
+const dayOf = v => { const t = Date.parse(String(v || '') + 'T23:59:59Z'); return Number.isNaN(t) ? null : t; };
 /* What one product's support says on a day: ended (no security updates any more), soon (they end within half a year),
    regular (regular support has ended, security updates go on), ok, or unknown (no row for it). */
 export function supportState(row, today = Date.now()){
@@ -124,11 +126,12 @@ const RANK = { ended: 4, soon: 3, regular: 2, ok: 1, unknown: 0 };
    sql: the SQL Server versions found by the server, for a device whose software list is not at hand. */
 export function supportOf(o, custom, today = Date.now(), rows = supportRows(custom), sql = null){
   if (!o) return { items: [], state: '' };
-  const by = new Map(rows.map(r => [supportKey(r), r]));
+  const mine = new Map(rows.filter(r => r.saved).map(r => [supportKey(r), r])), by = new Map(rows.map(r => [supportKey(r), r]));
   const sqls = !Object.hasOwn(o, 'software') && Array.isArray(sql) ? sql.map(version => ({ product: 'sql', version: String(version), edition: '' })) : sqlOf(o.software);
   const found = [windowsOf(o.os), ...sqls].filter(Boolean);
-  /* A row for any edition (one saved by hand) stands for each edition. */
-  const items = found.map(p => { const row = by.get(supportKey(p)) || by.get(supportKey({ ...p, edition: '' })) || null; return { ...p, label: supportLabel(row || p), row, state: supportState(row, today) }; })
+  /* A saved row wins, its edition's or one for any edition (a paid ESU for all of them), then Microsoft's. */
+  const items = found.map(p => { const k = supportKey(p), ka = supportKey({ ...p, edition: '' });
+    const row = mine.get(k) || mine.get(ka) || by.get(k) || by.get(ka) || null; return { ...p, label: supportLabel(row || p), row, state: supportState(row, today) }; })
     .sort((a, b) => RANK[b.state] - RANK[a.state]);
   return { items, state: items.length ? items[0].state : '' };
 }
@@ -137,12 +140,13 @@ export function supportOf(o, custom, today = Date.now(), rows = supportRows(cust
 export function supportProblem(v){
   if (v === undefined || v === null) return '';
   if (!Array.isArray(v) || v.length > 200) return 'Support dates are a list of up to 200 rows.';
-  const date = x => x === '' || x === undefined || /^\d{4}-\d{2}-\d{2}$/.test(x);
+  const day = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
   for (const r of v) {
-    if (!r || typeof r !== 'object' || !SUPPORT_PRODUCTS[r.product]) return 'A support row names Windows 11, Windows 10, Windows, Windows Server or SQL Server.';
+    if (!r || typeof r !== 'object' || Array.isArray(r) || typeof r.product !== 'string' || !Object.hasOwn(SUPPORT_PRODUCTS, r.product)) return 'A support row names Windows 11, Windows 10, Windows, Windows Server or SQL Server.';
     if (typeof r.version !== 'string' || !r.version.trim() || r.version.length > 30) return 'A support row has a version of up to 30 characters.';
-    if (r.edition !== undefined && !(r.edition in SUPPORT_EDITIONS)) return 'A support row\'s edition is Enterprise / Education, Home / Pro, IoT Enterprise or any.';
-    if (!date(r.regular) || !date(r.security) || (!r.regular && !r.security)) return 'A support row has its dates as YYYY-MM-DD, one of them at least.';
+    if (r.edition !== undefined && (typeof r.edition !== 'string' || !Object.hasOwn(SUPPORT_EDITIONS, r.edition))) return 'A support row\'s edition is Enterprise / Education, Home / Pro, IoT Enterprise or any.';
+    if (!day(r.regular) || !(r.security === undefined || r.security === '' || day(r.security))) return 'A support row has the day its regular support ends, and maybe its security updates, as YYYY-MM-DD.';
+    if (r.security && r.security < r.regular) return 'A support row\'s security updates end on or after its regular support.';
     if (Object.keys(r).some(k => !['product', 'version', 'edition', 'regular', 'security'].includes(k))) return 'A support row has a product, version, edition and two dates.';
   }
   return '';

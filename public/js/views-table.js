@@ -50,7 +50,8 @@ export const TABLE_COLS = [
   {k:'rack', w:130, label:'Rack', cell: o => String(html`<td class="n">${o.rack && o.u != null && rackOf(o.rack) ? rackOf(o.rack).name + ' · U' + o.u : ''}</td>`)},
   {k:'warranty', w:130, label:'Warranty ends', cell: o => String(html`<td>${o.warranty ? html`<span class="wty ${warrantyState(o)}">${dayText(o.warranty)}</span>` : ''}</td>`)},
   /* When Microsoft's support of its Windows or SQL Server ends, the first to end (support-view.js); the date first, so it sorts. */
-  {k:'support', w:230, label:'Support ends', cell: o => { const sp = o.status === 'retired' ? null : deviceSupport(o), i = sp && sp.items.find(x => x.row), r = i && i.row;
+  {k:'support', w:230, label:'Support ends', cell: o => { const sp = o.status === 'retired' ? null : deviceSupport(o), end = x => x.row.security || x.row.regular;
+    const i = sp && sp.items.filter(x => x.row).sort((a, b) => end(a).localeCompare(end(b)))[0], r = i && i.row;
     return String(html`<td>${r ? html`<span class="sup-d sup-${i.state}" title="${supportTip(sp)}">${dayText(r.security || r.regular)}</span> <span class="muted">· ${i.product === 'sql' ? 'SQL Server ' : SUPPORT_PRODUCTS[i.product] + ' '}${i.version}</span>` : ''}</td>`); }},
   /* Replacement planning: when it was bought, the year it is due (and why), and what replacing it costs. */
   {k:'purchased', w:130, label:'Purchased', cell: o => String(html`<td>${o.purchased ? dayText(o.purchased) : ''}</td>`)},

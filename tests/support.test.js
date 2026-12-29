@@ -28,6 +28,9 @@ test('Windows from the system text Lansweeper, Intune and AD write', () => {
   assert.equal(v('Ubuntu 22.04'), null);
   assert.equal(v('FortiOS 7.2'), null);
   assert.equal(v(''), null);
+  assert.equal(v('Windows 11 Pro Education (10.0.22631)'), 'win11|23H2|pro|', 'Pro Education goes by Home / Pro');
+  assert.equal(v('Windows 11 Pro for Workstations (10.0.26100)'), 'win11|24H2|pro|');
+  assert.equal(v('Windows 10 Enterprise 2016 LTSB'), 'win10|LTSB 2016||', 'the year before LTSB, as Microsoft names it');
 });
 
 test('SQL Server from the software list: the engine, not its tools', () => {
@@ -49,6 +52,8 @@ test('the state on a day: ended, soon, regular support ended, ok', () => {
   assert.equal(supportState(r, on('2029-01-10')), 'ended');
   assert.equal(supportState({ regular: '2027-01-12', security: '' }, on('2027-01-13')), 'ended', 'no security date: regular is the end');
   assert.equal(supportState(null), 'unknown');
+  assert.equal(supportState({ regular: '2026-10-13', security: '' }, Date.parse('2026-10-13T20:00:00Z')), 'soon', 'its last day is still supported');
+  assert.equal(supportState({ regular: '2026-10-13', security: '' }, Date.parse('2026-10-14T01:00:00Z')), 'ended');
 });
 
 test('a device: its Windows and SQL Server, the worst first', () => {
@@ -73,6 +78,10 @@ test('saved rows win over the built-in ones and add new versions (a paid ESU, Wi
   assert.ok(rows.some(r => supportKey(r) === 'win11|27h2|ent' && !r.builtin));
   assert.equal(supportOf({ os: 'Windows 10 Enterprise (10.0.19045)' }, custom, on('2026-12-29')).state, 'regular', 'with ESU: security updates go on');
   assert.equal(supportOf({ os: 'Windows 10 Enterprise (10.0.19045)' }, [], on('2026-12-29')).state, 'ended');
+  // a saved row for any edition wins over Microsoft's row for one edition (an ESU for all of them)
+  const any = [{ product: 'win10', version: '22H2', edition: '', regular: '2025-10-14', security: '2027-10-12' }];
+  assert.equal(supportOf({ os: 'Windows 10 Pro (10.0.19045)' }, any, on('2026-12-29')).state, 'regular');
+  assert.equal(supportOf({ os: 'Windows 10' }, any, on('2026-12-29')).state, 'regular');
   // a row for any edition stands for each edition
   assert.equal(supportOf({ os: 'Windows 11 Pro (10.0.29999)' }, [], on('2026-12-29')).items.length, 0, 'a build not known yet: no row');
   assert.equal(supportOf({ os: 'Windows 11 Pro (10.0.28000)' }, [], on('2026-12-29')).items[0].label, 'Windows 11 26H1 Home / Pro');
@@ -88,4 +97,10 @@ test('every built-in row is well formed and labelled; the saved rows are checked
   assert.match(supportProblem([{ product: 'sql', version: '2025', regular: '31.01.2030' }]), /YYYY-MM-DD/);
   assert.match(supportProblem([{ product: 'sql', version: '2025', regular: '2030-01-01', x: 1 }]), /product, version/);
   assert.equal(supportProblem(undefined), '');
+  // what the page never sends is refused too
+  assert.notEqual(supportProblem([{ product: 'sql', version: '2030', security: '2031-01-01' }]), '', 'the regular date is needed');
+  assert.notEqual(supportProblem([{ product: 'sql', version: '2030', regular: ['2031-01-01'] }]), '', 'a date is text');
+  assert.notEqual(supportProblem([{ product: 'toString', version: '1', regular: '2031-01-01' }]), '', 'no inherited name');
+  assert.notEqual(supportProblem([{ product: 'sql', version: '1', edition: 'constructor', regular: '2031-01-01' }]), '');
+  assert.notEqual(supportProblem([{ product: 'sql', version: '1', regular: '2031-01-01', security: '2030-01-01' }]), '', 'security not before regular');
 });

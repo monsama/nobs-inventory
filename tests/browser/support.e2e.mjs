@@ -48,7 +48,7 @@ try {
   assert.match(find('SRV-SQL01')[1], /SQL Server 2014: regular support ended 09\.07\.2019, security updates ended 09\.07\.2024/);
   assert.match(find('SRV-SQL01')[1], /Windows Server 2016: regular support ended 11\.01\.2022, security updates until 12\.01\.2027/);
   assert.equal(find('SRV-FILE01')[0], 'sup-soon', 'Windows Server 2016 ends in January');
-  assert.equal(find('SRV-APP01')[0], 'sup-regular', 'Windows Server 2019: security updates only');
+  assert.equal(find('SRV-APP01'), null, 'Windows Server 2019, security updates only: normal for a server, no mark in the List');
   assert.equal(find('PC-ALT01')[0], 'sup-ended', 'Windows 10 22H2 Pro ended in October 2025');
   assert.equal(find('PC-NEU01'), null, 'Windows 11 24H2 Enterprise is supported');
   assert.equal(find('SRV-LNX01'), null, 'no mark for Linux');
@@ -60,7 +60,7 @@ try {
   // the sidebar's filter
   await until(p, async () => !document.querySelector('#supSec').hidden);
   const cnt = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#supList [data-supfilter]')].map(b => [b.dataset.supfilter, b.querySelector('.cnt').textContent])));
-  assert.deepEqual(cnt, { ended: '2', soon: '1', regular: '1' });
+  assert.deepEqual(cnt, { ended: '2', soon: '1', regular: '1' }, 'security updates only: in the filter');
   await p.click('#supList [data-supfilter="ended"]');
   await until(p, async () => document.querySelectorAll('#cards .lrow').length === 2);
   if (shot) await p.locator('#side').screenshot({ path: path.join(shot, 'support-filter.png') });
@@ -69,7 +69,8 @@ try {
   await p.evaluate(async () => { (await import('/js/02-views.js')).openObj('s1'); });
   await p.waitForSelector('.ofacts .of-sup');
   assert.equal(await p.textContent('.ofacts .of-sup'), 'SQL Server 2014 ended · Windows Server 2016 until 12.01.2027');
-  assert.match(await p.getAttribute('.ofacts .of-sup', 'class'), /sup-ended/);
+  assert.equal(await p.textContent('.ofacts .of-sup .sup-ended'), 'SQL Server 2014 ended', 'each product in its own colour');
+  assert.equal(await p.textContent('.ofacts .of-sup .sup-soon'), 'Windows Server 2016 until 12.01.2027');
   if (shot) await p.locator('#view').screenshot({ path: path.join(shot, 'support-device.png'), clip: undefined });
   // the Overview names them
   await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.tab = 'overview'; (await import('/js/07-render.js')).view(); });
@@ -96,6 +97,10 @@ try {
     return cs.some((r, i) => i && r.left < cs[i - 1].right - 1) || [...tr.querySelectorAll('input,button,.mk,.sup-d')].some(e => { const r = e.getBoundingClientRect(), c = e.closest('td').getBoundingClientRect(); return r.left < c.left || r.right > c.right + 0.5 || r.top < c.top || r.bottom > c.bottom + 0.5; }); }));
   assert.equal(over, false, 'cells and their controls apart');
   if (shot) await p.locator('#mdl .box').screenshot({ path: path.join(shot, 'support-settings.png') });
+  // at 800 pixels the table fits its box
+  await p.setViewportSize({ width: 800, height: 860 }); await p.waitForTimeout(200);
+  assert.equal(await p.evaluate(() => { const w = document.querySelector('#setSupport .sup-tbl').parentElement; return w.scrollWidth <= w.clientWidth + 1; }), true, 'no sideways scroll at 800 px');
+  await p.setViewportSize({ width: 1400, height: 860 });
   // a paid ESU for Windows 10 Pro: security updates to 12.10.2027; the PC is no longer red
   await row('win10|22h2|pro').locator('input[data-supf="security"]').fill('2027-10-12');
   await row('win10|22h2|pro').locator('input[data-supf="security"]').dispatchEvent('change');
@@ -105,8 +110,9 @@ try {
   assert.equal(await p.evaluate(async () => (await import('/js/support-view.js')).deviceSupport((await import('/js/01-core.js')).objs.find(o => o.id === 'p1')).state), 'regular');
   // a version announced since: Windows 11 27H2
   await p.selectOption('#supProd', 'win11'); await p.fill('#supVer', '27H2'); await p.selectOption('#supEd', 'ent');
-  await p.fill('#supReg', '2030-10-08'); await p.click('#supAdd');
+  await p.fill('#supReg', '2030-10-08'); await p.fill('#supSecEnd', '12.10.2032'); await p.click('#supAdd');
   await p.waitForSelector('#setSupport tr[data-suprow="win11|27h2|ent"]');
+  assert.equal(await p.evaluate(async () => (await import('/js/01-core.js')).st.support.find(r => r.version === '27H2').security), '2032-10-12', 'the security date is kept');
   // the same again is refused
   await p.fill('#supVer', '27H2'); await p.selectOption('#supProd', 'win11'); await p.selectOption('#supEd', 'ent'); await p.fill('#supReg', '2030-10-08'); await p.click('#supAdd');
   await until(p, async () => /already listed/.test(document.querySelector('#toast')?.textContent || ''));

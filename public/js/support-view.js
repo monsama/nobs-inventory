@@ -36,5 +36,5 @@ export function supportFact(o){
   if (!sp.items.length) return null;
   const short = i => { const n = `${SUPPORT_PRODUCTS[i.product]} ${i.version}`, r = i.row; if (!r) return `${n}: not known`;
     const sec = r.security || r.regular; return i.state === 'ended' ? `${n} ended` : `${n} until ${dayText(sec)}`; };
-  return { text: sp.items.map(short).join(' · '), tip: supportTip(sp), state: sp.state };
+  return { text: sp.items.map(short).join(' · '), parts: sp.items.map(i => ({ text: short(i), state: i.state })), tip: supportTip(sp), state: sp.state };
 }

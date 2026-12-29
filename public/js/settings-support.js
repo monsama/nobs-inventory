@@ -37,27 +37,27 @@ export function renderSetSupport(){
   const all = supportTable().map(r => ({ ...r, key: supportKey(r), n: used.get(supportKey(r)) || 0, state: supportState(r, today) }));
   /* By default the rows that matter: still supported, used by a device, or saved here. */
   const shown = all.filter(r => showAll || r.n || !r.builtin || r.changed || r.state !== 'ended')
-    .sort((a, b) => ORDER.indexOf(a.product) - ORDER.indexOf(b.product) || b.regular.localeCompare(a.regular) || a.edition.localeCompare(b.edition));
+    .sort((a, b) => ORDER.indexOf(a.product) - ORDER.indexOf(b.product) || String(b.regular || '').localeCompare(String(a.regular || '')) || String(a.edition || '').localeCompare(String(b.edition || '')));
   const hidden = all.length - shown.length;
   /* The app's own date field (31.12.2026, whatever the browser's language); a client Windows has one date only. */
   const dateIn = (r, f) => rawHtml(dateFieldHtml(`class="sup-date" data-supkey="${esc(r.key)}" data-supf="${f}" aria-label="${f === 'regular' ? 'Regular support ends' : 'Security updates end'}: ${esc(SUPPORT_PRODUCTS[r.product] + ' ' + r.version)}"`, r[f] || '', { disabled: !admin }));
   let last = '';
-  root.innerHTML = html`<div class="panelbox"><div class="hdr">Support dates <span class="cnt">${all.length}</span></div>
+  root.innerHTML = html`<div class="panelbox"><div class="hdr">Support dates <span class="cnt">${shown.length === all.length ? all.length : `${shown.length} of ${all.length}`}</span></div>
     <p class="note">When Microsoft ends the regular support and the security updates of Windows and SQL Server. The devices' versions come from Lansweeper, AD and Intune (the system) and the software list (SQL Server); the list marks those whose support has ended or ends within six months. Microsoft's dates are built in. Bought Extended Security Updates? Set the security date to the end of the last year paid for. A new version: add it below.</p>
-    <div style="overflow-x:auto"><table class="grid mini sup-tbl"><thead><tr><th>Version</th><th>Edition</th><th>Regular support ends</th><th>Security updates end</th><th>State</th><th class="n">Devices</th><th></th></tr></thead><tbody>
+    <div style="overflow-x:auto"><table class="grid mini sup-tbl"><thead><tr><th>Version</th><th>Edition</th><th title="Regular support ends">Regular ends</th><th title="Security updates end">Security ends</th><th>State</th><th class="n">Devices</th><th></th></tr></thead><tbody>
     ${shown.map(r => { const head = r.product !== last ? (last = r.product, html`<tr class="sup-grp"><th colspan="7">${SUPPORT_PRODUCTS[r.product]}</th></tr>`) : '';
       const [sw, sc] = STATE[r.state] || ['', ''];
       return html`${head}<tr class="${r.state === 'ended' ? 'sup-old' : ''}" data-suprow="${r.key}"><td><b>${r.version}</b>${r.builtin ? '' : html` <span class="mk sup-mine" title="Added here">Added</span>`}${r.changed ? html` <span class="mk sup-mine" title="Microsoft: ${r.was.regular}${r.was.security ? ' / ' + r.was.security : ''}">Changed</span>` : ''}</td>
-        <td>${r.edition ? SUPPORT_EDITIONS[r.edition] : ''}</td><td>${dateIn(r, 'regular')}</td><td>${dateIn(r, 'security')}</td>
+        <td class="sup-ed">${r.edition ? SUPPORT_EDITIONS[r.edition] : ''}</td><td>${dateIn(r, 'regular')}</td><td>${dateIn(r, 'security')}</td>
         <td><span class="sup-d ${sc}">${sw}</span></td><td class="n">${r.n || ''}</td>
         <td class="rm-cell">${admin && r.changed ? html`<button class="icon" data-supreset="${r.key}" title="Back to Microsoft's dates" aria-label="Back to Microsoft's dates">↺</button>` : admin && !r.builtin ? html`<button class="icon" data-supdel="${r.key}" title="Delete" aria-label="Delete ${SUPPORT_PRODUCTS[r.product]} ${r.version}">×</button>` : ''}</td></tr>`; })}
     </tbody></table></div>
-    ${hidden > 0 || showAll ? html`<p class="note"><button class="link" id="supAll">${showAll ? 'Hide the ended versions no device uses' : `Show ${hidden} ended version${hidden === 1 ? '' : 's'} no device uses`}</button></p>` : ''}
+    ${hidden > 0 || showAll ? html`<p class="note sup-more"><button class="link" id="supAll">${showAll ? 'Hide the ended versions no device uses' : `Show ${hidden} ended version${hidden === 1 ? '' : 's'} no device uses`}</button></p>` : ''}
     ${admin ? html`<div class="lpanel-add sup-add"><select id="supProd" aria-label="Product">${ORDER.map(k => html`<option value="${k}">${SUPPORT_PRODUCTS[k]}</option>`)}</select>
-      <input id="supVer" maxlength="40" placeholder="Version, e.g. 26H2 or 2028" aria-label="Version">
+      <input id="supVer" maxlength="40" placeholder="e.g. 26H2 or 2028" aria-label="Version">
       <select id="supEd" aria-label="Edition">${Object.entries(SUPPORT_EDITIONS).map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select>
       <label class="sup-dl">Regular ${rawHtml(dateFieldHtml('id="supReg" aria-label="Regular support ends"', ''))}</label>
-      <label class="sup-dl">Security ${rawHtml(dateFieldHtml('id="supSec" aria-label="Security updates end (optional)"', ''))}</label>
+      <label class="sup-dl">Security ${rawHtml(dateFieldHtml('id="supSecEnd" aria-label="Security updates end (optional)"', ''))}</label>
       <button id="supAdd">Add</button></div>` : ''}</div>`;
   const a = $('#supAll'); if (a) a.onclick = () => { showAll = !showAll; renderSetSupport(); };
   if (!admin) return;
@@ -78,7 +78,7 @@ export function renderSetSupport(){
   root.querySelectorAll('[data-supdel]').forEach(b => b.onclick = () => save(mine().filter(r => supportKey(r) !== b.dataset.supdel), 'Deleted'));
   const add = () => {
     const r = { product: /** @type {HTMLSelectElement} */ ($('#supProd')).value, version: /** @type {HTMLInputElement} */ ($('#supVer')).value.trim(),
-      edition: /** @type {HTMLSelectElement} */ ($('#supEd')).value, regular: dateValue($('#supReg')), security: dateValue($('#supSec')) };
+      edition: /** @type {HTMLSelectElement} */ ($('#supEd')).value, regular: dateValue($('#supReg')), security: dateValue($('#supSecEnd')) };
     if (!r.version){ toast('Write the version.'); return; }
     if (!DAY.test(r.regular)){ toast('Give the day its regular support ends.'); return; }
     if (r.security && r.security < r.regular){ toast('Security updates end on or after the regular support.'); return; }

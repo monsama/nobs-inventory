@@ -163,9 +163,9 @@ function stateIcons(o){
      card says what changed). */
   const virt = o.kind === 'vm' && (o.type === 'server' || o.type === 'pc'), host = o.kind === 'host' && o.type === 'server';
   const hand = !!o.handAt && Date.parse(o.handAt) > SYNC.time;
-  /* Microsoft's support of its Windows and SQL Server (support.js): ended, ending within half a year, or only security
-     updates left. */
-  const sp = o.status !== 'retired' ? deviceSupport(o) : null, spOn = !!sp && ['ended', 'soon', 'regular'].includes(sp.state);
+  /* Microsoft's support of its Windows and SQL Server (support.js): ended, or ending within half a year. Security updates
+     only (most servers for years) is no mark here: the filter, the Table and the device page say it. */
+  const sp = o.status !== 'retired' ? deviceSupport(o) : null, spOn = !!sp && ['ended', 'soon'].includes(sp.state);
   /* Nothing to say: no cell at all, so the row stays as short as it can (on a phone the chips take a line of their own). */
   if (!hasSt && !hasW && !gone.length && !virt && !host && !hand && !spOn) return '';
   const su = spOn ? stIcon('sup', 'sup-' + sp.state, supportTip(sp), SUPPORT_WORD[sp.state]) : '';
