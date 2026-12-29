@@ -45,6 +45,20 @@ try {
   await p.evaluate(async () => (await import('/js/02-views.js')).openObj('z'));
   await p.waitForSelector('#toolbar .obj-title');
   assert.match(await p.textContent('#toolbar'), /Time clock/);
+  // What the colours mean: the device types wrap in their rows without overlapping, and each row holds its types
+  await p.evaluate(async () => (await import('/js/07-render.js')).coloursModal());
+  await p.waitForSelector('#mdl .tk');
+  // as narrow as a dialog made smaller by hand: the types take two lines in their rows
+  await p.evaluate(() => { const b = document.querySelector('#mdl .box'); b.style.width = '600px'; b.style.maxWidth = '600px'; document.body.classList.add('dense'); });
+  // compact rows too (a cell there is 28px tall: the types once ran over the next row)
+  const bad = await p.evaluate(() => {
+    const out = [], tks = [...document.querySelectorAll('#mdl .tk')].map(e => e.getBoundingClientRect());
+    for (let i = 0; i < tks.length; i++) for (let j = i + 1; j < tks.length; j++) { const a = tks[i], b = tks[j]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push('overlap ' + i + '/' + j); }
+    for (const tr of document.querySelectorAll('#mdl table.colours:not(.keys) tr')) { const r = tr.getBoundingClientRect(); for (const e of tr.querySelectorAll('.tk')) { const b = e.getBoundingClientRect(); if (b.top < r.top - 1 || b.bottom > r.bottom + 1) out.push('outside its row: ' + e.textContent); } }
+    return out;
+  });
+  assert.deepEqual(bad, [], 'device types in the colours dialog');
+  if (shot) await p.locator('#mdl .box').screenshot({ path: path.join(shot, 'colours.png') });
   assert.deepEqual(errors, [], 'page errors');
   console.log('device tabs: all checks passed');
 } finally { await browser.close(); server.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); }
