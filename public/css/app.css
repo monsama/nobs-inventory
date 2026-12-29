@@ -3270,6 +3270,9 @@ table.grid td.n .n-desc{display:block;font-size:12px;color:var(--muted);font-wei
   .lrow .c-ico .tico{width:30px;height:30px;border-radius:50%;flex:none}
   .lrow .c-ico .tico svg{width:16px;height:16px}
   .lrow .c-ip{color:var(--muted)}
+  /* The code is not shown after the name: the name takes the room, and the code squeezed to nothing left a sliver of
+     itself (a colon or a 1) at the column's end. It is on the device's page and in the Table. */
+  .lst .lrow .c-nl>.code{display:none}
 }
 /* Compact rows (29px): a smaller round icon, clear of the lines above and below. */
 @media (min-width:761px){

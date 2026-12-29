@@ -32,6 +32,8 @@ try {
   const x = async (name, i) => (await marks(name).nth(i).boundingBox()).x;
   assert.equal(Math.round(await x('DC-01', 0)), Math.round(await x('PC-01', 0)));
   assert.equal(Math.round(await x('DC-01', 1)), Math.round(await x('PC-01', 1)));
+  // no code squeezed to a sliver after the name (it showed as a colon or a 1 before the IP)
+  assert.equal(await p.locator('#cards .lrow .c-nl > .code').first().isVisible(), false, 'no code after the name in the List');
   // compact rows: the round type icon stays clear of the row's lines
   await p.evaluate(() => document.body.classList.add('dense'));
   { const row = await p.locator('#cards .lrow').first().boundingBox(), ico = await p.locator('#cards .lrow .c-ico .tico').first().boundingBox();
