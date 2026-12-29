@@ -99,14 +99,15 @@ export const DEFAULT_TYPE_RULES = [
 
 /* The words of a rule, lower case. A word of three letters or less matches as a whole word only (pc, vm, ios, nvr), so
    "pc" does not match "pcd" or "spcs"; longer words match anywhere. In a device's name a short word also counts
-   when a number follows it, as naming schemes write it: acmenb35, acmepc11, srvvm02. */
+   when a number or a hyphen follows it, as naming schemes write it: acmenb35, acmepc11, srvvm02, acmenb-x7k2 (Autopilot's
+   prefix and random letters). */
 const wordsOf = text => String(text || '').toLowerCase().split(',').map(w => w.trim()).filter(Boolean);
 const hits = (hay, w) => w.length > 3 ? hay.includes(w) : new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(hay);
 const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /* The letters just before it are a site or company prefix (acme, zh) or nothing: one letter alone makes another word
    (ipc2 is an IP camera, not a PC), and so does a prefix ending in i (camipc). */
 const hitsInName = (hay, w) => hits(hay, w) || (w.length <= 3 && /^[a-z]+$/.test(w) &&
-  [...hay.matchAll(new RegExp(`(?:^|[^a-z])([a-z]*)${esc(w)}\\d+(?=[^a-z0-9]|$)`, 'g'))].some(m => m[1].length !== 1 && !m[1].endsWith('i')));
+  [...hay.matchAll(new RegExp(`(?:^|[^a-z])([a-z]*)${esc(w)}(?:\\d+(?=[^a-z0-9]|$)|-)`, 'g'))].some(m => m[1].length !== 1 && !m[1].endsWith('i')));
 export function ruleMatches(rule, dev) {
   const text = rule.field === 'any' ? [dev.type, dev.model, dev.name].join(' ') : dev[rule.field];
   const hay = String(text || '').toLowerCase();

@@ -26,6 +26,9 @@ test('the shipped rules tell notebooks, cameras, controllers and switches from w
   assert.equal(t('', 'Siemens AG', 'acmepc11.corp.local'), 'pc');
   assert.equal(t('', '', 'ZH-PC-0151'), 'pc');
   assert.equal(t('', '', 'ipc2-cam'), 'other', 'an IP camera named ipc is not a PC');
+  assert.equal(t('', '', 'acmenb-ljEFsMk9'.toLowerCase()), 'notebook', 'an Autopilot name: prefix, nb, a hyphen and random letters');
+  assert.equal(t('', '', 'acmepc-x7k2'), 'pc');
+  assert.equal(t('', '', 'inb-x7k2'), 'other', 'one letter before it makes another word');
   assert.equal(t('Windows', '', 'acmepc05', '', 'server'), 'server', 'Windows saying server still wins');
   assert.equal(t('', '', 'acmepc07', 'laptop'), 'notebook', 'the chassis goes before the name');
   assert.equal(t('Windows', 'HP EliteBook 840 G10', '', '', 'workstation'), 'notebook', 'by the model');
