@@ -514,6 +514,7 @@ svg.cu{fill:currentColor;stroke:none}
 /* The same marks on the device page, in its Properties: no card edge around them. */
 .jbar.jbar-page{flex:1;padding:0;border-top:0}
 .jbar.jbar4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.jbar.jbar2{grid-template-columns:repeat(2,minmax(0,1fr))}
 
 /* table */
 .gridwrap{overflow:auto;height:100%}
@@ -3366,5 +3367,4 @@ label.lbl-edited::after{content:'';display:inline-block;width:7px;height:7px;bor
 .cv-btn:hover{color:var(--fg);border-color:var(--accent)}
 .cv-btn .i{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
 .cv-btn.done{color:var(--oktext);border-color:currentColor}
-.jb.na{visibility:hidden}
 #objbar>.tabs-cap{margin-right:8px}
