@@ -111,6 +111,10 @@ try {
   await wait(() => loadState(db).locs.includes('Bern / 1. OG'));
   await openSetTab(p, 'log'); await p.waitForSelector('[data-logf=settings]');
   await p.click('[data-logf=settings]'); await p.waitForSelector('.lg-detail');
+  // a sync's line reads as words: its numbers other than 0, and the devices it added by name
+  assert.equal(await p.evaluate(async () => { const m = await import('/js/settings-maint.js'); const d = document.createElement('div');
+    d.innerHTML = String(m.actionHtml('ldap sync: ' + JSON.stringify({ created: 0, people: 12, inEntra: { inEntra: 5, gone: 0 }, newDevices: ['PC-NEU07', '<b>x</b>'] }))); return d.textContent; }),
+    'ldap sync people 12inEntra 5New: PC-NEU07, <b>x</b>');
   assert.match(await p.textContent('#setLog tbody'), /setting changed: locations/);
   await p.click('.lg-detail summary');
   assert.match(await p.textContent('.lg-detail'), /1 change\s*added Bern \/ 1\. OG/);

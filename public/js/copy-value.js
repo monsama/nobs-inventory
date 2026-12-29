@@ -1,6 +1,6 @@
 /* A small copy button that shows when the pointer rests on a value: a device's name, IP, MAC, serial number, user or
-   location, in the List, the Table and the key facts of a device's page; each field of a device's page (on its place
-   right of the field, while the pointer rests on the row; it copies what the field shows: a date as 31.12.2026, a
+   location, in the List, the Table and the key facts of a device's page; each field of a device's page (right after
+   its text, while the pointer rests on the row; it copies what the field shows: a date as 31.12.2026, a
    choice by its name); and each program and version in its Software. A click copies the value alone (no row opens).
    One button for the whole page, laid over the value's end; touch screens (no hover) go without it. */
 import { toast } from './01-core.js';
@@ -40,7 +40,7 @@ export function copyTarget(t){
   }
   /* A device's page: its fields (the text a field shows, a list's choice by its name; nothing for an empty one or a
      list with nothing chosen). */
-  const fRow = !t.closest('.menubox') && t.closest('.form.props .ctlrow:has(> .fcopy-slot)');
+  const fRow = !t.closest('.menubox') && t.closest('.form.props .ctlrow:has(> .fsrc, > .fsrc-slot)');
   const fld = fRow && fRow.querySelector(':scope > input:not([type=checkbox]):not([type=radio]):not([type=hidden]), :scope > select, :scope > .datefield > input[data-date], :scope > .combo > input');
   if (fld) {
     const row = fRow, lab = row && row.previousElementSibling && row.previousElementSibling.matches('label') ? clean(row.previousElementSibling.textContent) : 'Value';
@@ -83,6 +83,7 @@ function button(){
 }
 /* Right after the value's text when it fits in its box, else over the box's right end (on a background, over the
    text it cuts off); in the middle of the line. */
+let measure = /** @type {CanvasRenderingContext2D|null} */ (null);
 function place(c){
   const b = button();
   b.classList.remove('in-field', 'over');
@@ -91,11 +92,16 @@ function place(c){
   /* A key fact is as wide as its text: the button goes into the gap to the next one (36px), clear of it. */
   const roomRight = host.matches('.of') ? room.right + 30 : room.right;
   const box0 = c.el.getBoundingClientRect(), size = 22, gap = 4;
-  /* A field: on its place right of it, in the middle of the field's height. */
-  const slot = c.el.matches('input, select') && c.el.closest('.ctlrow') && c.el.closest('.ctlrow').querySelector(':scope > .fcopy-slot');
-  if (slot) {
-    const s = slot.getBoundingClientRect();
-    b.style.left = `${Math.round(s.left + (s.width - size) / 2)}px`; b.style.top = `${Math.round(box0.top + box0.height / 2 - size / 2)}px`;
+  /* A field: right after its text, as in the List; a long value ends under the button, which stays left of a list's
+     arrow or the calendar (the field's right padding). In the middle of the field's height. */
+  if (c.el.matches('input, select')) {
+    const cs = getComputedStyle(c.el), pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0, bl = parseFloat(cs.borderLeftWidth) || 0;
+    const shown = c.el instanceof HTMLSelectElement ? (c.el.selectedOptions[0] ? c.el.selectedOptions[0].textContent || '' : '') : c.el.value;
+    const ctx = measure || (measure = document.createElement('canvas').getContext('2d'));
+    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const after = box0.left + bl + pl + ctx.measureText(shown).width - (c.el instanceof HTMLInputElement ? c.el.scrollLeft : 0) + gap + 2;
+    const max = box0.right - Math.max(4, pr > 12 ? pr + 2 : 4) - size;
+    b.style.left = `${Math.round(Math.min(after, max))}px`; b.style.top = `${Math.round(box0.top + box0.height / 2 - size / 2)}px`;
     b.classList.add('in-field');
     b.title = `Copy ${c.what.toLowerCase()}`; b.setAttribute('aria-label', `Copy ${c.what.toLowerCase()}: ${c.value}`);
     b.hidden = false; return;

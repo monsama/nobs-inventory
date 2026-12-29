@@ -153,3 +153,11 @@ test('a hypervisor host: a server virtual machines run on, or an ESXi / SimpliVi
   assert.equal(t.objs[0].kind, undefined);
   assert.equal(isHypervisor({ model: 'VMware Virtual Platform' }), false, 'a VMware guest is no host');
 });
+
+test('a sync names the devices it added (at most 50, those to review marked)', async () => {
+  const { newDevices } = await import('../server/state.js');
+  const s = { objs: [{ id: 'a', name: 'OLD' }, { id: 'b', name: 'NEW-1' }, { id: 'c', name: 'NEW-2', review: { src: 'ad' } }] };
+  assert.deepEqual(newDevices(s, new Set(['a'])), ['NEW-1', 'NEW-2 (to review)']);
+  const many = { objs: Array.from({ length: 60 }, (_, i) => ({ id: 'x' + i, name: 'N' + i })) };
+  assert.equal(newDevices(many, new Set()).length, 50);
+});

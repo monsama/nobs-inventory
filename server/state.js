@@ -667,6 +667,12 @@ export function trimHistory(db) {
    Platform, Hyper-V's Virtual Machine, KVM…) gets Kind Virtual machine, unless its Kind is set. That guess (rules) is
    made for synced devices only, at start (migrate.js) and after a sync, never on a person's save, so a server entered
    by hand keeps Kind Not known until someone picks. Returns how many changed. */
+/* The devices a sync added (ids not in `before`), for its log line: their names, "to review" for those waiting there;
+   at most 50 (the count says how many in all). */
+export function newDevices(s, before) {
+  const list = (Array.isArray(s && s.objs) ? s.objs : []).filter(o => o && !before.has(o.id)).map(o => `${o.name || o.code || o.id}${o.review ? ' (to review)' : ''}`);
+  return list.slice(0, 50);
+}
 export function normalizeVirtual(s, { rules = false } = {}) {
   let n = 0;
   /* The servers virtual machines run on (linked as hosted by Lansweeper's host scan, or by hand). */
@@ -676,7 +682,7 @@ export function normalizeVirtual(s, { rules = false } = {}) {
     if (virtualType(o)) { n++; continue; }
     if (rules && (o.type === 'server' || o.type === 'pc') && !o.kind && o.feed && virtualByRules(s, o)) {
       o.kind = 'vm'; n++;
-      if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: new Date().toISOString(), msg: 'Kind set to Virtual machine (its model or Lansweeper type says virtual)' });
+      if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: new Date().toISOString(), msg: `Kind set to Virtual machine (the type rules call it virtual: ${[o.model && `model ${o.model}`, o.feed.assetType && `Lansweeper type ${o.feed.assetType}`, `name ${o.name || '-'}`].filter(Boolean).join(', ')})` });
     } else if (rules && o.type === 'server' && !o.kind && isServerModel(o.model)) {
       /* A server line's model (ProLiant, PowerEdge) is a physical machine. */
       o.kind = 'physical'; n++;

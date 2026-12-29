@@ -38,6 +38,11 @@ try {
   { const r = p.locator('#cards .lrow', { hasText: 'DC-01' });
     assert.equal(await r.locator('.c-st .st-ico.virt').getAttribute('aria-label'), 'Virtual machine');
     assert.doesNotMatch(await r.locator('.c-det').textContent(), /Virtual ·/); }
+  // its tip says why: the reason in its history, and the model and Lansweeper type it has
+  assert.equal(await p.evaluate(async () => { const [c, v] = await Promise.all([import('/js/01-core.js'), import('/js/views-cards.js')]);
+    c.HISTORY.zz = [{ t: '2026-12-28', msg: 'Kind set to Virtual machine (the type rules call it virtual: model Virtual Machine)' }];
+    const w = v.virtualWhy({ id: 'zz', model: 'Virtual Machine', feed: { assetType: 'Windows' } }); delete c.HISTORY.zz; return w; }),
+    'Virtual machine · the type rules call it virtual: model Virtual Machine · model Virtual Machine, Lansweeper type Windows');
   // a hypervisor host and a physical server have theirs, in the same colour; a PC none
   for (const [name, label] of [['HV-01', 'Hypervisor host'], ['SRV-PHYS', 'Physical server']])
     assert.equal(await p.locator('#cards .lrow', { hasText: name }).locator('.c-st .st-ico.virt').getAttribute('aria-label'), label);

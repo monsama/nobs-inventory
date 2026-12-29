@@ -5,7 +5,7 @@ import { isPlaceholderSerial } from '../public/js/serials.js';
 import { HOST_KINDS, NET_GEAR, PORT_KINDS, relationProblem } from '../public/js/relations.js';
 import { LS_FIELDS, LS_FILL, fieldOrder } from '../public/js/sync-map.js';
 import { HttpError } from './errors.js';
-import { KNOWN_TYPES, intakeOf, normalizeVirtual } from './state.js';
+import { KNOWN_TYPES, intakeOf, normalizeVirtual, newDevices } from './state.js';
 
 /* Lansweeper merge rules, shared by the file import and the API sync.
    Name and serial number are match keys. A field moves only where the policy allows it, and a field the object
@@ -437,6 +437,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
   const attached = attachedIds(s.rels);
   const seen = stamp(now);
   const counts = { created: 0, updated: 0, linked: 0, unchanged: 0 };
+  const idsBefore = new Set(s.objs.map(o => o.id));
   const pairs = [];
   /* The devices this push has updated so far (a second record merged into one of them is then left alone). */
   const matched = new Set();
@@ -763,6 +764,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
   { const used = stockToInUse(s, seen); if (used) counts.inUse = used; }
   { const settled = settleWaiting(s, seen, now); if (settled) counts.settled = settled; }
   noteChanges(s, 'ls', lens, now);
+  { const nw = newDevices(s, idsBefore); if (nw.length) counts.newDevices = nw; }
   return counts;
 }
 

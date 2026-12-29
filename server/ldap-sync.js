@@ -2,7 +2,7 @@ import { historyLens, noteChanges } from './sync-changes.js';
 import { AD_FILL } from '../public/js/sync-map.js';
 import { autoBackup } from './backup.js';
 import { HttpError } from './errors.js';
-import { freeUserId, loadState, saveState, intakeOf } from './state.js';
+import { freeUserId, loadState, saveState, intakeOf, newDevices } from './state.js';
 import { audit } from './db.js';
 import { ldapListComputers, ldapListPrinters, ldapListUsers } from './ldap.js';
 import { adQueueEntry, printerDevice, printerIndex } from '../public/js/printers.js';
@@ -36,6 +36,7 @@ export async function syncLdapUsers(db, config, { dryRun = false } = {}) {
   let queues = null;
   if (computers) { try { queues = await ldapListPrinters(config); } catch { queues = null; } }
   const s = loadState(db);
+  const idsBefore = new Set(s.objs.map(o => o.id));
   /* Nobody at all is most likely a wrong search base or group, or a directory that answered badly: nobody is switched
      off for it, as no computer account at all leaves the devices as they are. */
   if (!people.length && s.users.some(u => u.source === 'ldap' && u.active !== false)) {
@@ -126,6 +127,7 @@ export async function syncLdapUsers(db, config, { dryRun = false } = {}) {
   if (linked.length) counts.linked = linked.length;
   { const settled = settleWaiting(s, stamp(new Date())); if (settled) { counts.settled = settled; counts.listChanged = true; } }
   const listChanged = counts.listChanged; delete counts.listChanged;
+  { const nw = newDevices(s, idsBefore); if (nw.length) counts.newDevices = nw; }
   if (dryRun) return counts;
   if (counts.created || counts.updated || counts.linked || counts.merged || counts.deactivated || counts.computers || listChanged) { autoBackup(db, 'before an LDAP sync', { daily: true }); saveState(db, s); }
   for (const id of linked) db.prepare('DELETE FROM credentials WHERE user_id = ?').run(id);

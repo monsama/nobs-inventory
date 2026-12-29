@@ -371,10 +371,9 @@ export function propRow(o, f, menu = ''){
   const label = f[2] === 'money' ? `${f[1]} (${COSTS.currency || 'CHF'})` : f[1];
   const comboNoteSlot = k === 'model' || k === 'ip' ? `<span hidden></span><p class="fieldnote" id="f_${o.id}_${k}_note" aria-live="polite" hidden></p>` : '';
   /* The bars sit under the field and end where it ends: the source mark and the menu keep their columns free. */
-  const barsBelow = bars ? `<span></span><div class="ctlrow below">${bars}<span class="fcopy-slot" aria-hidden="true"></span><span class="fsrc-slot" aria-hidden="true"></span>${menu ? '<span class="fm-slot" aria-hidden="true"></span>' : ''}</div>` : '';
+  const barsBelow = bars ? `<span></span><div class="ctlrow below">${bars}<span class="fsrc-slot" aria-hidden="true"></span>${menu ? '<span class="fm-slot" aria-hidden="true"></span>' : ''}</div>` : '';
   const nics = k === 'mac' ? nicsHtml(o) + mergedHtml(o) : '';
-  /* The copy button's place, right of the field (copy-value.js lays its button over it while the pointer rests on the row). */
-  return `<label for="f_${o.id}_${k}">${esc(label)}</label><div class="ctlrow">${ctl}<span class="fcopy-slot" aria-hidden="true"></span>${sourceMark(o, k)}${menu}</div>${comboNoteSlot}${barsBelow}${fieldNote(o, k)}${nics}`;
+  return `<label for="f_${o.id}_${k}">${esc(label)}</label><div class="ctlrow">${ctl}${sourceMark(o, k)}${menu}</div>${comboNoteSlot}${barsBelow}${fieldNote(o, k)}${nics}`;
 }
 /* The records merged into this device (a dock's DNS-named one, a second record of it): kept as ignored, listed here so
    the merge is seen, with Open and Unmerge (15-review.js). */
