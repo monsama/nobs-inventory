@@ -115,10 +115,7 @@ table.locs td.site{color:var(--muted)}
 .locpanel>.note{margin:0;padding:0 12px 12px}
 @media (max-width:760px){.locgrid{grid-template-columns:minmax(0,1fr)}}
 .ctlrow{display:flex;align-items:center;gap:10px;min-width:0}
-.ctlrow>:not(.pchk):not(.pchk-slot):not(.fmenu):not(.fm-slot):not(.fsrc):not(.fsrc-slot):not(.fcopy-slot){flex:1;min-width:0}
-/* The copy button's place right of a field (copy-value.js); none on a touch screen, which has no hover. */
-.fcopy-slot{display:inline-block;width:22px;flex:none}
-:where(html.touch) .fcopy-slot{display:none}
+.ctlrow>:not(.pchk):not(.pchk-slot):not(.fmenu):not(.fm-slot):not(.fsrc):not(.fsrc-slot){flex:1;min-width:0}
 /* Where a field's value came from: a small monochrome mark beside it (by hand, Lansweeper, Entra/Intune, AD). */
 .fsrc,.fsrc-slot{display:inline-flex;align-items:center;justify-content:center;width:16px;flex:none}
 .fsrc svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -3389,8 +3386,6 @@ label.lbl-edited::after{content:'';display:inline-block;width:7px;height:7px;bor
 /* The device page's Support fact, coloured as the list's icon: ended red, ending soon amber. */
 .ofacts .of-sup .sup-ended{color:var(--badtext);font-weight:600}
 .ofacts .of-sup .sup-soon{color:var(--warntext);font-weight:600}
-/* On a phone the products wrap rather than being cut. */
-@media (max-width:760px){ .obj.otabbed .of>span.of-sup{white-space:normal} }
 /* Support dates: the state in words (settings, Table), and the settings' table. */
 .sup-d.sup-ended{color:var(--badtext);font-weight:600}
 .sup-d.sup-soon{color:var(--warntext);font-weight:600}
@@ -3406,5 +3401,8 @@ table.grid.mini.sup-tbl{min-width:0}
 .sup-add{flex-wrap:wrap;gap:8px;align-items:center}
 .sup-add .sup-dl{display:inline-flex;align-items:center;gap:6px;color:var(--muted);white-space:nowrap}
 .sup-add #supVer{width:200px}
-/* Support names up to two products with their dates: room for both (still cut on a narrow screen, the tooltip has all). */
-.obj.otabbed .of:has(>.of-sup){max-width:560px}
+/* Support is never cut: it takes the room the row has, moves to its own line when the row is full, and there
+   wraps between products (each product with its date stays on one line). */
+.obj.otabbed .of:has(>.of-sup){max-width:none}
+.obj.otabbed .of>span.of-sup{white-space:normal;overflow:visible;text-overflow:clip}
+.obj.otabbed .of>span.of-sup>span{white-space:nowrap}
