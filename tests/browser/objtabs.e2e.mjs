@@ -33,7 +33,6 @@ try {
   assert.ok(Math.abs(tab - cap) <= 1 && Math.abs(close - cap) <= 1, 'in line: ' + [cap, tab, close].join(', '));
   const strip = p.locator('#objbar .objtabs');
   assert.equal(await strip.evaluate(e => e.offsetHeight - e.clientHeight), 0, 'no scroll bar');
-  const sl = () => strip.evaluate(e => e.scrollLeft);
   await strip.evaluate(e => { e.scrollLeft = 0; });
   await strip.hover(); await p.mouse.wheel(0, 300);
   await until(p, () => document.querySelector('#objbar .objtabs').scrollLeft > 0);

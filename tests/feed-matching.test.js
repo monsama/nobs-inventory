@@ -129,3 +129,17 @@ test("Lansweeper's locations (assets of the type Location, such as Default locat
   push(s, [{ ref: '1', name: 'Default location', assetType: 'Location' }, { ref: '2', name: 'PC-1', serial: 'S1', assetType: 'Windows' }]);
   assert.deepEqual(s.objs.map(o => o.name), ['PC-1']);
 });
+
+test('a part merged into a device by hand (a firewall interface) never updates it; its interface follows a new address', () => {
+  const part = dev('i2', '10.1.30.1', { ip: '10.1.30.1', excluded: true, review: { src: 'lansweeper', merged: 'fw', part: '1', ignored: 'x' }, feed: { sys: 'Lansweeper', ref: 'r30' } });
+  const fw = dev('fw', 'FW-01', { type: 'firewall', ip: '10.1.1.1', feed: { sys: 'Lansweeper', ref: 'r1' }, nics: [{ name: 'Interface 10.1.30.1', ip: '10.1.30.1', merged: '10.1.30.1' }] });
+  const s = base([fw, part]);
+  push(s, [{ name: 'FW-01', ref: 'r1', ip: '10.1.1.1', scanned: '2026-11-01' }, { name: '10.1.30.1', ref: 'r30', ip: '10.1.30.1', scanned: '2026-11-07' }]);
+  assert.equal(ip(s, 'fw'), '10.1.1.1', 'the device keeps its own address, though the part was scanned later');
+  assert.equal(s.objs.length, 2);
+  assert.ok(s.objs.find(o => o.id === 'i2').excluded, 'the part stays merged');
+  push(s, [{ name: '10.1.30.1', ref: 'r30', ip: '10.1.31.1' }]);
+  assert.equal(ip(s, 'fw'), '10.1.1.1');
+  assert.deepEqual(s.objs.find(o => o.id === 'fw').nics.map(n => n.ip), ['10.1.31.1'], 'its interface has the new address');
+  assert.equal(s.objs.find(o => o.id === 'fw').nics[0].merged, '10.1.30.1', 'still the part\'s, so Unmerge takes it away');
+});

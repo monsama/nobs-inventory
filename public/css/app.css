@@ -3372,3 +3372,11 @@ label.lbl-edited::after{content:'';display:inline-block;width:7px;height:7px;bor
 .cv-btn .i{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
 .cv-btn.done{color:var(--oktext);border-color:currentColor}
 #objbar>.tabs-cap{margin-right:8px}
+/* Merge...: the devices picked, one to keep. */
+.mg-list{display:flex;flex-direction:column;gap:4px;margin:8px 0 12px;max-height:46vh;overflow:auto}
+.mg-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--bd2);border-radius:6px;cursor:pointer}
+.mg-row:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.mg-row input{margin:0;flex:none}
+.mg-name{display:flex;flex-direction:column;min-width:0}
+.mg-name b,.mg-name small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mg-name small{color:var(--muted)}
