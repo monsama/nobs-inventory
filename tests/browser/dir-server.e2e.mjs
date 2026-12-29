@@ -25,9 +25,9 @@ try {
   await p.evaluate(async () => { localStorage.setItem('ni-card-join', '1'); location.reload(); });
   await p.waitForSelector('#cards .lrow');
   const marks = name => p.locator('#cards .lrow', { hasText: name }).locator('.c-dir .jb');
-  assert.equal(await marks('DC-01').count(), 3, 'AD, Entra and the empty Intune place');
+  assert.equal(await marks('DC-01').count(), 2, 'AD and Entra, no empty Intune place');
   assert.match(await marks('DC-01').first().getAttribute('class'), /(^| )on ad( |$)/, 'AD: joined');
-  assert.equal(await p.locator('#cards .lrow', { hasText: 'DC-01' }).locator('.jb.na').evaluate(e => getComputedStyle(e).visibility), 'hidden', 'no Intune mark for a server');
+  assert.equal(await p.locator('#cards .lrow', { hasText: 'DC-01' }).locator('.jb b[data-k="IN"]').count(), 0, 'no Intune mark (and no gap) for a server');
   // in line with a PC's marks: AD and Entra in the same places
   const x = async (name, i) => (await marks(name).nth(i).boundingBox()).x;
   assert.equal(Math.round(await x('DC-01', 0)), Math.round(await x('PC-01', 0)));

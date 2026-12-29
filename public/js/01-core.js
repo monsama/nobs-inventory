@@ -556,12 +556,13 @@ export const joinBadges = o => {
      high risk red. */
   const df = SYNC.defender ? defenderState(o) : null;
   if (df) tips.push(df.tip);
-  /* A server not in Intune: its place stays empty (Intune is not where servers are kept), so the marks stay in line. */
+  /* A server not in Intune shows no Intune mark (Intune is not where servers are kept); the marks after it move up, no
+     gap is left. Each mark says what it is (AD, EN, IN, DF). */
   const noIn = srv && !it;
   if (noIn) tips.splice(2, 1);
-  const blankIn = '<span class="jb na" aria-hidden="true"><i></i><b data-k="IN">Intune</b> <small>-</small></span>';
-  return `<div class="jbar${df ? ' jbar4' : ''}" role="img" aria-label="${esc(tips.join('. '))}">
-    ${seg(ad, 'ad', 'AD', ad ? (j === 'Hybrid joined' ? 'hybrid' : 'joined') : 'not joined', tips[0])} ${SYNC.graph ? `${seg(!!en, en ? en[0] : '', 'Entra', en ? en[1] : 'not joined', tips[1])} ${noIn ? blankIn : seg(it, cls, 'Intune', it ? (COMPLIANCE_SHORT[g.compliance] || 'managed') : 'not managed', tips[2])}` : unk('Entra', 'Microsoft Entra ID (Azure AD)') + ' ' + (noIn ? blankIn : unk('Intune', 'Microsoft Intune'))}${df ? ' ' + seg(df.on, df.cls, 'Defender', df.state, df.tip) : ''}
+  const n = 1 + 2 - (noIn ? 1 : 0) + (df ? 1 : 0);
+  return `<div class="jbar${n === 4 ? ' jbar4' : n === 2 ? ' jbar2' : ''}" role="img" aria-label="${esc(tips.join('. '))}">
+    ${seg(ad, 'ad', 'AD', ad ? (j === 'Hybrid joined' ? 'hybrid' : 'joined') : 'not joined', tips[0])} ${SYNC.graph ? `${seg(!!en, en ? en[0] : '', 'Entra', en ? en[1] : 'not joined', tips[1])} ${noIn ? '' : seg(it, cls, 'Intune', it ? (COMPLIANCE_SHORT[g.compliance] || 'managed') : 'not managed', tips[2])}` : unk('Entra', 'Microsoft Entra ID (Azure AD)') + (noIn ? '' : ' ' + unk('Intune', 'Microsoft Intune'))}${df ? ' ' + seg(df.on, df.cls, 'Defender', df.state, df.tip) : ''}
   </div>`;
 };
 /* What Defender for Endpoint says of a device, for its mark and its page. */
