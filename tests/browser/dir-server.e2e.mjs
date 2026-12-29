@@ -32,6 +32,12 @@ try {
   const x = async (name, i) => (await marks(name).nth(i).boundingBox()).x;
   assert.equal(Math.round(await x('DC-01', 0)), Math.round(await x('PC-01', 0)));
   assert.equal(Math.round(await x('DC-01', 1)), Math.round(await x('PC-01', 1)));
+  // compact rows: the round type icon stays clear of the row's lines
+  await p.evaluate(() => document.body.classList.add('dense'));
+  { const row = await p.locator('#cards .lrow').first().boundingBox(), ico = await p.locator('#cards .lrow .c-ico .tico').first().boundingBox();
+    assert.ok(ico.y >= row.y + 3 && ico.y + ico.height <= row.y + row.height - 3, `icon clear of the lines: ${JSON.stringify([row, ico])}`); }
+  if (process.env.SHOT_DIR) await p.screenshot({ path: process.env.SHOT_DIR + '/dense.png', clip: { x: 250, y: 120, width: 700, height: 140 } });
+  await p.evaluate(() => document.body.classList.remove('dense'));
   if (process.env.SHOT_DIR) await p.screenshot({ path: process.env.SHOT_DIR + '/dir-server.png', clip: { x: 250, y: 120, width: 1150, height: 200 } });
   assert.deepEqual(errors, [], 'page errors');
   console.log('server directory marks: all checks passed');
