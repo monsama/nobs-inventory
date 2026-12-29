@@ -2521,7 +2521,7 @@ table.grid:is(.ips,.prns,.sw,.contracts) tbody tr:last-child td{border-bottom:0}
 table.grid:is(.ips,.prns,.sw,.contracts) tbody tr:hover td{background:var(--card-hover)}
 /* ---------- the device page: key facts on top, its parts as tabs ---------- */
 .obj.otabbed{display:block;padding:0}
-.obj.otabbed .ofacts{display:flex;flex-wrap:wrap;gap:6px 28px;padding:12px var(--gutter) 10px;border-bottom:1px solid var(--bd2)}
+.obj.otabbed .ofacts{display:flex;flex-wrap:wrap;gap:6px 36px;padding:12px var(--gutter) 10px;border-bottom:1px solid var(--bd2)}
 .obj.otabbed .of{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:280px}
 .obj.otabbed .of small{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .obj.otabbed .of>span{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3346,3 +3346,11 @@ html.touch .obj .panelbox.has-copy>.hdr>span.muted,html.touch .obj .panelbox.has
 label.lbl-edited{color:var(--fg)}
 label.lbl-edited::after{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warn);margin-left:6px;vertical-align:1px}
 .toolbar .mk-hand,#toolbar .mk-hand{margin-left:6px;cursor:default}
+/* The copy button on a value the pointer rests on (copy-value.js): small, over the page, after the value's end; over
+   the end of a cut-off value it has the page's background, so it does not sit on the text. */
+.cv-btn{position:fixed;z-index:60;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;min-height:0;padding:0;border:1px solid var(--bd);border-radius:6px;background:var(--panel);color:var(--muted);cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.cv-btn[hidden]{display:none}
+.cv-btn:hover{color:var(--fg);border-color:var(--accent)}
+.cv-btn .i{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+.cv-btn.done{color:var(--oktext);border-color:currentColor}
+.jb.na{visibility:hidden}

@@ -128,6 +128,8 @@ test('printers by name or model line, Instant On as access points (its 1930 / 19
   assert.equal(ty({ name: 'Instant On - Hewlett Packard Enterprise', type: 'Network device' }), 'accesspoint');
   assert.equal(ty({ name: 'sw01', model: 'Aruba Instant On 1930 24G 4SFP+' }), 'switch');
   assert.equal(ty({ name: 'Instant On', type: 'Switch' }), 'switch', 'Lansweeper says switch');
+  for (const type of ['Network device', 'Access point', 'Wireless'])
+    assert.equal(ty({ name: 'sw-01', model: 'Aruba Networks 6100 48G CL4 4SFP+ (JL675A)', type }), 'switch', 'an Aruba CX switch by its model, whatever Lansweeper calls it');
   assert.equal(ty({ name: 'x', model: 'Aruba Instant On Switch 24p 1930' }), 'switch');
   // a computer named like a printer stays a computer
   assert.equal(ty({ name: 'SRV-DRUCKER01', type: 'Windows' }), 'pc');

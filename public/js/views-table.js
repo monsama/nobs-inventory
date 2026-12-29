@@ -5,7 +5,7 @@ import { nextTask } from './maintenance.js';
 import { respText } from './11-contacts.js';
 import { linkHref, linkKind } from './links.js';
 import { setColChips, setColsFilter } from './01-core.js';
-import { registeredOnly, typeSelLabel, sourceMark, sourcesDisagree, vmsOn, dirLocOf, SRV_KIND_TEXT, kindOf, GRAPH_TYPES, joinBadges, typeText, listCount, listCountShown, retiredLeftOut, retiredHidden, listTotal, MORE_DOTS, closeMoreOnPick, SEEN_FILTERS, sourcesOf, QUALITY, menuHtml, REVIEW_SRC, FIELD_LABEL, sourceText, lastSeenOf, GRAPH_STALE_DAYS, scanOld, scanChip, LS_USED, relIndex, warrantyState, dayText, markHtml, $, STATUS, TYPES, byId, filtered, leftFilters, objs, portLabel, rels, st, syncChip, tico, toast } from './01-core.js';
+import { registeredOnly, typeSelLabel, sourceMark, sourcesDisagree, vmsOn, dirLocOf, SRV_KIND_TEXT, kindOf, DIR_TYPES, joinBadges, typeText, listCount, listCountShown, retiredLeftOut, retiredHidden, listTotal, MORE_DOTS, closeMoreOnPick, SEEN_FILTERS, sourcesOf, QUALITY, menuHtml, REVIEW_SRC, FIELD_LABEL, sourceText, lastSeenOf, GRAPH_STALE_DAYS, scanOld, scanChip, LS_USED, relIndex, warrantyState, dayText, markHtml, $, STATUS, TYPES, byId, filtered, leftFilters, objs, portLabel, rels, st, syncChip, tico, toast } from './01-core.js';
 import { SERVER, viewSig } from './07-render.js';
 import { TBL, cmpCells, saveTBL } from './06-topbar.js';
 import { reportsModal } from './21-reports.js';
@@ -59,7 +59,7 @@ export const TABLE_COLS = [
   {k:'invoice', w:130, label:'Invoice', cell: o => String(html`<td class="n">${o.invoice || ''}</td>`)},
   {k:'purpose', w:180, label:'Description', cell: o => String(html`<td>${o.purpose || ''}</td>`)},
   /* AD, Entra, Intune and Defender as in the List's Directory column; the words (joined, compliant…) in the export. */
-  {k:'dir', w:132, label:'Directory', cell: o => String(html`<td class="c-dir">${GRAPH_TYPES.includes(o.type) ? rawHtml(joinBadges(o)) : ''}</td>`)},
+  {k:'dir', w:132, label:'Directory', cell: o => String(html`<td class="c-dir">${DIR_TYPES.includes(o.type) ? rawHtml(joinBadges(o)) : ''}</td>`)},
   /* What AD (or the user's office) gives as location; marked when it is no room here yet, or another room. */
   {k:'dloc', w:200, label:'AD location', cell: o => { const d = dirLocOf(o); return String(html`<td>${d ? html`${d.src === 'Office' ? 'Office: ' : d.src === 'Print queue' ? 'Print queue: ' : ''}${d.text}${d.state === 'new' ? html` <span class="mk wty soon">not a room</span>` : d.state === 'diff' ? html` <span class="mk wty soon">${d.room}</span>` : ''}` : ''}</td>`); }},
   {k:'conn', w:190, label:'Connected to', cell: (o, idx) => { const up = (idx ? idx.get(o.id) || [] : rels).find(r => r.from === o.id && ['connected','uplink'].includes(r.kind)); const t = up && byId(up.to);

@@ -15,6 +15,7 @@ import { waitReason } from './15-review.js';
 import { QUALITY_FIX, qfix, tableShownList } from './views-table.js';
 import { renderSavedViews } from './views-saved.js';
 import './drag-type.js';
+import './copy-value.js';
 import { html, rawHtml } from './html.js';
 /* ---------- sidebar ---------- */
 /* What the problem filters mean, on hover. */

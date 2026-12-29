@@ -417,6 +417,9 @@ export function syncOf(o){
 }
 /* Microsoft Graph. The types a managed company device has: these are expected in Entra and Intune. */
 export const GRAPH_TYPES = ['pc', 'notebook', 'ios', 'android', 'mobile'];
+/* The types with AD, Entra and Defender marks: those Graph covers, and servers (in AD, often hybrid joined, Defender for
+   Servers; Intune only when one is managed there). */
+export const DIR_TYPES = [...GRAPH_TYPES, 'server'];
 /* Intune's last contact with a device, else Entra's last sign-in; a device not heard of for 30 days may be gone. */
 export const GRAPH_STALE_DAYS = 30;
 export const graphLast = o => (o.graph && (o.graph.lastCheckIn || o.graph.lastSync || o.graph.lastSignIn)) || '';
@@ -530,7 +533,8 @@ export const COMPLIANCE_SHORT = { compliant: 'compliant', noncompliant: 'not com
    Graph does not cover. */
 const JB_SHORT = { AD: 'AD', Entra: 'EN', Intune: 'IN', Defender: 'DF' };
 export const joinBadges = o => {
-  if (!GRAPH_TYPES.includes(o.type)) return '';
+  if (!DIR_TYPES.includes(o.type)) return '';
+  const srv = o.type === 'server';
   /* What Graph said counts only while Graph is set up, as for the Graph chip: an old record is not shown as current. */
   const g = SYNC.graph && o.graph && !o.graph.gone ? o.graph : null, j = g ? joinOf(o) : o.inAd ? 'AD joined' : '';
   const ad = !!o.inAd || j === 'Hybrid joined', en = JOIN_STATE[j], it = !!(g && isIntune(g.managed));
@@ -550,8 +554,12 @@ export const joinBadges = o => {
      high risk red. */
   const df = SYNC.defender ? defenderState(o) : null;
   if (df) tips.push(df.tip);
+  /* A server not in Intune: its place stays empty (Intune is not where servers are kept), so the marks stay in line. */
+  const noIn = srv && !it;
+  if (noIn) tips.splice(2, 1);
+  const blankIn = '<span class="jb na" aria-hidden="true"><i></i><b data-k="IN">Intune</b> <small>-</small></span>';
   return `<div class="jbar${df ? ' jbar4' : ''}" role="img" aria-label="${esc(tips.join('. '))}">
-    ${seg(ad, 'ad', 'AD', ad ? (j === 'Hybrid joined' ? 'hybrid' : 'joined') : 'not joined', tips[0])} ${SYNC.graph ? `${seg(!!en, en ? en[0] : '', 'Entra', en ? en[1] : 'not joined', tips[1])} ${seg(it, cls, 'Intune', it ? (COMPLIANCE_SHORT[g.compliance] || 'managed') : 'not managed', tips[2])}` : unk('Entra', 'Microsoft Entra ID (Azure AD)') + ' ' + unk('Intune', 'Microsoft Intune')}${df ? ' ' + seg(df.on, df.cls, 'Defender', df.state, df.tip) : ''}
+    ${seg(ad, 'ad', 'AD', ad ? (j === 'Hybrid joined' ? 'hybrid' : 'joined') : 'not joined', tips[0])} ${SYNC.graph ? `${seg(!!en, en ? en[0] : '', 'Entra', en ? en[1] : 'not joined', tips[1])} ${noIn ? blankIn : seg(it, cls, 'Intune', it ? (COMPLIANCE_SHORT[g.compliance] || 'managed') : 'not managed', tips[2])}` : unk('Entra', 'Microsoft Entra ID (Azure AD)') + ' ' + (noIn ? blankIn : unk('Intune', 'Microsoft Intune'))}${df ? ' ' + seg(df.on, df.cls, 'Defender', df.state, df.tip) : ''}
   </div>`;
 };
 /* What Defender for Endpoint says of a device, for its mark and its page. */

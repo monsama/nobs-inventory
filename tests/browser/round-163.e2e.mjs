@@ -43,7 +43,7 @@ try {
   assert.equal(await cell('APP-01', 'Runs on'), 'HV-01');
   assert.equal(await cell('APP-02', 'Runs on'), '');
   assert.equal((await cell('PC-01', 'Directory')).replace(/\s+/g, ' '), 'AD joined Entra not checked Intune not checked', 'the words in the cell (export, sort, filter)');
-  assert.equal(await cell('HV-01', 'Directory'), '', 'servers have none, as in the List');
+  assert.equal((await cell('HV-01', 'Directory')).replace(/\s+/g, ' '), 'AD joined Entra not checked Intune -', 'servers: AD, Entra and Defender as a PC; Intune\'s place empty');
   assert.equal(await p.locator('table.grid td.c-dir .jb b[data-k="AD"]').first().isVisible(), true, 'the short marks');
 
   // the Overview: the split, and the data quality item that opens the servers not known
