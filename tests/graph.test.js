@@ -386,3 +386,19 @@ test('Intune\'s Windows build is named like AD names it: Windows 11 from build 2
   assert.equal(graphOsName('iOS', '18.1'), 'iOS 18.1');
   assert.equal(graphOsName('Windows', ''), 'Windows');
 });
+
+test('a PC added from Graph that Intune shows as a laptop, or named as a notebook, becomes a Notebook; never one set by hand', async () => {
+  const { notebooksFromGraph, graphType } = await import('../server/graph.js');
+  const s = { typeRules: undefined, history: { b: [{ t: 'x', msg: 'Type changed from Notebook to PC by Anna', f: 'type' }] }, objs: [
+    { id: 'a', type: 'pc', feed: null, graph: { id: 'g1', added: true } },
+    { id: 'b', type: 'pc', feed: null, graph: { id: 'g2', added: true } },
+    { id: 'c', type: 'pc', feed: null, graph: { id: 'g3', added: true } },
+    { id: 'd', type: 'pc', feed: { sys: 'Lansweeper' }, graph: { id: 'g4', added: true } },
+    { id: 'e', type: 'pc', feed: null, graph: { id: 'g5', added: true } }] };
+  const rec = (graphId, name, chassis = '') => ({ graphId, name, platform: 'Windows', os: 'Windows 11 (10.0.26200.1)', model: 'Dell Inc. OptiPlex 7010', chassis });
+  const n = notebooksFromGraph(s, [rec('g1', 'ACMENB-ljEFsMk9'), rec('g2', 'ACMENB-x1'), rec('g3', 'DESK-9', 'laptop'), rec('g4', 'ACMENB-x2'), rec('g5', 'ACMEPC-x3', 'desktop')], 't');
+  assert.equal(n, 2);
+  assert.deepEqual(s.objs.map(o => o.type), ['notebook', 'pc', 'notebook', 'pc', 'pc']);
+  assert.match(s.history.c[0].msg, /Intune says laptop/);
+  assert.equal(graphType({}, { platform: 'Windows', name: 'X-1', chassis: 'laptop' }), 'notebook', 'a new one is a notebook from the start');
+});

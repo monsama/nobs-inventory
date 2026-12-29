@@ -143,11 +143,14 @@ const ENROLL = { userEnrollment: 'By the user', deviceEnrollmentManager: 'Device
   appleBulkWithoutUser: 'Apple Business Manager, without user', windowsAzureADJoin: 'Entra join', windowsBulkUserless: 'Provisioning package',
   windowsAutoEnrollment: 'Automatic (MDM)', windowsBulkAzureDomainJoin: 'Provisioning package, Entra join', windowsCoManagement: 'Co-management',
   windowsAzureADJoinUsingDeviceAuth: 'Autopilot (self-deploying or pre-provisioned)', appleUserEnrollment: 'Apple User Enrollment', appleUserEnrollmentWithServiceAccount: 'Apple User Enrollment' };
-const MANAGED_SELECT = MANAGED_BASE + ',deviceCategoryDisplayName,jailBroken,isSupervised,enrollmentProfileName,managementCertificateExpirationDate,androidSecurityPatchLevel,subscriberCarrier,deviceEnrollmentType';
+const MANAGED_SELECT = MANAGED_BASE + ',deviceCategoryDisplayName,jailBroken,isSupervised,enrollmentProfileName,managementCertificateExpirationDate,androidSecurityPatchLevel,subscriberCarrier,deviceEnrollmentType,chassisType';
 /* How a join type reads in the inventory. Graph's ServerAd is a device joined to the on-premises AD and registered in Entra
    from there: hybrid joined. A device joined to the on-premises AD only is not in Graph at all. */
 export const JOIN = { AzureAd: 'Entra joined', ServerAd: 'Hybrid joined', Workplace: 'Entra registered' };
 const clean = v => String(v ?? '').trim();
+const at0 = now => stamp(now);
+/* Intune's chassis type in the words of the type rules' chassis rule (a laptop is a notebook); others say nothing. */
+const CHASSIS = { laptop: 'laptop', desktop: 'desktop', worksWorkstation: 'desktop', enterpriseServer: 'server' };
 /* The model with its maker in front, unless the model already starts with it: Intune gives "HP" and "HP ProDesk 600"
    for the same device, which would read "HP HP ProDesk 600". */
 export const makerModel = (maker, model) => {
@@ -174,7 +177,7 @@ export function toRecords(devices, managed) {
       enrolled: clean(m.enrolledDateTime), lastSync: clean(m.lastSyncDateTime || d.approximateLastSignInDateTime),
       compliance: clean(m.complianceState), encrypted: m.isEncrypted === true ? 'yes' : m.isEncrypted === false ? 'no' : '',
       owner: clean(m.userPrincipalName), ownerName: clean(m.userDisplayName), os: clean(graphOsName(m.operatingSystem, m.osVersion, d.operatingSystem)),
-      platform: clean(m.operatingSystem), lastCheckIn: clean(m.lastSyncDateTime), lastSignIn: clean(d.approximateLastSignInDateTime),
+      platform: clean(m.operatingSystem), chassis: CHASSIS[clean(m.chassisType)] || '', lastCheckIn: clean(m.lastSyncDateTime), lastSignIn: clean(d.approximateLastSignInDateTime),
       model: makerModel(m.manufacturer, m.model), mac: macOf(m.wiFiMacAddress) || macOf(m.ethernetMacAddress),
       ram: gb(m.physicalMemoryInBytes), disk: gb(m.totalStorageSpaceInBytes), free: gb(m.freeStorageSpaceInBytes),
       /* A phone's number and IMEI, and whether the company or the person owns it. */
@@ -644,7 +647,7 @@ export function applyGraph(s, records, now = new Date()) {
     /* A device only disabled records stand for is switched off in Entra: not offered to be added. */
     if (r.disabled) { counts.disabled = (counts.disabled || 0) + g.length; continue; }
     counts.unmatched++; counts.devices++; counts.duplicates += g.filter(x => !x.disabled).length - 1; counts.disabled = (counts.disabled || 0) + g.filter(x => x.disabled).length;
-    list.push({ id: r.graphId, ...(r.intuneId ? { intuneId: r.intuneId } : {}), ...(realAadId(r.aadId) ? { aadId: r.aadId } : {}), name: r.name, serial: r.serial, model: r.model, os: r.os, platform: r.platform || '', owner: r.ownerName || r.owner,
+    list.push({ id: r.graphId, ...(r.intuneId ? { intuneId: r.intuneId } : {}), ...(realAadId(r.aadId) ? { aadId: r.aadId } : {}), name: r.name, serial: r.serial, model: r.model, os: r.os, platform: r.platform || '', ...(r.chassis ? { chassis: r.chassis } : {}), owner: r.ownerName || r.owner,
       join: r.join, managed: r.managed, compliance: r.compliance, lastSync: r.lastSync, ...(g.length > 1 ? { others: g.length - 1 } : {}) });
   }
   counts.ambiguous = ambiguous.size;
@@ -654,13 +657,29 @@ export function applyGraph(s, records, now = new Date()) {
 }
 /* The type of a device Graph has, from its platform: a phone or tablet by its system, a Windows device by the type
    rules on its model (a notebook model is a notebook), anything else from the rules or Other. */
+/* A device added from Graph as a PC that its record now shows to be a notebook (Intune's chassis says laptop, or the
+   type rules know its name or model as one): a Notebook. Never one whose type was changed by hand, nor any other
+   change of type. Returns how many changed. */
+export function notebooksFromGraph(s, records, at) {
+  const byId = new Map((records || []).filter(r => r && r.graphId).map(r => [r.graphId, r]));
+  let n = 0;
+  for (const o of s.objs || []) {
+    if (!o || o.type !== 'pc' || o.feed || !o.graph || !o.graph.added) continue;
+    const r = byId.get(o.graph.id); if (!r) continue;
+    if ((s.history && s.history[o.id] || []).some(e => e && (e.f === 'type' || /^Type changed/.test(String(e.msg || ''))))) continue;
+    if (graphType(s, { platform: r.platform, os: r.os, model: r.model, name: r.name, chassis: r.chassis }) !== 'notebook') continue;
+    o.type = 'notebook'; n++;
+    ((s.history ??= {})[o.id] ??= []).unshift({ t: at, msg: `Type set to Notebook (${r.chassis === 'laptop' ? 'Intune says laptop' : 'its name or model'})` });
+  }
+  return n;
+}
 export function graphType(s, d) {
   const p = String(d.platform || d.os || '').toLowerCase();
   if (/ipados|ios/.test(p)) return 'ios';
   if (/android/.test(p)) return 'android';
   /* Intune names a Windows server's platform Windows (one managed by Defender, say): its system's name says Server. */
   const server = /windows server|\bserver 20\d\d\b/.test(`${p} ${String(d.os || '').toLowerCase()}`);
-  const t = typeFor(s, '', d.model, server ? 'server' : '', d.name, '');
+  const t = typeFor(s, '', d.model, server ? 'server' : '', d.name, d.chassis === 'laptop' ? 'laptop' : '');
   if (/macos|mac os/.test(p)) return t === 'other' || t === 'pc' ? 'notebook' : t;
   if (/windows/.test(p)) return t === 'other' ? (server ? 'server' : 'pc') : t;
   return t;
@@ -801,6 +820,7 @@ export async function syncGraph(db, cfg, now = new Date(), fetchImpl = fetch, { 
   s.graphFields = graphFieldReport(records, fallback, now);
   const lens = historyLens(s);
   const counts = applyGraph(s, records, now);
+  { const n = notebooksFromGraph(s, records, at0(now)); if (n) counts.retyped = n; }
   const added = intakeFromGraph(s, now);
   if (added.review) counts.review = added.review;
   if (added.direct) counts.added = added.direct;
