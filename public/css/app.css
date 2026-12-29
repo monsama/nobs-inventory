@@ -3413,3 +3413,15 @@ table.grid.mini.logtbl{table-layout:fixed;width:100%;min-width:560px}
 .logtbl td.lg-what{white-space:normal;overflow-wrap:anywhere}
 .logtbl .lg-nums>span{display:inline-block;white-space:nowrap;margin-right:12px}
 .logtbl .lg-new,.logtbl .lg-txt{margin-top:2px}
+/* The List's one-line texts stand on one baseline: the name (semibold), its user, room, IP (a smaller monospace font),
+   detail and Last seen. Each has, besides its text, two empty marks of the 13px font, regular and semibold, on a 20px
+   line, and its own line lower: so every cell's baseline is where the taller of the two fonts puts it, whatever the
+   font's metrics and the screen's pixels (a fixed offset fits one font, not another). */
+.lst .lrow .c-nl>.nm,.lst .lrow>:is(.c-user,.c-loc,.c-det,.c-ip,.seen){line-height:1px}
+.lst .lrow .c-nl>.nm::before,.lst .lrow>:is(.c-user,.c-loc,.c-det,.c-ip,.seen)::before{content:"";font:400 13px/20px system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+.lst .lrow .c-nl>.nm::after,.lst .lrow>:is(.c-user,.c-loc,.c-det,.c-ip,.seen)::after{content:"";font:600 13px/20px system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+.lst .lrow .c-name.nodesc>.c-nl{height:auto}
+.lst .lrow .c-nl>.nm{align-content:start}
+/* A name without a second line is centred in the row as the other cells are, not in the two-line grid (whose half
+   pixels put it a pixel above them). */
+.lst .lrow .c-name.has-desc.nodesc{display:flex;align-items:center;padding:0}

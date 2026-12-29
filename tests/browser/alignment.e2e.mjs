@@ -33,6 +33,12 @@ s.objs.push({ id: 'prn1', code: 'INV-90', type: 'printer', name: 'PRN-2OG', ip: 
   { id: 'srv1', code: 'INV-91', type: 'server', name: 'PRINTSRV', os: 'Windows Server 2022 Standard', status: 'active', loc: room, ovr: {}, feed: null,
     lsPrinters: [{ name: 'Colour A3', port: 'IP_10.10.1.90', kind: 'ip', ip: '10.10.1.90', location: 'Printer corner', comment: 'Colour, A3' }] });
 s.adPrintQueues = [{ name: 'Drucker Fuhr', server: 'PRINTSRV', port: 'Fuhr_Port', location: 'Packmittel' }];
+/* One-line rows of every kind: a management board (no user, no room), a virtual notebook named by Autopilot with a user,
+   one edited by hand, a hypervisor host with ended support. */
+s.objs.push({ id: 'ilo1', code: 'INV-92', type: 'other', name: 'ILOCZ22120K8K', model: 'Hewlett-Packard iLO 5 in ProLiant DL380 Gen10', ip: '172.21.103.251', status: 'active', loc: '', ovr: {}, feed: { sys: 'Lansweeper', ref: 'i1' } },
+  { id: 'nbv1', code: 'INV-93', type: 'pc', kind: 'vm', name: 'ACMENB-ljEFsMk9', os: 'Windows 11 (10.0.26200.10251)', ip: '172.21.103.49', user: 'Anna Beispiel', status: 'active', loc: room, ovr: {}, feed: { sys: 'Lansweeper', ref: 'i2' } },
+  { id: 'nbv2', code: 'INV-94', type: 'pc', name: 'ACMENB-x7', os: 'Windows 11 Business (10.0.26200)', ip: '172.21.103.50', status: 'active', loc: room, ovr: {}, feed: { sys: 'Lansweeper', ref: 'i3' }, handAt: '2099-01-01T00:00:00Z' },
+  { id: 'hv9', code: 'INV-95', type: 'server', kind: 'host', name: 'HV-09', os: 'Windows Server 2016 Standard (10.0.14393)', software: [{ name: 'Microsoft SQL Server 2014 (64-bit)', version: '12.0.6024.0' }], ip: '10.0.0.5', status: 'active', loc: room, ovr: {}, feed: { sys: 'Lansweeper', ref: 'i4' } });
 saveState(db, s);
 
 const server = await new Promise(r => { const x = createApp({ db }).listen(0, '127.0.0.1', () => r(x)); });
@@ -89,6 +95,22 @@ const CHECK = () => {
     const labels = [...f.querySelectorAll(':scope > label:not(.pchk)')].filter(vis).map(l => Math.round(l.getBoundingClientRect().left));
     if (labels.length > 1 && Math.max(...labels) - Math.min(...labels) > 1 && innerWidth > 760) out.push(`form labels start at ${Math.min(...labels)} to ${Math.max(...labels)}px: ${path(f)}`);
   }
+  // G2. a list row of one line: its texts (name, user, room, IP in its smaller monospace font, detail, Last seen) stand on
+  // one baseline, as the eye reads them, not only their boxes centred
+  for (const row of innerWidth > 760 ? root.querySelectorAll('#cards.lst > .lrow:has(.c-name.nodesc)') : []) {
+    if (!vis(row)) continue;
+    const bl = [];
+    for (const c of row.children) {
+      const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); let n;
+      while ((n = w.nextNode()) && (!n.textContent.trim() || !n.parentElement.getClientRects().length || n.parentElement.closest('.st-txt, .code, .mk, .chip, .jb, button:not(.nm)')));
+      if (!n) continue;
+      const m = document.createElement('span'); m.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+      n.parentElement.insertBefore(m, n); bl.push([sig(c), m.getBoundingClientRect().top]); m.remove();
+    }
+    if (bl.length < 2) continue;
+    const ys = bl.map(x => x[1]), d = Math.max(...ys) - Math.min(...ys);
+    if (d > 0.6) out.push(`list row texts on ${Math.round(d * 10) / 10}px different baselines: ${path(row)} (${bl.map(([k, y]) => k + ' ' + (y - Math.min(...ys)).toFixed(1)).join(', ')})`);
+  }
   // F2. the chips of a list row are in sight: none is cut off, or hidden, by its column
   for (const cell of root.querySelectorAll('#cards .lrow > .c-chips, #cards .lrow > .c-dir')) {
     if (!vis(cell)) continue; const cr = cell.getBoundingClientRect();
@@ -142,14 +164,15 @@ const CHECK = () => {
 };
 const views = [['overview'], ['cards'], ['table'], ['plans'], ['net', { portsDevice: 'o1', portNo: 3 }], ['ips'], ['queues', { qShow: '' }], ['cards', { type: 'printer' }], ['rack', { rackId: 'R-SRV' }], ['sw', { swOpen: ['7-Zip 24.08 (x64)', 'Mozilla Firefox (x64 de)'] }], ['contracts'], ['contacts'], ['o2'], ['o1']];
 try {
-  for (const [vp, tag, scheme] of [[{ width: 1440, height: 900 }, 'wide', 'light'], [{ width: 1440, height: 900 }, 'wide dark', 'dark'], [{ width: 1280, height: 800 }, 'touch', 'light'], [{ width: 1100, height: 800 }, 'narrow', 'light'], [{ width: 1180, height: 800 }, 'narrow side', 'light'], [{ width: 390, height: 844 }, 'phone', 'light']]) {
-    const ctx = await browser.newContext({ viewport: vp, colorScheme: scheme, ...(tag === 'phone' ? { isMobile: true, hasTouch: true } : {}) });
+  for (const [vp, tag, scheme] of [[{ width: 1440, height: 900 }, 'wide', 'light'], [{ width: 1440, height: 900 }, 'wide dark', 'dark'], [{ width: 1280, height: 800 }, 'touch', 'light'], [{ width: 1100, height: 800 }, 'narrow', 'light'], [{ width: 1180, height: 800 }, 'narrow side', 'light'], [{ width: 390, height: 844 }, 'phone', 'light'], [{ width: 1440, height: 900 }, 'hidpi', 'light']]) {
+    /* hidpi: the List at twice the pixels, as on a 4K screen, where a font's metrics can put texts half a pixel apart. */
+    const ctx = await browser.newContext({ viewport: vp, colorScheme: scheme, ...(tag === 'phone' ? { isMobile: true, hasTouch: true } : {}), ...(tag === 'hidpi' ? { deviceScaleFactor: 2 } : {}) });
     await ctx.addInitScript(t => { try { localStorage.setItem('ni-started', '1'); localStorage.setItem('ni-tbl-filters', '1'); localStorage.setItem('ni-name-desc', '0'); localStorage.setItem('ni-card-join', '1'); if (t === 'touch' || t === 'phone') localStorage.setItem('ni-touch', '1'); if (t === 'narrow side') localStorage.setItem('ni-side-pin', '1'); } catch { /* none */ } }, tag);
     const p = await ctx.newPage(); p.on('pageerror', e => report.push(`${tag} page error ${e.message}`));
     await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForSelector('#lgUser');
     await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk');
     await p.waitForSelector('#cards .lrow');
-    for (const [tab, extra] of views) {
+    for (const [tab, extra] of tag === 'hidpi' ? views.filter(([t, x]) => t === 'cards' && !x) : views) {
       await p.evaluate(async ([t, ex]) => { const c = await import('/js/01-core.js'); c.SYNC.graph = true; if (c.byId(t)) { (await import('/js/02-views.js')).openObj(t); return; } (await import('/js/02-views.js')).resetFilters(); c.st.tab = t; if (ex) Object.assign(c.st, ex); (await import('/js/07-render.js')).render(); }, [tab, extra || null]);
       await p.waitForTimeout(250);
       const bad = await p.evaluate(CHECK);

@@ -114,6 +114,25 @@ export function maySet(s, o, k, src) {
 }
 /* The fields where the newest value wins over the order (s.fieldNewest, a list of fields; Settings → Data sources). Not
    set: the operating system, which the sources update at different times. An empty list: none. */
+/* Reset from sync: what each synced field of o becomes when it starts empty and the sources write it in turn, weakest
+   first, as maySet lets them (picks and values kept by hand are not looked at). A field no source gives a value for is
+   not in the list: a sync would not touch it. Only what changes is returned. */
+export function syncedValues(s, o, keys = ORDER_FIELDS){
+  const off = src => (src === 'graph' && s.fillGraph === false) || (src === 'ad' && s.fillAd === false);
+  const out = [];
+  for (const k of keys) {
+    const vals = o.vals && o.vals[k]; if (!vals) continue;
+    const order = fieldOrder(s, k).filter(src => !off(src) && !(src === 'ls' && !o.feed));
+    const cur = { id: o.id, [k]: '', src: {}, feed: o.feed, vals: o.vals };
+    for (const src of [...[...order].reverse(), ...order]) {
+      const v = vals[src] && vals[src][0];
+      if (v && cur[k] !== v && maySet(s, cur, k, src)) { cur[k] = v; cur.src[k] = src; }
+    }
+    if (cur[k] === '' || cur[k] == null) continue;
+    if (String(cur[k]) !== String(o[k] ?? '') || (o.src && o.src[k]) !== cur.src[k]) out.push({ k, from: o[k] ?? '', to: cur[k], src: cur.src[k] });
+  }
+  return out;
+}
 export const NEWEST_DEFAULT = ['os'];
 export const newestList = s => s && Array.isArray(s.fieldNewest) ? s.fieldNewest : NEWEST_DEFAULT;
 export const newestWins = (s, k) => newestList(s).includes(k);

@@ -18,6 +18,7 @@ import { recordSync, recordTest, runRecorded } from './sync-runs.js';
 import { checkIn, feedRequestOf, pushArrived, requestPush } from './feed-request.js';
 import { getAppSecret, setAppSecret, appSecretSetAt, dropAppSecret } from './app-secrets.js';
 import { HttpError } from './errors.js';
+import { resetPlan, resetFromSync, syncedDevice } from './reset-sync.js';
 
 /* Adds the directory and Lansweeper routes, all for admins but the push: the service account password and CA
    certificate (/api/ldap/password, /api/ldap/ca), the directory test and sync, the type rules applied again
@@ -127,6 +128,22 @@ export function registerSyncRoutes(app, ctx) {
       saveState(db, s);
       audit(db, req.user.id, `type rules applied to ${pick.length} devices`);
       res.json({ changed: pick.length });
+    } catch (e) { next(e); }
+  });
+  /* Reset from sync, for one device: without apply, what would change; with apply, it changes (after a backup). */
+  app.post('/api/objs/:id/reset-sync', requireUser, requireAdmin, (req, res, next) => {
+    try {
+      const s = loadState(db);
+      const o = s.objs.find(x => x.id === String(req.params.id));
+      if (!o) throw new HttpError(404, 'No such device.');
+      if (!syncedDevice(o)) throw new HttpError(400, 'No source reports this device, so there is nothing to reset it from.');
+      if (o.excluded || o.detached) throw new HttpError(400, 'This device is excluded from sync: include it in sync first.');
+      if (!(req.body && req.body.apply === true)) return res.json({ changes: resetPlan(s, o) });
+      autoBackup(db, 'before a reset from sync');
+      const n = resetFromSync(s, o, req.user.name || req.user.login);
+      saveState(db, s);
+      audit(db, req.user.id, `reset from sync: ${o.name || o.code}`);
+      res.json({ changed: n });
     } catch (e) { next(e); }
   });
   /* Sync now for the Lansweeper API, recorded as a run like the scheduled one. Only when Settings → Feed is set to API
