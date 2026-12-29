@@ -5,6 +5,7 @@ import { accountModal, loginModal, signOut, view } from './07-render.js';
 import { colFiltered, openObj, resetFilters } from './02-views.js';
 import { SOURCES, sources } from './16-sync.js';
 import { hideNotice, notices, shownNotices } from './notices.js';
+import { SQL_VERSIONS } from './support-view.js';
 import { html } from './html.js';
 /* The notifications bell and its list, and the Table view's columns: widths, order, hidden columns, sorting and
    per-column filters, kept per browser. */
@@ -37,12 +38,12 @@ export function renderBell(changed = false){
   const btn = $('#bellBtn'); if (!btn) return;
   const u = me(), admin = isAdmin();
   btn.hidden = !u;
-  const key = [UNDO.epoch, objs.length, rels.length, REVIEW.length, st.meId, admin, st.useLansweeper, st.useAd, st.useGraph, Math.floor(Date.now() / 36e5)].join('|');
+  const key = [UNDO.epoch, objs.length, rels.length, REVIEW.length, st.meId, admin, JSON.stringify(st.support || []).length, SQL_VERSIONS.size, st.useLansweeper, st.useAd, st.useGraph, Math.floor(Date.now() / 36e5)].join('|');
   if (changed || key !== bellKey){
     bellKey = key;
     /* A viewer limited to some sites gets only their devices from the server; the notices keep to them as well. */
     const sites = !admin && u && !u.own && Array.isArray(u.sites) && u.sites.length ? u.sites : null;
-    NOTICES = !u ? [] : notices({ objs: [...objs, ...REVIEW], rels, contracts: COSTS.contracts, licences: COSTS.licences, syncRuns: st.syncRuns, syncSchedule: st.syncSchedule, restoreTest: st.restoreTest, backupExportRun: st.backupExportRun },
+    NOTICES = !u ? [] : notices({ objs: [...objs, ...REVIEW], rels, contracts: COSTS.contracts, licences: COSTS.licences, syncRuns: st.syncRuns, syncSchedule: st.syncSchedule, restoreTest: st.restoreTest, backupExportRun: st.backupExportRun, support: st.support, sql: SQL_VERSIONS },
       { admin, sites, sources: admin ? sources().map(([k]) => k) : [] });
   }
   drawBell();

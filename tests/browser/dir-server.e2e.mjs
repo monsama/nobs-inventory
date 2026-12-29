@@ -12,7 +12,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ni-dirsrv-'));
 const db = openDb(path.join(dir, 'inventory.db'));
 bootstrap(db, { NI_ADMIN_PASSWORD: 'adminpass123' }, () => {});
 const srv = (id, name, kind) => ({ id, code: 'INV-' + id, type: 'server', name, status: 'active', loc: '', ovr: {}, ...(kind ? { kind } : {}) });
-saveState(db, { ...loadState(db), objs: [{ ...srv('d1', 'DC-01', 'vm'), inAd: true }, { id: 'p', code: 'INV-p', type: 'pc', name: 'PC-01', status: 'active', loc: '', ovr: {}, inAd: true }], rels: [], history: {} });
+saveState(db, { ...loadState(db), objs: [{ ...srv('d1', 'DC-01', 'vm'), inAd: true }, srv('h1', 'HV-01', 'host'), srv('f1', 'SRV-PHYS', 'physical'), { id: 'p', code: 'INV-p', type: 'pc', name: 'PC-01', status: 'active', loc: '', ovr: {}, inAd: true }], rels: [], history: {} });
 const server = await new Promise(r => { const x = createApp({ db }).listen(0, '127.0.0.1', () => r(x)); });
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, args: ['--no-sandbox'] });
 const errors = [];
@@ -21,7 +21,7 @@ try {
   p.on('pageerror', e => errors.push(e.message));
   await p.goto(`http://127.0.0.1:${server.address().port}/`); await p.waitForSelector('#lgUser');
   await p.fill('#lgUser', 'admin'); await p.fill('#lgPw', 'adminpass123'); await p.click('#lgOk');
-  await until(p, async () => (await import('/js/01-core.js')).objs.length === 2);
+  await until(p, async () => (await import('/js/01-core.js')).objs.length === 4);
   await p.evaluate(async () => { localStorage.setItem('ni-card-join', '1'); location.reload(); });
   await p.waitForSelector('#cards .lrow');
   const marks = name => p.locator('#cards .lrow', { hasText: name }).locator('.c-dir .jb');
@@ -38,6 +38,10 @@ try {
   { const r = p.locator('#cards .lrow', { hasText: 'DC-01' });
     assert.equal(await r.locator('.c-st .st-ico.virt').getAttribute('aria-label'), 'Virtual machine');
     assert.doesNotMatch(await r.locator('.c-det').textContent(), /Virtual ·/); }
+  // a hypervisor host and a physical server have theirs, in the same colour; a PC none
+  for (const [name, label] of [['HV-01', 'Hypervisor host'], ['SRV-PHYS', 'Physical server']])
+    assert.equal(await p.locator('#cards .lrow', { hasText: name }).locator('.c-st .st-ico.virt').getAttribute('aria-label'), label);
+  assert.equal(await p.locator('#cards .lrow', { hasText: 'PC-01' }).locator('.c-st .st-ico.virt').count(), 0);
   // compact rows: the round type icon stays clear of the row's lines
   await p.evaluate(() => document.body.classList.add('dense'));
   { const row = await p.locator('#cards .lrow').first().boundingBox(), ico = await p.locator('#cards .lrow .c-ico .tico').first().boundingBox();

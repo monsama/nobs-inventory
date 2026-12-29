@@ -149,6 +149,8 @@ const ST_ICON = {
   gone: '<path d="M7 18h10a4 4 0 00.6-7.96A6 6 0 006.2 9.1 4.5 4.5 0 007 18z"/><path d="M4 4l16 16"/>',
   vm: '<rect x="7" y="7" width="13" height="11" rx="1.5"/><path d="M4 15V5.5A1.5 1.5 0 015.5 4H16"/>',
   host: '<rect x="3" y="14" width="18" height="6" rx="1.5"/><rect x="6" y="5" width="12" height="6" rx="1.2"/><path d="M12 11v3M7 17h.01"/>',
+  /* Physical: the hardware itself, a chip. */
+  phys: '<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 7V4M14 7V4M10 20v-3M14 20v-3M7 10H4M7 14H4M20 10h-3M20 14h-3"/>',
   hand: '<path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
   sup: '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M12 8v4l2.5 1.5"/>',
 };
@@ -161,15 +163,15 @@ function stateIcons(o){
   const gone = GONE_FILTERS.all[1](o) ? goneFrom(o) : [];
   /* A virtual machine (a server or PC whose Kind says so) and a hypervisor host; edited by hand since the last sync (its
      card says what changed). */
-  const virt = o.kind === 'vm' && (o.type === 'server' || o.type === 'pc'), host = o.kind === 'host' && o.type === 'server';
+  const virt = o.kind === 'vm' && (o.type === 'server' || o.type === 'pc'), host = o.kind === 'host' && o.type === 'server', phys = o.kind === 'physical' && o.type === 'server';
   const hand = !!o.handAt && Date.parse(o.handAt) > SYNC.time;
   /* Microsoft's support of its Windows and SQL Server (support.js): ended, or ending within half a year. Security updates
      only (most servers for years) is no mark here: the filter, the Table and the device page say it. */
   const sp = o.status !== 'retired' ? deviceSupport(o) : null, spOn = !!sp && ['ended', 'soon'].includes(sp.state);
   /* Nothing to say: no cell at all, so the row stays as short as it can (on a phone the chips take a line of their own). */
-  if (!hasSt && !hasW && !gone.length && !virt && !host && !hand && !spOn) return '';
+  if (!hasSt && !hasW && !gone.length && !virt && !host && !phys && !hand && !spOn) return '';
   const su = spOn ? stIcon('sup', 'sup-' + sp.state, supportTip(sp), SUPPORT_WORD[sp.state]) : '';
-  const v = virt ? stIcon('vm', 'virt', 'Virtual machine', 'Virtual') : host ? stIcon('host', 'virt', 'Hypervisor host', 'Hypervisor host') : '';
+  const v = virt ? stIcon('vm', 'virt', 'Virtual machine', 'Virtual') : host ? stIcon('host', 'virt', 'Hypervisor host', 'Hypervisor host') : phys ? stIcon('phys', 'virt', 'Physical server', 'Physical') : '';
   const e = hand ? html`<span class="st-ico edited" role="button" tabindex="0" data-usedby="${o.id}" data-edited="1" aria-label="Edited by hand since the last sync: what changed" title="Edited by hand since the last sync: what changed">${rawHtml(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ST_ICON.hand}</svg>`)}<span class="st-txt" aria-hidden="true">Edited</span></span>` : '';
   /* Side by side from the left of the column, without gaps: every row's icons start in the same place. */
   const st = hasSt ? stIcon(o.status === 'retired' ? 'retired' : 'stock', o.status, s.label, s.label) : '';

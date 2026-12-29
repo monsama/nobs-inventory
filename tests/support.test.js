@@ -104,3 +104,30 @@ test('every built-in row is well formed and labelled; the saved rows are checked
   assert.notEqual(supportProblem([{ product: 'sql', version: '1', edition: 'constructor', regular: '2031-01-01' }]), '');
   assert.notEqual(supportProblem([{ product: 'sql', version: '1', regular: '2031-01-01', security: '2030-01-01' }]), '', 'security not before regular');
 });
+
+test('the bell and the weekly mail: support ended and ending soon, retired devices left out', async () => {
+  const { notices } = await import('../public/js/notices.js');
+  const { buildDigest } = await import('../server/digest.js');
+  const today = new Date('2026-12-29T10:00:00Z');
+  const s = { objs: [
+    { id: 'a', name: 'SRV-SQL01', code: 'INV-1', status: 'active', os: 'Windows Server 2016 Standard (10.0.14393)', software: [{ name: 'Microsoft SQL Server 2014 (64-bit)', version: '12.0.6024.0' }] },
+    { id: 'b', name: 'SRV-FILE01', status: 'active', os: 'Windows Server 2016 Datacenter (10.0.14393)' },
+    { id: 'c', name: 'PC-OLD', status: 'retired', os: 'Windows 7 Professional' },
+    { id: 'd', name: 'PC-NEW', status: 'active', os: 'Windows 11 Enterprise (10.0.26100)' },
+  ] };
+  const n = notices(s, { today });
+  const ended = n.find(x => x.id === 'support-ended'), soon = n.find(x => x.id === 'support-soon');
+  assert.equal(ended.sev, 'bad'); assert.deepEqual(ended.go, { device: 'a' });
+  assert.match(ended.text, /1 device: SRV-SQL01/);
+  assert.equal(soon.sev, 'warn'); assert.deepEqual(soon.go, { table: { supFilter: 'soon' } }, 'two devices: the Table, filtered');
+  assert.match(soon.text, /2 devices: SRV-FILE01, SRV-SQL01/, 'the first to end first, then by name');
+  // a paid ESU (a saved row) ends the notice
+  assert.ok(!notices({ ...s, support: [{ product: 'sql', version: '2014', edition: '', regular: '2019-07-09', security: '2027-07-12' }] }, { today }).some(x => x.id === 'support-ended'));
+  // the page without the software: the versions the server found
+  const lean = { objs: s.objs.map(({ software, ...o }) => o), sql: new Map([['a', ['2014']]]) };
+  assert.ok(notices(lean, { today }).some(x => x.id === 'support-ended'));
+  const m = buildDigest(s, {}, today);
+  assert.match(m.text, /Support ended on 1 device: no more security updates\n {2}- SRV-SQL01 \(INV-1\): SQL Server 2014 \(09\.07\.2024\)/);
+  assert.match(m.text, /Support ends within six months on 2 devices\n {2}- SRV-FILE01: Windows Server 2016 \(12\.01\.2027\)\n {2}- SRV-SQL01 \(INV-1\): Windows Server 2016 \(12\.01\.2027\)/);
+  assert.ok(!/PC-OLD|PC-NEW/.test(m.text));
+});
