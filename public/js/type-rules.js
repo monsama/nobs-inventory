@@ -45,7 +45,7 @@ export const DEFAULT_TYPE_RULES = [
   /* Avaya's network devices are mostly its IP desk phones. */
   r('any', 'avaya', 'sip'),
   r('any', 'omnipcx, oxo connect, oxo0, smartnode, patton electronics, mx-one, telefonbau, tas telefon', 'pbx'),
-  r('any', 'gs105, gs108, gs110, gs116, gs305, gs308, gs316, gs324, gs724, gs728, gs752, procurve, catalyst, scalance x, unifi switch, usw-, aruba cx, 8320-, 8325-, 8360-, 6100-, 6200f, 6300f, 6300m, 6400-, 2530-, 2540-, 2930f, 2930m, 5406r, 5412r', 'switch'),
+  r('any', 'gs105, gs108, gs110, gs116, gs305, gs308, gs316, gs324, gs724, gs728, gs752, procurve, catalyst, scalance x, unifi switch, usw-, aruba cx, 8320-, 8325-, 8360-, 6100-, 6200f, 6300f, 6300m, 6400-, 2530-, 2540-, 2930f, 2930m, 5406r, 5412r, aruba networks 6000, aruba networks 6100, aruba networks 6200, aruba networks 6300, aruba networks 6400, aruba networks 2530, aruba networks 2540, aruba networks 2930, aruba networks 83, aruba 6000, aruba 6100, aruba 6200, aruba 6300, aruba 6400, aruba 2530, aruba 2540, aruba 2930, aruba cx, 4sfp, 2sfp, 8sfp', 'switch'),
   /* The model a hypervisor reports for its virtual machines. */
   r('model', 'vmware virtual platform, vmware7,1, vmware20,1, virtual machine, virtualbox, kvm, qemu, hvm domu, standard pc (q35, standard pc (i440fx, ahv', 'vm'),
   r('type', 'vmware guest, virtual machine', 'vm'),
