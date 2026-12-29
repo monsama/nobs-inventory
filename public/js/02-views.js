@@ -622,7 +622,11 @@ export function renderTabs(){
     if (strip) {
       const fade = () => { strip.classList.toggle('more-l', strip.scrollLeft > 2); strip.classList.toggle('more-r', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2); };
       strip.onscroll = fade; fade();
-      strip.onwheel = e => { if (strip.scrollWidth <= strip.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); strip.scrollLeft += e.deltaY; };
+      /* A tab reached with the keyboard is scrolled clear of the fade, its × too. */
+      if (!strip.dataset.focusFit) strip.dataset.focusFit = '1', strip.addEventListener('focusin', e => { const t = /** @type {HTMLElement|null} */ (/** @type {HTMLElement} */ (e.target).closest('.objtab')); if (!t) return;
+        const s = strip.getBoundingClientRect(), r = t.getBoundingClientRect(), m = 32;
+        if (r.right > s.right - m) strip.scrollLeft += r.right - (s.right - m); else if (r.left < s.left + m) strip.scrollLeft -= (s.left + m) - r.left; });
+      strip.onwheel = e => { if (strip.scrollWidth <= strip.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); strip.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? strip.clientWidth : 1); };
     } }
   /* On a narrow screen the bar scrolls: a fade on the side where more tabs are says so, and the tab shown is scrolled
      into view. */

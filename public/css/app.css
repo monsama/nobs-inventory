@@ -2671,7 +2671,8 @@ body.dense table.grid:is(.ips,.prns,.sw,.contracts) th{height:28px}
 .ds-gonerow .note{margin:0}
 @media (max-width:760px){.ds-gonerow{grid-template-columns:1fr;gap:4px}.ds-gonerow button{justify-self:start}}
 /* The colours help: the device types by kind, each with its colour. */
-.tk-list{display:flex;flex-wrap:wrap;gap:4px 12px}
+.tk-list{display:flex;flex-wrap:wrap;gap:4px 12px;padding:2px 0}
+.tk{line-height:18px}
 .tk{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .tk i{width:10px;height:10px;border-radius:2px;flex:none}
 /* Sweep, dark mode and phones: a chip in a List row ends in … rather than being cut; the device page's directory badges

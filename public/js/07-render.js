@@ -191,7 +191,7 @@ const coloursTable = () => html`<table class="grid mini colours keys" style="min
   <p class="note">Blue marks links, the selection and actions, never a state.</p>
   <div class="hdr" style="margin-top:12px">Device types</div>
   <p class="note">The colour of a type says its kind. A colour picked under Settings → Device types is shown as picked.</p>
-  <table class="grid mini colours" style="min-width:0"><tbody>${TYPE_KINDS.map(([kind, , list]) => html`<tr><td><b>${kind}</b></td><td class="tk-list">${list.filter(t => TYPES[t]).map(t => html`<span class="tk"><i style="background:${tcol(t)}"></i>${TYPES[t].label}</span>`)}</td></tr>`)}</tbody></table>`;
+  <table class="grid mini colours" style="min-width:0"><tbody>${TYPE_KINDS.map(([kind, , list]) => html`<tr><td><b>${kind}</b></td><td><div class="tk-list">${list.filter(t => TYPES[t]).map(t => html`<span class="tk"><i style="background:${tcol(t)}"></i>${TYPES[t].label}</span>`)}</div></td></tr>`)}</tbody></table>`;
 export function coloursModal(){
   modal(html`<div class="mh">What the colours mean</div><div class="mb">${coloursTable()}</div>
     <div class="mf"><button id="clClose" class="primary">Done</button></div>`, 'sm');

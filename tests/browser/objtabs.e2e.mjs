@@ -40,11 +40,30 @@ try {
   assert.ok(await strip.evaluate(e => e.classList.contains('more-l')), 'a fade on the left');
   { const c = await p.locator('#objbar .tabs-cap').boundingBox(), s = await strip.boundingBox();
     assert.ok(s.x >= c.x + c.width + 8, 'the tabs keep clear of the caption'); }
+  // a tab reached with the keyboard is clear of the fade (its × too)
+  await strip.evaluate(e => { e.scrollLeft = 0; });
+  for (let i = 0; i < 6; i++) await p.locator('#objbar .objtab').nth(i).focus();
+  { const s = await strip.boundingBox(), f = await p.locator('#objbar .objtab').nth(5).boundingBox();
+    assert.ok(f.x + f.width <= s.x + s.width - 28, 'the focused tab is clear of the right fade'); }
   if (shot) await p.screenshot({ path: path.join(shot, 'tabs.png'), clip: { x: 0, y: 70, width: 1400, height: 60 } });
   // Time clock: a type of its own
   await p.evaluate(async () => (await import('/js/02-views.js')).openObj('z'));
   await p.waitForSelector('#toolbar .obj-title');
   assert.match(await p.textContent('#toolbar'), /Time clock/);
+  // What the colours mean: the device types wrap in their rows without overlapping, and each row holds its types
+  await p.evaluate(async () => (await import('/js/07-render.js')).coloursModal());
+  await p.waitForSelector('#mdl .tk');
+  // as narrow as a dialog made smaller by hand: the types take two lines in their rows
+  await p.evaluate(() => { const b = document.querySelector('#mdl .box'); b.style.width = '600px'; b.style.maxWidth = '600px'; document.body.classList.add('dense'); });
+  // compact rows too (a cell there is 28px tall: the types once ran over the next row)
+  const bad = await p.evaluate(() => {
+    const out = [], tks = [...document.querySelectorAll('#mdl .tk')].map(e => e.getBoundingClientRect());
+    for (let i = 0; i < tks.length; i++) for (let j = i + 1; j < tks.length; j++) { const a = tks[i], b = tks[j]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push('overlap ' + i + '/' + j); }
+    for (const tr of document.querySelectorAll('#mdl table.colours:not(.keys) tr')) { const r = tr.getBoundingClientRect(); for (const e of tr.querySelectorAll('.tk')) { const b = e.getBoundingClientRect(); if (b.top < r.top - 1 || b.bottom > r.bottom + 1) out.push('outside its row: ' + e.textContent); } }
+    return out;
+  });
+  assert.deepEqual(bad, [], 'device types in the colours dialog');
+  if (shot) await p.locator('#mdl .box').screenshot({ path: path.join(shot, 'colours.png') });
   assert.deepEqual(errors, [], 'page errors');
   console.log('device tabs: all checks passed');
 } finally { await browser.close(); server.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); }

@@ -142,6 +142,10 @@ test('a drive or motion controller that Lansweeper files as a switch is a PLC / 
   const { typeFor } = await import('../server/feed.js');
   assert.equal(typeFor({}, 'Switch', 'SIEMENS AG, Digital Factory, Motion Control System SINAMICS G120 CU240E-2'), 'plc');
   assert.equal(typeFor({}, 'Network device', 'Allen-Bradley PowerFlex 525'), 'plc');
+  // a Windows server or workstation named after the time clocks' software is a computer, not a time clock
+  assert.equal(typeFor({}, 'Windows', 'VMware Virtual Platform', 'server', 'SRV-ZEITERFASSUNG'), 'server');
+  assert.equal(typeFor({}, 'Windows', 'OptiPlex 7090', 'workstation', 'PC-ZEITERFASSUNG'), 'pc');
+  assert.equal(typeFor({}, 'Network device', 'dormakaba terminal 97 00', '', 'ZE-EG-01'), 'timeclock');
   assert.equal(typeFor({}, 'Switch', 'Siemens SCALANCE XC208'), 'switch');
   assert.equal(typeFor({ typeMap: { switch: 'switch' } }, 'Switch', 'SINAMICS G120'), 'switch', 'a mapping set in Settings still wins');
 });
