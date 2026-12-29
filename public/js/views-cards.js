@@ -2,7 +2,7 @@
 import { openPorts } from './views-ports.js';
 import { respText } from './11-contacts.js';
 import { linkKind } from './links.js';
-import { HISTORY, stampTime, fold, registeredOnly, dirLocOf, vmsOn, GONE_FILTERS, goneFrom, typeText, REVIEW, addedTime, listCountShown, closeMoreOnPick, evEl, twinsOf, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, lastSeenOf, GRAPH_STALE_DAYS, DIR_TYPES, joinBadges, SYNC, scanOld, relIndex, rels, FIELD_LAYOUT, warrantyState, dayText, agoText, COMPLIANCE, isAttached, markHtml, handHtml, TYPE_FIELDS, hasPorts, $, LOCS, STATUS, TYPES, byId, esc, filtered, objs, relsOf, st, syncChip, tico, used, noMatchHtml , notHiddenRetired, retiredLeftOut , listTotal } from './01-core.js';
+import { HISTORY, stampTime, fold, registeredOnly, dirLocOf, vmsOn, GONE_FILTERS, goneFrom, typeText, REVIEW, addedTime, listCountShown, closeMoreOnPick, evEl, twinsOf, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, lastSeenOf, GRAPH_STALE_DAYS, DIR_TYPES, joinBadges, SYNC, scanOld, relIndex, rels, FIELD_LAYOUT, warrantyState, dayText, agoText, COMPLIANCE, isAttached, markHtml, TYPE_FIELDS, hasPorts, $, LOCS, STATUS, TYPES, byId, esc, filtered, objs, relsOf, st, syncChip, tico, used, noMatchHtml , notHiddenRetired, retiredLeftOut , listTotal } from './01-core.js';
 import { SERVER, render, view, viewSig } from './07-render.js';
 import { ensureHistory } from './server-load.js';
 import { newObjModal } from './05-new-object.js';
@@ -146,6 +146,9 @@ const ST_ICON = {
   retired: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 001 1h12a1 1 0 001-1V9"/><path d="M10 13h4"/>',
   wty: '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M5 5l14 14"/>',
   gone: '<path d="M7 18h10a4 4 0 00.6-7.96A6 6 0 006.2 9.1 4.5 4.5 0 007 18z"/><path d="M4 4l16 16"/>',
+  vm: '<rect x="7" y="7" width="13" height="11" rx="1.5"/><path d="M4 15V5.5A1.5 1.5 0 015.5 4H16"/>',
+  host: '<rect x="3" y="14" width="18" height="6" rx="1.5"/><rect x="6" y="5" width="12" height="6" rx="1.2"/><path d="M12 11v3M7 17h.01"/>',
+  hand: '<path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
 };
 /* The word is kept beside the icon for paper (the printed list shows it, the screen does not). */
 const stIcon = (k, cls, label, word) => html`<span class="st-ico ${cls}" role="img" aria-label="${label}" title="${label}">${rawHtml(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ST_ICON[k]}</svg>`)}<span class="st-txt" aria-hidden="true">${word}</span></span>`;
@@ -154,13 +157,19 @@ function stateIcons(o){
   const hasSt = o.status !== 'active' && !!s, hasW = warrantyState(o) === 'ended';
   /* Gone from every source it was in (one at least; never for a retired device, nor one only ever entered by hand). */
   const gone = GONE_FILTERS.all[1](o) ? goneFrom(o) : [];
+  /* A virtual machine (a server or PC whose Kind says so) and a hypervisor host; edited by hand since the last sync (its
+     card says what changed). */
+  const virt = o.kind === 'vm' && (o.type === 'server' || o.type === 'pc'), host = o.kind === 'host' && o.type === 'server';
+  const hand = !!o.handAt && Date.parse(o.handAt) > SYNC.time;
   /* Nothing to say: no cell at all, so the row stays as short as it can (on a phone the chips take a line of their own). */
-  if (!hasSt && !hasW && !gone.length) return '';
+  if (!hasSt && !hasW && !gone.length && !virt && !host && !hand) return '';
+  const v = virt ? stIcon('vm', 'virt', 'Virtual machine', 'Virtual') : host ? stIcon('host', 'virt', 'Hypervisor host', 'Hypervisor host') : '';
+  const e = hand ? html`<span class="st-ico edited" role="button" tabindex="0" data-usedby="${o.id}" data-edited="1" aria-label="Edited by hand since the last sync: what changed" title="Edited by hand since the last sync: what changed">${rawHtml(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ST_ICON.hand}</svg>`)}<span class="st-txt" aria-hidden="true">Edited</span></span>` : '';
   /* Side by side from the left of the column, without gaps: every row's icons start in the same place. */
   const st = hasSt ? stIcon(o.status === 'retired' ? 'retired' : 'stock', o.status, s.label, s.label) : '';
   const w = hasW ? stIcon('wty', 'wty-ended', `Warranty ended on ${dayText(o.warranty)}`, 'Warranty ended') : '';
   const g = gone.length ? stIcon('gone', 'gone', `No longer in any source: ${gone.map(x => `${x.name} (${x.when})`).join(', ')}`, 'Gone from every source') : '';
-  return html`<span class="c-st">${st}${w}${g}</span>`;
+  return html`<span class="c-st">${v}${st}${w}${g}${e}</span>`;
 }
 /* A print queue: a page in a tray, as the chip of a printer's queues and in their card. */
 const QUEUE_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="1.5"/><path d="M8 14h8v6H8z"/></svg>';
@@ -209,7 +218,6 @@ function rowChips(o, idx){
   const h = hostOf(o, idx); if (h && ((!o.user && h.user) || (!o.loc && h.loc))) out.push(String(html`<span class="chip via" title="User and location come from ${h.name}, the device it is attached to">via ${h.name}</span>`));
   /* The ports in use, a link to the device's Ports tab. */
   if ((['switch', 'patch', 'router', 'firewall'].includes(o.type) || hasPorts(o)) && (+o.ports || +o.sfp)){ const pt = cardLine(o, 'ports', idx)[1]; if (pt) out.push(String(html`<button type="button" class="chip chip-go" data-goports="${o.id}" title="${`The ports of ${o.name}: ${pt}`}">${used(o)}/${o.type === 'patch' ? (+o.ports || 24) : (+o.ports || 0) + (+o.sfp || 0)} ports →</button>`)); }
-  if (o.handAt && Date.parse(o.handAt) > SYNC.time) out.push(handHtml(o));
   return out;
 }
 /* The headings of the list: each sorts by its column, a second click turns the order. [key, label, sort key]. */
@@ -229,7 +237,7 @@ export function listHead(pend = false, join = showJoin()){
    the Table's. */
 export function detailHtml(o, idx){
   const [, dv0] = cardLine(o, detailOf(o.type), idx);
-  const virt = o.kind === 'vm' && (o.type === 'server' || o.type === 'pc') && detailOf(o.type) !== 'kind', dv1 = virt ? (dv0 ? 'Virtual · ' + dv0 : 'Virtual machine') : dv0;
+  const virt = o.kind === 'vm' && (o.type === 'server' || o.type === 'pc') && detailOf(o.type) !== 'kind', dv1 = dv0;
   const nvm = !virt && o.type === 'server' ? vmsOn(o).length : 0;
   return nvm ? (dv1 ? dv1 + ' · ' : '') + `${nvm} VM${nvm === 1 ? '' : 's'}` : dv1 || '';
 }
@@ -244,7 +252,7 @@ export function cardHtml(o, idx, join = showJoin()){
   const picked = !!(st.bulk && st.bulk.has(o.id)), stale = !!o.review && reviewStale(o);
   const [dl, dv0] = cardLine(o, detailOf(o.type), idx);
   /* A virtual server says so first: Server is one type, its Kind tells virtual from physical (0.9.160). */
-  const virt = o.kind === 'vm' && (o.type === 'server' || o.type === 'pc') && detailOf(o.type) !== 'kind', dv1 = virt ? (dv0 ? 'Virtual · ' + dv0 : 'Virtual machine') : dv0;
+  const virt = o.kind === 'vm' && (o.type === 'server' || o.type === 'pc') && detailOf(o.type) !== 'kind', dv1 = dv0;
   /* A host says how many virtual machines run on it. */
   const nvm = !virt && o.type === 'server' ? vmsOn(o).length : 0, dv = nvm ? (dv1 ? dv1 + ' · ' : '') + `${nvm} VM${nvm === 1 ? '' : 's'}` : dv1;
   const tip = [o.purpose, o.serial && 'Serial number ' + o.serial, o.model && o.model].filter(Boolean).join(' · ');

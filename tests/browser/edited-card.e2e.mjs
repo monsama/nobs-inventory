@@ -32,9 +32,9 @@ try {
   await p.evaluate(async () => { (await import('/js/01-core.js')).st.tab = 'cards'; (await import('/js/07-render.js')).render(); });
   await p.waitForSelector('#typeList [data-type="pc"]');
   await p.evaluate(async () => { (await import('/js/01-core.js')).st.tab = 'cards'; (await import('/js/07-render.js')).render(); });
-  await p.waitForSelector('#cards .lrow[data-open="e1"] .mk-hand[data-edited]');
-  assert.equal(await p.locator('#cards .lrow[data-open="e2"] .mk-hand').count(), 0);
-  await p.hover('#cards .lrow[data-open="e1"] .mk-hand');
+  await p.waitForSelector('#cards .lrow[data-open="e1"] .st-ico.edited[data-edited]');
+  assert.equal(await p.locator('#cards .lrow[data-open="e2"] .st-ico.edited').count(), 0);
+  await p.hover('#cards .lrow[data-open="e1"] .st-ico.edited');
   await p.waitForSelector('#usedByPop');
   const card = await p.textContent('#usedByPop');
   assert.match(card, /PC-EDIT: edited by hand/);
