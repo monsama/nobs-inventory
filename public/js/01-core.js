@@ -38,6 +38,7 @@ export const ICON = {
   projector:'<rect x="2" y="7" width="16" height="10" rx="2"/><path d="M18 10l4-2v8l-4-2M6 10h.01"/>',
   storage:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
   modem:'<rect x="3" y="12" width="18" height="7" rx="1"/><path d="M7 12V5M12 19v2M16 15h.01M19 15h.01"/>',
+  timeclock:'<rect x="4" y="2.5" width="16" height="19" rx="2"/><circle cx="12" cy="9.5" r="4"/><path d="M12 7.5v2l1.4 1.2M8 17h8"/>',
   plc:'<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M5 8h14M8.5 12h2M8.5 15.5h2M13.5 12h2M13.5 15.5h2M2 18h3M19 18h3"/>',
   other:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 12h8"/>'
 };
@@ -73,6 +74,7 @@ export const TYPES = {
   ios:{label:'iOS device', short:'iOS', color:'#059669', icon:'mobile'},
   mobile:{label:'Other mobile device', short:'Mobile', color:'#047857', icon:'mobile'},
   plc:{label:'PLC / Controller', short:'PLC', color:'#86198f', icon:'plc'},
+  timeclock:{label:'Time clock', short:'Time clock', color:'#b45309', icon:'timeclock'},
   camera:{label:'Camera / Recorder', short:'Camera', color:'#52525b', icon:'camera'},
   bmc:{label:'iLO / iDRAC', short:'iLO', color:'#4f46e5', icon:'bmc'},
   rack:{label:'Rack', short:'Rack', color:'#475569', icon:'rack'},
@@ -171,7 +173,7 @@ export const registeredOnly = o => !o.inAd && joinOf(o) === 'Entra registered';
 export const ofTypeSel = (o, t) => !t || (t === REGISTERED ? registeredOnly(o) : !registeredOnly(o) && (t === 'vm' ? o.type === 'vm' || o.kind === 'vm' : o.type === t));
 /* The label of the type picked on the left: a device type, or the devices only registered in Entra. */
 export const typeSelLabel = t => t === REGISTERED ? REGISTERED_LABEL : t && TYPES[t] ? TYPES[t].label : '';
-export const BUILTIN = ['pc','notebook','camera','bmc','server','vm','accesspoint','sip','mobile','monitor','switch','printer','patch','other','rack','pbx','plc'];
+export const BUILTIN = ['pc','notebook','camera','bmc','server','vm','accesspoint','sip','mobile','monitor','switch','printer','patch','other','rack','pbx','plc','timeclock'];
 /* Three states: in use (handed out or running), in stock (in the IT store, with nobody) and retired (disposed of, kept
    for the record). */
 export const STATUS = {active:{label:'In use',cls:'ok'}, stock:{label:'In stock',cls:''}, retired:{label:'Retired',cls:'gone'}};
@@ -872,7 +874,7 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','
 /* The built-in types by kind, as their colours group them (the help on colours and the map's key show it). */
 /** @type {[string, string, string[]][]} */
 export const TYPE_KINDS = [['Computers', 'blue', ['pc', 'notebook']], ['Servers', 'violet', ['server', 'vm', 'storage', 'bmc']], ['Network', 'teal', ['switch', 'router', 'firewall', 'accesspoint', 'patch']],
-  ['Phones', 'green', ['sip', 'pbx', 'android', 'ios', 'mobile']], ['The rest', 'neutral', ['monitor', 'printer', 'camera', 'plc', 'modem', 'rack', 'other']]];
+  ['Phones', 'green', ['sip', 'pbx', 'android', 'ios', 'mobile']], ['The rest', 'neutral', ['monitor', 'printer', 'camera', 'plc', 'timeclock', 'modem', 'rack', 'other']]];
 export const tcol = t => COLOR_RE.test(TYPES[t]?.color || '') ? TYPES[t].color : '#888';
 /* A type's icon; hovering it names the type (Notebook, PC, Server …). */
 export const tico = (t, cls='tico') => `<span class="${cls}" role="img" aria-label="${esc(TYPES[t]?.label || t)}" title="${esc(TYPES[t]?.label || t)}" style="--tc:${tcol(t)}">${svg(t)}</span>`;

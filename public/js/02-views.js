@@ -616,7 +616,14 @@ export function renderTabs(){
     return html`<span class="tab objtab ${st.tab===id?'active':''}" draggable="true" data-tab="${id}" role="button" tabindex="0"><span class="tsw" style="background:${tcol(o.type)}"></span><span class="ot-name" title="${o.name}">${o.name}</span><span class="x" data-close="${id}" title="Close (middle-click also closes)">×</span></span>`;
   }).join('') + '</span>' + (objs.length > 1 ? '<button class="objbar-close" id="closeAllTabs" title="Close all open devices">Close all</button>' : '');
   { const strip = /** @type {HTMLElement|null} */ ($('#objbar .objtabs')), on = strip && /** @type {HTMLElement|null} */ (strip.querySelector('.tab.active'));
-    if (on && strip.scrollWidth > strip.clientWidth) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    if (on && strip.scrollWidth > strip.clientWidth) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    /* Many tabs: the strip scrolls without a scroll bar (it pushed the tabs up, out of line with the caption); the mouse
+       wheel scrolls it sideways, and a fade on a side says more tabs are there. */
+    if (strip) {
+      const fade = () => { strip.classList.toggle('more-l', strip.scrollLeft > 2); strip.classList.toggle('more-r', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2); };
+      strip.onscroll = fade; fade();
+      strip.onwheel = e => { if (strip.scrollWidth <= strip.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); strip.scrollLeft += e.deltaY; };
+    } }
   /* On a narrow screen the bar scrolls: a fade on the side where more tabs are says so, and the tab shown is scrolled
      into view. */
   /* With arrows at either edge (shown only where more tabs are), so it is plain that the bar scrolls; a tap scrolls it. */

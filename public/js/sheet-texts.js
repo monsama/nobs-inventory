@@ -31,7 +31,7 @@ const T = {
     confirm: 'Ich habe die oben aufgeführten Geräte in einwandfreiem Zustand erhalten. Ich gehe sorgfältig damit um und gebe sie zurück, wenn ich austrete oder die IT darum bittet.',
     signPerson: n => `Datum, Unterschrift ${n}`, signIt: 'Datum, Unterschrift IT', virtual: 'virtuell',
     types: { camera: 'Kamera / Rekorder', vm: 'Server (virtuell)', sip: 'VoIP-Telefon', pbx: 'Telefonanlage', printer: 'Drucker', storage: 'Speicher',
-      android: 'Android-Gerät', ios: 'iOS-Gerät', mobile: 'Anderes Mobilgerät', plc: 'SPS / Steuerung', other: 'Anderes' },
+      android: 'Android-Gerät', ios: 'iOS-Gerät', mobile: 'Anderes Mobilgerät', plc: 'SPS / Steuerung', timeclock: 'Zeiterfassung', other: 'Anderes' },
   },
   fr: {
     title: 'Fiche d\'entrée', handout: 'Remise de matériel', issued: d => `Établie le ${d}`, by: b => `par ${b}`,
@@ -46,7 +46,7 @@ const T = {
     signPerson: n => `Date, signature de ${n}`, signIt: 'Date, signature de l\'IT', virtual: 'virtuel',
     types: { notebook: 'Ordinateur portable', camera: 'Caméra / Enregistreur', server: 'Serveur', vm: 'Serveur (virtuel)', accesspoint: 'Point d\'accès', sip: 'Téléphone VoIP',
       pbx: 'Central téléphonique', monitor: 'Écran', printer: 'Imprimante', patch: 'Panneau de brassage', router: 'Routeur', firewall: 'Pare-feu', storage: 'Stockage',
-      android: 'Appareil Android', ios: 'Appareil iOS', mobile: 'Autre appareil mobile', plc: 'Automate / Contrôleur', rack: 'Baie', other: 'Autre' },
+      android: 'Appareil Android', ios: 'Appareil iOS', mobile: 'Autre appareil mobile', plc: 'Automate / Contrôleur', timeclock: 'Pointeuse', rack: 'Baie', other: 'Autre' },
   },
   it: {
     title: 'Scheda di entrata', handout: 'Consegna dispositivi', issued: d => `Emessa il ${d}`, by: b => `da ${b}`,
@@ -61,7 +61,7 @@ const T = {
     signPerson: n => `Data, firma di ${n}`, signIt: 'Data, firma dell\'IT', virtual: 'virtuale',
     types: { notebook: 'Portatile', camera: 'Telecamera / Registratore', vm: 'Server (virtuale)', accesspoint: 'Access point', sip: 'Telefono VoIP', pbx: 'Centralino',
       printer: 'Stampante', patch: 'Patch panel', firewall: 'Firewall', storage: 'Storage', android: 'Dispositivo Android', ios: 'Dispositivo iOS',
-      mobile: 'Altro dispositivo mobile', plc: 'PLC / Controllore', other: 'Altro' },
+      mobile: 'Altro dispositivo mobile', plc: 'PLC / Controllore', timeclock: 'Rilevatore presenze', other: 'Altro' },
   },
 };
 /* The words of a sheet's language; English for a sheet made before languages, or an unknown one. */

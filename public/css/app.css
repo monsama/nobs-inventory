@@ -408,7 +408,11 @@ table.grid td .chip.usrc{display:inline-flex;align-items:center;width:100%;min-w
 #objbar{display:flex;gap:4px;background:var(--panel);padding:0 var(--edge) 0 6px;overflow-x:auto;overflow-y:hidden;height:34px;align-items:center;border-bottom:1px solid var(--bd);flex:none}
 #objbar[hidden]{display:none}
 #objbar>*{flex:none}
-#objbar>.objtabs{flex:1 1 auto;min-width:0;display:flex;gap:4px;align-items:center;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;height:100%}
+#objbar>.objtabs{flex:1 1 auto;min-width:0;display:flex;gap:4px;align-items:center;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;height:100%}
+#objbar>.objtabs::-webkit-scrollbar{display:none}
+#objbar>.objtabs.more-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+#objbar>.objtabs.more-l{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px);mask-image:linear-gradient(90deg,transparent,#000 28px)}
+#objbar>.objtabs.more-l.more-r{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
 #objbar>.objtabs>*{flex:none}
 #objbar>.objbar-close{margin-left:4px}
 #objbar .tab.objtab{height:24px}
@@ -3360,3 +3364,4 @@ label.lbl-edited::after{content:'';display:inline-block;width:7px;height:7px;bor
 .cv-btn .i{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
 .cv-btn.done{color:var(--oktext);border-color:currentColor}
 .jb.na{visibility:hidden}
+#objbar>.tabs-cap{margin-right:8px}
