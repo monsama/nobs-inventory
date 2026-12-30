@@ -100,7 +100,7 @@ function results(q){
   const lics = (COSTS.licences || []).filter(l => has(q, l.name));
   if (lics.length) out.push(['Licences', lics.length, lics.slice(0, MAX.other).map(l => ({
     icon: ICON.contract, main: l.name, sub: `Licence · ${l.seats || 0} seat${l.seats === 1 ? '' : 's'}`,
-    go: () => { st.tab = 'sw'; render(); } }))]);
+    go: () => { st.tab = 'sw'; st.swMode = 'pkgs'; render(); } }))]);
   const rooms = LOCS.filter(l => has(q, l) || hasWords(q, l));
   /* In use or in stock, and the retired ones apart: together the number the filters on the left show for the room. */
   const inRoom = new Map(), retiredIn = new Map();

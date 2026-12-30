@@ -71,7 +71,7 @@ function goNotice(g){
   else {
     if (g.table || g.review){ resetFilters(); Object.assign(st, { scope: g.review ? 'review' : null, rvSrc: '', rvKnown: false, rvOld: false, bulk: new Set() }, g.table || {}); }
     /* Contracts opened from a notice show every contract (Only due would hide one that ended). */
-    if (g.tab){ st.q = ''; if (g.tab === 'contracts') st.ctDue = false; }
+    if (g.tab){ st.q = ''; if (g.tab === 'contracts') st.ctDue = false; if (g.tab === 'sw') st.swMode = 'pkgs'; }
     st.tab = g.table ? 'table' : g.review ? 'cards' : g.overview ? 'overview' : g.tab;
     view();
     /* The part of the Overview it leads to is scrolled to and flashed, once drawn. */

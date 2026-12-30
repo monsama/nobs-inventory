@@ -8,6 +8,7 @@ import { isAdmin } from './04-settings.js';
 import { html, rawHtml } from './html.js';
 import { bindUsedBy } from './used-by.js';
 import { bindViewSearch, markHtml, matchWords, qWords, viewSearchHtml } from './view-search.js';
+import { bindSwMode, renderSwChanges, swModeHtml } from './sw-changes.js';
 
 
 
@@ -42,7 +43,7 @@ export function bindSoftware(o){
   /* A package's name opens Software with that package unfolded: every device it is installed on, with its version. */
   $('#view').querySelectorAll('[data-swgo]').forEach(b => b.onclick = () => {
     const name = /** @type {HTMLElement} */ (b).dataset.swgo;
-    st.swOpen = [...new Set([...(st.swOpen || []), name])]; st.swFocus = name; st.tab = 'sw'; render(false);
+    st.swOpen = [...new Set([...(st.swOpen || []), name])]; st.swFocus = name; st.swMode = 'pkgs'; st.tab = 'sw'; render(false);
   });
   $('#view').querySelectorAll('[data-swdel]').forEach(b => b.onclick = () => {
     const p = o.software.splice(+b.dataset.swdel, 1)[0]; hist(o, now(), 'Software removed: ' + p.name); forgetPackages(); render();
@@ -88,8 +89,9 @@ function swDetailHtml(r){
 /* The Software tab: the Licences box, then every package with its versions and how many devices have it, sorted by
    name or count and filtered by the search. A row opens in place to list its devices. */
 export function renderSoftware(){
+  if (st.swMode === 'changes') return renderSwChanges();
   if (!SW.pkgs){
-    $('#toolbar').innerHTML = html`<span class="muted">Loading the software…</span>`;
+    $('#toolbar').innerHTML = html`${swModeHtml()}<span class="muted">Loading the software…</span>`; bindSwMode();
     $('#view').innerHTML = html`<div class="sw-page"><div class="empty">Loading the software…</div></div>`;
     ensurePackages(); return;
   }
@@ -97,8 +99,9 @@ export function renderSoftware(){
   st.swOpen = (st.swOpen || []).filter(n => all.some(r => r.name === n));
   st.swSort ??= 'name';
   const devCount = new Set(all.flatMap(r => r.devices.map(d => d.id))).size;
-  $('#toolbar').innerHTML = html`<span class="muted" id="swCount"></span>${all.length ? viewSearchHtml('Package, version, device or user', 'Search the software') : ''}${all.length ? rawHtml(listViewsMenuHtml('sw')) : ''}<div class="grow"></div>
+  $('#toolbar').innerHTML = html`${swModeHtml()}<span class="muted" id="swCount"></span>${all.length ? viewSearchHtml('Package, version, device or user', 'Search the software') : ''}${all.length ? rawHtml(listViewsMenuHtml('sw')) : ''}<div class="grow"></div>
     <button id="swCollapse" ${st.swOpen.length ? '' : 'hidden'}>Collapse all</button><span class="muted hide-n">Add software on a device's page</span>`;
+  bindSwMode();
   if (!all.length){ $('#view').innerHTML = html`<div class="sw-page">${rawHtml(licencesPanel())}<div class="empty">No software recorded yet. Add it on a device's page, or let Lansweeper or Intune send it.</div></div>`; bindLicences(); return; }
   /* data-tb: the generic column tools (filter row, drag, resize) stay off; this table has its own search and sort. */
   $('#view').innerHTML = html`<div class="sw-page">${rawHtml(licencesPanel())}<div class="gridwrap" style="height:auto"><table class="grid sw" data-tb="own"><thead><tr>

@@ -338,9 +338,13 @@ function checkStateRules(s, size = true, newRels = null, portRels = null) {
   if (s.typeMap !== undefined && s.typeMap !== null && (typeof s.typeMap !== 'object' || Array.isArray(s.typeMap) || Object.values(s.typeMap).some(v => typeof v !== 'string'))) bad('The Lansweeper type mappings are names of types.');
   if (s.racks !== undefined && !Array.isArray(s.racks)) bad('Racks must be a list.');
   if (!s.types || typeof s.types !== 'object' || !s.history || typeof s.history !== 'object') bad('Types and history must be objects.');
+  /* A software line's whole list (software-changes.js swOf): { a, r, u } of short string tuples, at most 100 of each. */
+  const tup = (x, n) => Array.isArray(x) && x.length === n && x.every((v, i) => typeof v === 'string' && v.length <= (i ? 100 : 200));
+  const swOk = sw => !!sw && typeof sw === 'object' && !Array.isArray(sw) && Object.keys(sw).every(k => ['a', 'r', 'u'].includes(k))
+    && ['a', 'r', 'u'].every(k => sw[k] === undefined || (Array.isArray(sw[k]) && sw[k].length <= 100 && sw[k].every(x => tup(x, k === 'u' ? 3 : 2))));
   /* A record's history is a list of { t, msg }: the syncs add to it, so anything else there would stop every sync. */
   for (const [k, h] of Object.entries(s.history)) {
-    if (!Array.isArray(h) || h.some(e => !e || typeof e !== 'object' || Array.isArray(e) || typeof e.msg !== 'string' || e.msg.length > 5000 || (e.t !== undefined && typeof e.t !== 'string'))) bad(`The history of ${k} is a list of entries, each a time and a text.`);
+    if (!Array.isArray(h) || h.some(e => !e || typeof e !== 'object' || Array.isArray(e) || typeof e.msg !== 'string' || e.msg.length > 5000 || (e.t !== undefined && typeof e.t !== 'string') || (e.sw !== undefined && !swOk(e.sw)))) bad(`The history of ${k} is a list of entries, each a time and a text.`);
   }
   /* A type's name is shown as text everywhere; angle brackets have no place in it. */
   for (const [k, t] of Object.entries(s.types)) for (const f of ['label', 'short']) {

@@ -60,7 +60,7 @@ export function putSoftware(s, o, src, fresh, kept, at, now = new Date()) {
   /* Software of this source from before days were kept: it starts today, and today's changes are noted. */
   const upgraded = !base && !switched && prev.length > 0;
   const startDay = base ? base.at : day;
-  const lines = [];
+  const lines = [];   /* [msg, sw?] */
   let added = new Set();
   if (base || upgraded) {
     const d = diffSoftware(prev, fresh);
@@ -69,9 +69,9 @@ export function putSoftware(s, o, src, fresh, kept, at, now = new Date()) {
     d.added = d.added.filter(p => !byHand.has(key(p)));
     added = new Set(d.added);
     const line = changeLine(src, d);
-    if (line) lines.push(line);
+    if (line) lines.push([line, swOf(d)]);
   } else if (switched && fresh.length) {
-    lines.push(`Software now from ${SRC_LABEL[src] || src} (${fresh.length} ${fresh.length === 1 ? 'package' : 'packages'}), no longer from ${SRC_LABEL[o.swBase.src] || o.swBase.src}`);
+    lines.push([`Software now from ${SRC_LABEL[src] || src} (${fresh.length} ${fresh.length === 1 ? 'package' : 'packages'}), no longer from ${SRC_LABEL[o.swBase.src] || o.swBase.src}`]);
   }
   /* The day each name was first seen: the earliest of its packages before, so an update keeps it. */
   const since = new Map();
@@ -88,13 +88,22 @@ export function putSoftware(s, o, src, fresh, kept, at, now = new Date()) {
   if (newBase) o.swBase = newBase;
   if (lines.length) {
     const h = ((s.history ??= {})[o.id] ??= []);
-    for (const msg of lines) h.unshift({ t: at, msg });
+    for (const [msg, sw] of lines) h.unshift(sw ? { t: at, msg, sw } : { t: at, msg });
     let n = 0;
     for (let i = 0; i < h.length; i++) if (isSoftwareLine(h[i] && h[i].msg) && ++n > SOFTWARE_LINES_KEEP) h.splice(i--, 1);
   }
   if (next.length) o.software = next; else delete o.software;
   return true;
 }
+/* The packages of a diff, whole, kept with its history line for Software → Recent changes (the line itself names only
+   the first few): [name, version] installed and removed, [name, from, to] updated; at most SW_KEEP of each. */
+export const SW_KEEP = 100;
+const cut = (v, n) => String(v || '').slice(0, n);
+export const swOf = d => ({
+  a: d.added.slice(0, SW_KEEP).map(p => [cut(p.name, 200), cut(p.version, 100)]),
+  r: d.removed.slice(0, SW_KEEP).map(p => [cut(p.name, 200), cut(p.version, 100)]),
+  u: d.updated.slice(0, SW_KEEP).map(u => [cut(u.name, 200), cut(u.from, 100), cut(u.to, 100)]),
+});
 /* The names removed by hand on the device page since the source's last software line. */
 function handRemoved(s, o) {
   const out = new Set();

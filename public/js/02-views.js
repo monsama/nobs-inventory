@@ -567,7 +567,7 @@ export function viewSwitch(){
      (printer-queues.js queuesKnown, here: that module is loaded after this one.) */
   const queuesKnown = () => objs.some(o => Array.isArray(o.lsPrinters) && o.lsPrinters.length && o.status !== 'retired') || (Array.isArray(st.adPrintQueues) && st.adPrintQueues.length > 0);
   const m = TAB_GROUPS[g][1].filter(id => tabAllowed(id) && (id !== 'queues' || st.tab === 'queues' || queuesKnown()) && (id !== 'table' || st.tab === 'table')); if (m.length < 2) return;
-  const tb = $('#toolbar'); if (!tb || tb.querySelector('.vswitch')) return;
+  const tb = $('#toolbar'); if (!tb || tb.querySelector('[data-vsw]')) return;
   /* The switch, then a separator, unless the toolbar already starts with one. */
   if (tb.firstElementChild && !tb.firstElementChild.classList.contains('tbsep')) tb.insertAdjacentHTML('afterbegin', '<span class="tbsep"></span>');
   tb.insertAdjacentHTML('afterbegin', html`<span class="vswitch" role="group" aria-label="${TAB_GROUPS[g][0]}">${m.map(id => html`<button type="button" class="${id === st.tab ? 'on' : ''}" aria-pressed="${String(id === st.tab)}" data-vsw="${id}">${FIXED_TABS[id]}</button>`)}</span>`);
@@ -575,7 +575,7 @@ export function viewSwitch(){
 }
 /* A view that draws its toolbar again on its own (ticking rows, typing in its search) would drop the switch: it is put
    back whenever the toolbar changes. */
-{ const tb = document.getElementById('toolbar'); if (tb) new MutationObserver(() => { if (!tb.querySelector('.vswitch')) viewSwitch(); }).observe(tb, { childList: true }); }
+{ const tb = document.getElementById('toolbar'); if (tb) new MutationObserver(() => { if (!tb.querySelector('[data-vsw]')) viewSwitch(); }).observe(tb, { childList: true }); }
 /* Draws the tab bar (the views, Devices and Contracts as one tab each, Reload or Sync and Pending devices at the right) and the
    row of open devices under it. Wires drag to reorder, Enter, middle-click to close and the right-click menu. */
 const INBOX_ICON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6H3v-6z"/></svg>';
