@@ -7,7 +7,7 @@ import { audit } from './db.js';
 import { ldapListComputers, ldapListPrinters, ldapListUsers } from './ldap.js';
 import { adQueueEntry, printerDevice, printerIndex } from '../public/js/printers.js';
 import { fillField, mappedRoom, noteValue, officeLocations, pickOf } from './fill.js';
-import { stamp, typeFor } from './feed.js';
+import { stamp, typeFor, typesByOs } from './feed.js';
 import { settleWaiting } from './settle.js';
 import { roomFor } from '../public/js/room-name.js';
 import { applyGroupRole, groupsOf } from '../public/js/group-roles.js';
@@ -105,6 +105,8 @@ export async function syncLdapUsers(db, config, { dryRun = false } = {}) {
     const locsBefore = (s.locs || []).length;
     const shortWas = JSON.stringify(s.adShort ?? null);
     counts.computers = applyComputers(s, computers, new Date(), queues);
+    /* A PC Lansweeper added without its role whose system AD names a server is one (typesByOs). */
+    { const sv = typesByOs(s, stamp(new Date())); if (sv) counts.retyped = sv; }
     /* A short read is said under Health (and its end too): kept even when nothing else changed. */
     if (JSON.stringify(s.adShort ?? null) !== shortWas) counts.listChanged = true;
     if (s.adShort) counts.adShort = `${s.adShort.n} of ${s.adShort.of}`;
@@ -129,7 +131,7 @@ export async function syncLdapUsers(db, config, { dryRun = false } = {}) {
   const listChanged = counts.listChanged; delete counts.listChanged;
   { const nw = newDevices(s, idsBefore); if (nw.length) counts.newDevices = nw; }
   if (dryRun) return counts;
-  if (counts.created || counts.updated || counts.linked || counts.merged || counts.deactivated || counts.computers || listChanged) { autoBackup(db, 'before an LDAP sync', { daily: true }); saveState(db, s); }
+  if (counts.created || counts.updated || counts.linked || counts.merged || counts.deactivated || counts.computers || counts.retyped || listChanged) { autoBackup(db, 'before an LDAP sync', { daily: true }); saveState(db, s); }
   for (const id of linked) db.prepare('DELETE FROM credentials WHERE user_id = ?').run(id);
   audit(db, null, 'ldap sync: ' + JSON.stringify(counts));
   return counts;

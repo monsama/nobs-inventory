@@ -4,7 +4,7 @@
    source or kept as typed. A field no source reports keeps its value: a sync would not touch it either. */
 import { ORDER_FIELDS, SYNC_FIELD_LABEL, syncedValues } from '../public/js/sync-map.js';
 import { KNOWN_TYPES, normalizeVirtual } from './state.js';
-import { typeFor, stamp } from './feed.js';
+import { osType, roleOf, typeFor, stamp } from './feed.js';
 import { graphType } from './graph.js';
 import { adType } from './ldap-sync.js';
 
@@ -34,16 +34,19 @@ export function resetPlan(s, o) {
 export function syncType(s, o) {
   if (o.type === 'rack') return '';
   let t = '';
-  if (o.feed && o.feed.sys === 'Lansweeper') t = typeFor(s, o.feed.assetType, o.model, o.feed.role, o.name, o.feed.chassis);
+  if (o.feed && o.feed.sys === 'Lansweeper') t = typeFor(s, o.feed.assetType, o.model, roleOf(o.feed.role, o.os), o.name, o.feed.chassis);
   else if (o.graph && o.graph.added) t = graphType(s, { platform: /windows/i.test(o.os || '') ? 'Windows' : '', os: o.os, model: o.model, name: o.name, chassis: '' });
   /* One added from Active Directory: its name and operating system, as when it was added. */
   else if (o.inAd || o.ad) t = adType(s, { name: o.name, os: o.os });
+  /* What its operating system says, as a sync does (feed.js typesByOs): a PC with Windows Server is a server, Other
+     with Windows a PC. */
+  if (t === 'pc' || t === 'other') t = osType(o, t, s) || t;
   /* Without Lansweeper, no rule matching says nothing: the type stays. */
   if (!o.feed && t === 'other') t = '';
   /* The rules' "virtual" is a server or PC whose Kind says so (Windows' workstation role, or a PC already, is a PC). */
   if (t === 'vm') t = (o.feed && o.feed.role === 'workstation') || o.type === 'pc' ? 'pc' : 'server';
-  /* Intune's laptop chassis made a device added from Graph a notebook; it is not kept, so a notebook stays one. */
-  if (!o.feed && o.graph && o.graph.added && o.type === 'notebook' && t === 'pc') t = 'notebook';
+  /* Intune's laptop chassis made it a notebook (graph.js notebooksFromGraph); it is not kept, so a notebook stays one. */
+  if (o.graph && !(o.feed && o.feed.chassis) && o.type === 'notebook' && t === 'pc') t = 'notebook';
   return t && (KNOWN_TYPES.includes(t) || (s.types || {})[t]) ? t : '';
 }
 /* The Kind the type rules give a synced server or PC (virtual machine, hypervisor host, physical), as after a sync. */

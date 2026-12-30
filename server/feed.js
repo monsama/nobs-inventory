@@ -402,6 +402,43 @@ export function modelFor(s, name) {
 /* A reset from sync gives the type back to the rules: only changes after the newest reset count. */
 const sinceReset = list => { const i = list.findIndex(h => /^Reset from sync by /.test((h && h.msg) || '')); return i < 0 ? list : list.slice(0, i); };
 export const typeSetByHand = (s, o) => pickOf(o, 'type') === 'hand' || sinceReset((s.history || {})[o.id] || []).some(h => /^Type changed from .+ by /.test(h.msg || '') && !/^Type changed from .+? by the type rules\b/.test(h.msg || ''));
+/* A Windows server's operating system ("Windows Server 2022 Standard", Intune's "Windows Server (10.0.20348)"). */
+export const serverOs = os => /windows\s*server|\b(?:win(?:dows)?|server)\s*(?:200[3-9]|20[1-3]\d)\b/i.test(String(os || ''));
+/* The role Windows gives, or else a server's operating system: a server Lansweeper sent without its role (a domain
+   controller, say) is still one. */
+export const roleOf = (role, os) => role || (serverOs(os) ? 'server' : '');
+/* The type a device's operating system says, whichever source filled it in after the device was added (AD fills it
+   after Lansweeper added a domain controller with no role and no system):
+   - a PC whose system is Windows Server is a server (unless Windows itself calls it a workstation);
+   - a device filed as Other whose system is Windows is a PC or a server, iOS or iPadOS an iPhone or iPad, Android an
+     Android device.
+   Never a type a person chose. Returns how many changed. */
+/** The type device o's operating system makes of type t (a PC or Other), or '' when it says nothing more. */
+export function osType(o, t, s = null){
+  const os = String((o && o.os) || '');
+  if (!os) return '';
+  /* A type the mapping gives Lansweeper's type name (Settings → Feed) is what it is. */
+  const at = o.feed && o.feed.assetType ? String(o.feed.assetType).toLowerCase() : '';
+  if (at && s && s.typeMap && Object.keys(s.typeMap).some(k => k.toLowerCase() === at)) return '';
+  /* A dock kept as a desk's (Resolve) is no computer. */
+  if (o.purpose === 'Docking station') return '';
+  if (t === 'pc') return serverOs(os) && !(o.feed && o.feed.role === 'workstation') ? 'server' : '';
+  if (t !== 'other') return '';
+  /* Windows on a computer; not the embedded kinds a panel, a scanner or a headset runs. */
+  if (/\b(iot|embedded|ce|holographic|mobile|phone)\b/i.test(os)) return '';
+  return /^(?:microsoft\s+)?win(?:dows)?\b/i.test(os) ? (serverOs(os) ? 'server' : 'pc') : /^(ios|ipados)\b/i.test(os) ? 'ios' : /^android\b/i.test(os) ? 'android' : '';
+}
+export function typesByOs(s, at) {
+  let n = 0;
+  for (const o of s.objs || []) {
+    if (!o || !o.os || o.status === 'retired' || o.excluded || o.detached || o.review || !['pc', 'other'].includes(o.type)) continue;
+    const os = String(o.os), to = osType(o, o.type, s);
+    if (!to || to === o.type || !(KNOWN_TYPES.includes(to) || (s.types || {})[to]) || typeSetByHand(s, o)) continue;
+    ((s.history ??= {})[o.id] ??= []).unshift({ t: at, msg: `Type changed from ${o.type} to ${to} by the type rules (operating system ${os.slice(0, 80)})` });
+    o.type = to; n++;
+  }
+  return n;
+}
 /* Returns the type for a device from Lansweeper: name is Lansweeper's type name; model, devName and chassis go to the
    type rules too. role (workstation, server or dc, from Windows) moves a PC to server and back. */
 export function typeFor(s, name, model, role, devName = '', chassis = '') {
@@ -424,7 +461,7 @@ export function typeFor(s, name, model, role, devName = '', chassis = '') {
 
 /* A feed run that created, updated, linked or added something. A run that changes nothing saves nothing and takes no backup. */
 /* scans: a newer scan day, or a dock's links seen again (they are kept for DOCK_LINKS_DAYS from then): saved too. */
-export const feedChanged = counts => ['created', 'updated', 'linked', 'links', 'software', 'printers', 'people', 'networks', 'scans', 'settled', 'present', 'inUse'].some(k => counts[k] > 0);
+export const feedChanged = counts => ['created', 'updated', 'linked', 'links', 'software', 'printers', 'people', 'networks', 'scans', 'settled', 'present', 'inUse', 'retyped'].some(k => counts[k] > 0);
 
 /* ipLocations: Lansweeper's named address ranges, when the push sent them; the ones kept from the last push otherwise. */
 /* byHand: an export an admin uploaded: its new devices go straight in (IP-only ones still wait), as the person chose the file. */
@@ -559,17 +596,24 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
        (access points of one kind) stay each their own. */
     const nameTwin = !found && !r.serial && !ipName && r.name ? (() => {
       const live = (byName.get(lc(r.name)) || []).filter(o => o.status !== 'retired');
-      const d = live.find(o => o.serial && !isPlaceholderSerial(o.serial));
+      /* Counted as the page counts (01-core.js twinOf): a record ignored or merged in no longer stands for a device. */
+      const counted = live.filter(o => !(o.review && o.review.ignored));
+      const d = counted.find(o => !o.review && o.serial && !isPlaceholderSerial(o.serial));
       /* The devices of this name: those here, and those of the push that are none of them (by asset id). */
       const refs = new Set(live.map(o => o.feed && o.feed.ref != null ? String(o.feed.ref).trim() : '').filter(Boolean));
-      const more = (pushNames.get(String(r.name).trim().toLowerCase()) || ['']).filter(k => !k || !refs.has(k)).length;
-      return d && sameNameTwin(r, d, live.length + more) ? d : null;
+      /* Each asset once: a row the push repeats is one record. */
+      const sent = pushNames.get(String(r.name).trim().toLowerCase()) || [''];
+      const more = new Set(sent.filter(k => k && !refs.has(k))).size + sent.filter(k => !k).length;
+      return d && sameNameTwin(r, d, counted.length + more) ? d : null;
     })() : null;
     /* A record merged into a device as the same device (a reinstall or a new mainboard: its serial number or name changed)
        is that device: it is updated, so it does not go quiet. One merged as a docking station stays the dock's (below). */
     if (found && found.excluded && found.review && found.review.merged && !found.review.part) {
       const t = s.objs.find(o => o.id === found.review.merged);
-      const asDock = t && (t.accessories || []).some(a => lc(a.seenAs) === lc(found.name));
+      /* By the record it was (its asset id) where the attachment keeps one: a second record of the same name always has the
+         device's own name. */
+      const fref = found.feed && found.feed.ref != null ? String(found.feed.ref).slice(0, 60) : '';
+      const asDock = t && (t.accessories || []).some(a => lc(a.seenAs) === lc(found.name) && (!a.ref || !fref || a.ref === fref));
       if (t && !asDock && !t.excluded && !t.detached && !(ref && superseded.has(ref)) && !matched.has(t.id)) found = t;
     }
     /* The device's own record when a record merged into it was scanned later (above): the later one updates it. */
@@ -597,6 +641,14 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
     /* With "Merge second records" on, such a record is no device of its own: it is the docking station of the device it
        stands for, an attachment of it, and nothing waits in Pending devices. A device the sync leaves alone (excluded,
        detached) is not changed. */
+    /* A printer's (any non-computer's) second record that 0.9.253 to 0.9.256 made its "docking station": that attachment
+       goes, as the record waits in Pending devices now (a printer has no dock). */
+    if (nameTwin && !TWIN_COMPUTERS.includes(nameTwin.type) && ref && (nameTwin.accessories || []).some(a => lc(a.seenAs) === lc(r.name) && a.ref === ref.slice(0, 60))) {
+      nameTwin.accessories = nameTwin.accessories.filter(a => !(lc(a.seenAs) === lc(r.name) && a.ref === ref.slice(0, 60)));
+      if (!nameTwin.accessories.length) delete nameTwin.accessories;
+      ((s.history ??= {})[nameTwin.id] ??= []).unshift({ t: seen, msg: `Lansweeper: ${r.name} (asset ${ref.slice(0, 60)}) is no docking station of a ${nameTwin.type}: the attachment is removed, the record waits in Pending devices` });
+      counts.updated++;
+    }
     const into = !found && s.mergeTwins ? (twin ? (byName.get(lc(r.name).split('.')[0]) || []).find(o => o.status !== 'retired' && !o.excluded && !o.detached)
       : nameTwin && !nameTwin.excluded && !nameTwin.detached && TWIN_COMPUTERS.includes(nameTwin.type) ? nameTwin : null) : null;
     if (into) {
@@ -625,7 +677,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
         /* Straight into the inventory, no more than REVIEW_MAX in one push either: a wrong or stolen token cannot fill it. */
         if ((counts.created - (counts.review || 0)) >= REVIEW_MAX) { counts.newFull = (counts.newFull || 0) + 1; continue; }
       }
-      const type = typeFor(s, r.assetType, r.model, r.role, r.name, r.chassis);
+      const type = typeFor(s, r.assetType, r.model, roleOf(r.role, r.os), r.name, r.chassis);
       /* The next free code and id: one taken by hand (or restored from an older backup) is passed over. */
       taken ??= { codes: new Set(s.objs.map(o => o.code)), ids: new Set(s.objs.map(o => o.id)) };
       do { s.codeN = (s.codeN || 0) + 1; } while (taken.codes.has('INV-' + String(s.codeN).padStart(4, '0')));
@@ -667,7 +719,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
     /* A device still filed as Other gets the type the rules now find (new rules, a better model name), unless a person
        chose its type; a device that has a type keeps it (Settings → Feed → Apply to existing devices changes those). */
     if (found.type === 'other' && s.feedOn !== false && !typeSetByHand(s, found)) {
-      const to = typeFor(s, r.assetType || found.feed.assetType, r.model || found.model, r.role, r.name || found.name, r.chassis);
+      const to = typeFor(s, r.assetType || found.feed.assetType, r.model || found.model, roleOf(r.role, r.os || found.os), r.name || found.name, r.chassis);
       if (to !== 'other' && (KNOWN_TYPES.includes(to) || (s.types || {})[to])) {
         ((s.history ??= {})[found.id] ??= []).unshift({ t: seen, msg: `Type changed from other to ${to} by the type rules (Lansweeper)` });
         found.type = to; changed = true;
@@ -781,6 +833,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
   /* Waiting devices whose question went away (seen again, or waiting from before new devices went straight in). */
   { const used = stockToInUse(s, seen); if (used) counts.inUse = used; }
   { const settled = settleWaiting(s, seen, now); if (settled) counts.settled = settled; }
+  { const sv = typesByOs(s, seen); if (sv) counts.retyped = (counts.retyped || 0) + sv; }
   noteChanges(s, 'ls', lens, now);
   { const nw = newDevices(s, idsBefore); if (nw.length) counts.newDevices = nw; }
   return counts;

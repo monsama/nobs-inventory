@@ -7,7 +7,7 @@ import { HttpError } from './errors.js';
 import { MAX_BYTES, freeUserId, loadState, saveState, intakeOf, newDevices } from './state.js';
 import { autoBackup } from './backup.js';
 import { readSecret } from './secrets.js';
-import { stamp, typeFor, modelFor } from './feed.js';
+import { stamp, typeFor, typeSetByHand, typesByOs, modelFor } from './feed.js';
 import { putSoftware } from './software-changes.js';
 import { settleWaiting } from './settle.js';
 import { stockToInUse } from './stock-auto.js';
@@ -657,16 +657,16 @@ export function applyGraph(s, records, now = new Date()) {
 }
 /* The type of a device Graph has, from its platform: a phone or tablet by its system, a Windows device by the type
    rules on its model (a notebook model is a notebook), anything else from the rules or Other. */
-/* A device added from Graph as a PC that its record now shows to be a notebook (Intune's chassis says laptop, or the
-   type rules know its name or model as one): a Notebook. Never one whose type was changed by hand, nor any other
-   change of type. Returns how many changed. */
+/* A PC that its Graph record shows to be a notebook (Intune's chassis says laptop, or the type rules know its name or
+   model as one): a Notebook. Added from Graph, from AD, or by Lansweeper when its scan gave no chassis (one that did
+   said what it is). Never one whose type was chosen by hand, nor any other change of type. Returns how many changed. */
 export function notebooksFromGraph(s, records, at) {
   const byId = new Map((records || []).filter(r => r && r.graphId).map(r => [r.graphId, r]));
   let n = 0;
   for (const o of s.objs || []) {
-    if (!o || o.type !== 'pc' || o.feed || !o.graph || !o.graph.added) continue;
+    if (!o || o.type !== 'pc' || !o.graph || o.status === 'retired' || o.excluded || o.detached || (o.feed && o.feed.chassis)) continue;
     const r = byId.get(o.graph.id); if (!r) continue;
-    if ((s.history && s.history[o.id] || []).some(e => e && (e.f === 'type' || /^Type changed/.test(String(e.msg || ''))))) continue;
+    if (typeSetByHand(s, o) || (s.history && s.history[o.id] || []).some(e => e && e.f === 'type')) continue;
     if (graphType(s, { platform: r.platform, os: r.os, model: r.model, name: r.name, chassis: r.chassis }) !== 'notebook') continue;
     o.type = 'notebook'; n++;
     ((s.history ??= {})[o.id] ??= []).unshift({ t: at, msg: `Type set to Notebook (${r.chassis === 'laptop' ? 'Intune says laptop' : 'its name or model'})` });
@@ -820,7 +820,7 @@ export async function syncGraph(db, cfg, now = new Date(), fetchImpl = fetch, { 
   s.graphFields = graphFieldReport(records, fallback, now);
   const lens = historyLens(s);
   const counts = applyGraph(s, records, now);
-  { const n = notebooksFromGraph(s, records, at0(now)); if (n) counts.retyped = n; }
+  { const n = notebooksFromGraph(s, records, at0(now)) + typesByOs(s, stamp(now)); if (n) counts.retyped = n; }
   const added = intakeFromGraph(s, now);
   if (added.review) counts.review = added.review;
   if (added.direct) counts.added = added.direct;

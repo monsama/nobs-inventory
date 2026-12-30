@@ -110,7 +110,7 @@ export function registerSyncRoutes(app, ctx) {
   /* Set by hand: marked so when changed on the device page, or an earlier change by a person is in its history. */
   /* Devices only in Active Directory or added from Graph take the type their sync gives them (as a reset from sync). */
   const retypes = s => s.objs.filter(o => (o.feed ? o.feed.sys === 'Lansweeper' : (o.graph && o.graph.added) || o.inAd || o.ad) && o.status !== 'retired' && !o.excluded && !o.detached && !o.review && o.type !== 'rack' && !typeSetByHand(s, o))
-    .map(o => ({ o, to: o.feed ? typeFor(s, o.feed.assetType, o.model, o.feed.role, o.name, o.feed.chassis) : syncType(s, o) }))
+    .map(o => ({ o, to: syncType(s, o) }))
     .filter(x => x.to)
     .filter(x => x.to !== x.o.type && (KNOWN_TYPES.includes(x.to) || (s.types || {})[x.to]));
   app.post('/api/feed/retype', requireUser, requireAdmin, (req, res, next) => {
