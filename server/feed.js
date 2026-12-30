@@ -2,6 +2,7 @@ import { attachedIds } from '../public/js/follow-host.js';
 import { historyLens, noteChanges } from './sync-changes.js';
 import crypto from 'node:crypto';
 import { isPlaceholderSerial } from '../public/js/serials.js';
+import { putSoftware } from './software-changes.js';
 import { HOST_KINDS, NET_GEAR, PORT_KINDS, relationProblem } from '../public/js/relations.js';
 import { LS_FIELDS, LS_FILL, fieldOrder } from '../public/js/sync-map.js';
 import { HttpError } from './errors.js';
@@ -217,7 +218,7 @@ function applyPrinters(s, pairs) {
 }
 
 /* The software a push sends replaces what came from Lansweeper before (and Intune's); software typed in by hand is kept. */
-function applySoftware(s, pairs) {
+function applySoftware(s, pairs, at, now) {
   let n = 0;
   if (s.feedOn === false) return n;
   for (const { r, obj, linksOnly } of pairs) {
@@ -226,9 +227,8 @@ function applySoftware(s, pairs) {
     if (!Array.isArray(r.software) || !owned) continue;
     /* Software from Intune goes once Lansweeper sends some: one source per device, so nothing is there twice. */
     const manual = (obj.software || []).filter(x => x.src !== 'Lansweeper' && !(x.src === 'Intune' && r.software.length));
-    const next = [...manual, ...r.software.map(x => ({ name: x.name, version: x.version, src: 'Lansweeper' }))];
-    /* Counted only when the software really changed, so an unchanged push saves nothing. */
-    if (JSON.stringify(next) !== JSON.stringify(obj.software || [])) { obj.software = next; n++; }
+    /* Counted only when the software really changed, so an unchanged push saves nothing; what changed goes in the history. */
+    if (putSoftware(s, obj, 'Lansweeper', r.software.map(x => ({ name: x.name, version: x.version })), manual, at, now)) n++;
   }
   return n;
 }
@@ -765,7 +765,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
      not attached to a virtual machine) and before the changes are noted. */
   normalizeVirtual(s, { rules: true });
   counts.links = applyLinks(s, pairs, counts, seen);
-  counts.software = applySoftware(s, pairs);
+  counts.software = applySoftware(s, pairs, seen, now);
   counts.printers = applyPrinters(s, pairs);
   counts.printers += queueLocations(s, seen);
   /* Waiting devices whose question went away (seen again, or waiting from before new devices went straight in). */

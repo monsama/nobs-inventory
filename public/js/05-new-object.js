@@ -176,7 +176,7 @@ export function newObjModal(pre={}){
       rels.push({id:'r'+rid(), from:o.id, to:up, kind: link.kind === 'connected' ? linkKind(o, t) : link.kind, port: link.port ? p || null : null, vlan: link.port && $('#nVlan') && $('#nVlan').value !== '' ? Number($('#nVlan').value) : null}); }
     if (c){
       ['kind','os','cpu','ram','fw','ports','sfp','pfx','cap','proto'].forEach(k => { if (c[k] !== undefined && (o[k] === undefined || ['ports','sfp','pfx'].includes(k))) o[k] = c[k]; });
-      { const sw = c.software || SW.map.get(c.id); if (sw) o.software = sw.map(x => ({...x})); }
+      { const sw = c.software || SW.map.get(c.id); if (sw) o.software = sw.map(({ since, ...x }) => x); }
       /* Where the copy is plugged in, attached or runs is what the dialog says (its field), not the original's links: a
          monitor copied onto another PC would else be on both, and a port or LAG belongs to one device. A patch cord
          starts on a port of the panel copied, so it is not copied either. */

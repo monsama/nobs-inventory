@@ -355,7 +355,8 @@ async function editedCard(id){
   const o = byId(id); if (!o) return null;
   await ensureHistory(id);
   const since = SYNC.time || 0;
-  const lines = (HISTORY[id] || []).filter(h => / by [^ ].*$/.test(h.msg) && (stampTime(h.t) || 0) >= since - 60000).slice(0, 12);
+  /* A sync's lines say their source first ("Lansweeper: software installed Notepad++ by Don Ho"): not a person's. */
+  const lines = (HISTORY[id] || []).filter(h => / by [^ ].*$/.test(h.msg) && !/^(?:Lansweeper|Intune|Entra & Intune|Active Directory|Microsoft Graph|Software \()/.test(h.msg) && (stampTime(h.t) || 0) >= since - 60000).slice(0, 12);
   const items = lines.map(h => { const m = /^(.*) by ([^]+)$/.exec(h.msg); return { name: h.t, user: m ? m[2] : '', lines: [{ text: m ? m[1] : h.msg }], label: `${h.t}: ${h.msg}` }; });
   return { title: `${o.name}: edited by hand`, sub: since ? 'Since the last sync' : 'Changes made by hand', items, none: 'The changes are in its history.',
     foot: { label: 'Open its history', run: () => { st.objTab = 'history'; st.objTabFor = id; openObj(id); } } };

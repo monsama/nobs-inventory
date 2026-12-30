@@ -13,18 +13,26 @@ import { bindViewSearch, markHtml, matchWords, qWords, viewSearchHtml } from './
 
 
 export const SW_TYPES = ['pc','notebook','server'];
+/* Since when a package is on the device, as the syncs saw it: its own day when it came after the first list of its
+   source, else that first list's day ("there at the first scan"). '' for one added by hand. */
+const dayText = d => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ''); return m ? `${m[3]}.${m[2]}.${m[1]}` : ''; };
+export function sinceOf(o, p){
+  if (p.since) return { text: dayText(p.since), first: false };
+  const b = o.swBase && o.swBase.src === p.src ? o.swBase.at : '';
+  return b ? { text: dayText(b), first: true } : { text: '', first: false };
+}
 /* A device's software is read when its page opens (server-load.js ensureDeviceSoftware), every device's when the
    Software tab opens: until then it is shown as loading and cannot be changed, so nothing is saved over it. */
 export const swWaiting = o => !Object.prototype.hasOwnProperty.call(o, 'software');
 export function softwarePanel(o){
   if (swWaiting(o)){ ensureDeviceSoftware(o.id); return String(html`<div class="panelbox"><div class="hdr">Software</div><p class="note lempty">Loading the software…</p></div>`); }
-  const list = o.software || [], edit = isAdmin();
+  const list = o.software || [], edit = isAdmin(), dated = list.some(p => sinceOf(o, p).text);
   /* Where it comes from: one source per device (Lansweeper, else Intune), and any added by hand. */
   const srcs = ['Lansweeper', 'Intune'].filter(x => list.some(p => p.src === x)), byHand = list.filter(p => !p.src).length;
   const from = [srcs.length ? 'from ' + srcs.join(' and ') : '', byHand ? (srcs.length ? `${byHand} added by hand` : 'added by hand') : ''].filter(Boolean).join(', ');
   return String(html`<div class="panelbox"><div class="hdr">Software <span class="cnt">${list.length ? `${list.length} installed${from ? ' · ' + from : ''}` : 'none'}</span></div>
-    ${list.length ? html`<div style="overflow-x:auto"><table class="grid mini" style="min-width:0"><thead><tr><th>Name</th><th>Version</th>${edit ? html`<th class="rm-cell"></th>` : ''}</tr></thead><tbody>
-    ${list.map((p, i) => html`<tr><td><button type="button" class="link sw-go" data-swgo="${p.name}" title="Show every device ${p.name} is installed on">${p.name}</button></td><td class="mono">${p.version || ''}</td>${edit ? html`<td class="rm-cell"><button class="icon ghost" data-swdel="${i}" aria-label="Remove ${p.name}">×</button></td>` : ''}</tr>`)}
+    ${list.length ? html`<div style="overflow-x:auto"><table class="grid mini" style="min-width:0"><thead><tr><th>Name</th><th>Version</th>${dated ? html`<th title="When a sync first saw it. by: it was there already at the first scan">Since</th>` : ''}${edit ? html`<th class="rm-cell"></th>` : ''}</tr></thead><tbody>
+    ${list.map((p, i) => html`<tr><td><button type="button" class="link sw-go" data-swgo="${p.name}" title="Show every device ${p.name} is installed on">${p.name}</button></td><td class="mono">${p.version || ''}</td>${dated ? (x => html`<td class="sw-since${x.first ? ' muted' : ''}"${x.text ? html` title="${x.first ? `There at the first scan of ${p.src}, ${x.text}` : `First seen by ${p.src} on ${x.text}`}"` : ''}>${x.first ? `by ${x.text}` : x.text}</td>`)(sinceOf(o, p)) : ''}${edit ? html`<td class="rm-cell"><button class="icon ghost" data-swdel="${i}" aria-label="Remove ${p.name}">×</button></td>` : ''}</tr>`)}
     </tbody></table></div>` : html`<p class="note lempty">${o.graph && o.graph.intuneId && !o.graph.gone ? 'No software recorded yet: Intune\'s installed apps come with the next sync (unless Settings → Entra & Intune leaves them off), and Lansweeper\'s replace them when it sends some; or add it below.' : 'No software recorded yet: Lansweeper sends it, or add it below.'}</p>`}
     <div class="addrel"><input id="swName" placeholder="Name, e.g. Web browser" style="flex:1;min-width:140px" aria-label="Software name"><input id="swVer" placeholder="Version" style="width:110px" aria-label="Version"><button id="swAdd">Add</button></div></div>`);
 }

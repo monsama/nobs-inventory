@@ -8,6 +8,7 @@ import { MAX_BYTES, freeUserId, loadState, saveState, intakeOf, newDevices } fro
 import { autoBackup } from './backup.js';
 import { readSecret } from './secrets.js';
 import { stamp, typeFor, modelFor } from './feed.js';
+import { putSoftware } from './software-changes.js';
 import { settleWaiting } from './settle.js';
 import { stockToInUse } from './stock-auto.js';
 import { checkAddress } from './validate.js';
@@ -361,8 +362,7 @@ export function applyApps(s, found, now = new Date(), wanted = null) {
     const x = o.graph && o.graph.intuneId && found.get(o.graph.intuneId);
     if (!x || x.keep) continue;
     o.appsAt = at;
-    const next = [...(o.software || []).filter(p => p && p.src !== 'Intune'), ...cleanApps(x.apps).map(a => ({ ...a, src: 'Intune' }))];
-    if (JSON.stringify(next) !== JSON.stringify(o.software || [])) { o.software = next; n++; }
+    if (putSoftware(s, o, 'Intune', cleanApps(x.apps), (o.software || []).filter(p => p && p.src !== 'Intune'), stamp(now), now)) n++;
   }
   return n;
 }
@@ -842,10 +842,15 @@ export async function syncGraph(db, cfg, now = new Date(), fetchImpl = fetch, { 
   /* Installed apps, for the devices Lansweeper sends no software for (Settings → Entra & Intune). An inventory they would
      make too large to keep gets none of them, and the sync says so; the rest of the sync is saved all the same. */
   if (apps) {
-    const before = new Map(s.objs.map(o => [o, { software: o.software, appsAt: o.appsAt }]));
+    const before = new Map(s.objs.map(o => [o, { software: o.software, appsAt: o.appsAt, swBase: o.swBase, lines: ((s.history || {})[o.id] || []).length }]));
     counts.apps = applyApps(s, apps.found, now, apps.wanted); counts.appsRead = [...apps.found.values()].filter(x => !x.keep).length;
     if (JSON.stringify({ ...s, history: undefined }).length > MAX_BYTES * 0.9) {
-      for (const [o, b] of before) { o.software = b.software; if (b.appsAt === undefined) delete o.appsAt; else o.appsAt = b.appsAt; }
+      for (const [o, b] of before) {
+        o.software = b.software; if (b.appsAt === undefined) delete o.appsAt; else o.appsAt = b.appsAt;
+        if (b.swBase === undefined) delete o.swBase; else o.swBase = b.swBase;
+        /* the lines the apps added (at the top of the history) go with them */
+        const h = (s.history || {})[o.id]; if (h && h.length > b.lines) h.splice(0, h.length - b.lines);
+      }
       delete counts.apps; delete counts.appsRead;
       counts.appsError = 'Installed apps were not read: the inventory would be too large with them. Leave apps off, or keep fewer devices without Lansweeper.';
     }
