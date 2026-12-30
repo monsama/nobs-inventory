@@ -85,7 +85,9 @@ const SHIELD = '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/>
 const graphProblem = o => {
   if (!SYNC.graph || !o.graph || o.graph.gone) return '';
   const c = COMPLIANCE[o.graph.compliance], k = o.graph.compliance;
-  if (!c || c[0] === 'ok') return '';
+  /* Only a finding: "unknown" (no compliance policy applies, as for a server Defender put in Intune) and Config Manager
+     say nothing is wrong; the device page still shows them. */
+  if (!c || c[0] === 'ok' || !c[0]) return '';
   if (!COMPL_ICON[k]) return String(html`<span class="chip ${c[0]}" title="Intune: ${c[1]}">${c[1]}</span>`);
   return String(html`<span class="chip ${c[0]} chip-ico compl-ico" role="img" aria-label="Intune: ${c[1]}" title="Intune: ${c[1]}">${rawHtml(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${SHIELD}${COMPL_ICON[k]}</svg>`)}<span class="st-txt" aria-hidden="true">${c[1]}</span></span>`);
 };
