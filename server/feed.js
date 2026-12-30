@@ -402,6 +402,36 @@ export function modelFor(s, name) {
 /* A reset from sync gives the type back to the rules: only changes after the newest reset count. */
 const sinceReset = list => { const i = list.findIndex(h => /^Reset from sync by /.test((h && h.msg) || '')); return i < 0 ? list : list.slice(0, i); };
 export const typeSetByHand = (s, o) => pickOf(o, 'type') === 'hand' || sinceReset((s.history || {})[o.id] || []).some(h => /^Type changed from .+ by /.test(h.msg || '') && !/^Type changed from .+? by the type rules\b/.test(h.msg || ''));
+/* A Windows server's operating system ("Windows Server 2022 Standard", Intune's "Windows Server (10.0.20348)"). */
+export const serverOs = os => /\bwindows server\b|\bserver 20\d\d\b/i.test(String(os || ''));
+/* The role Windows gives, or else a server's operating system: a server Lansweeper sent without its role (a domain
+   controller, say) is still one. */
+export const roleOf = (role, os) => role || (serverOs(os) ? 'server' : '');
+/* The type a device's operating system says, whichever source filled it in after the device was added (AD fills it
+   after Lansweeper added a domain controller with no role and no system):
+   - a PC whose system is Windows Server is a server (unless Windows itself calls it a workstation);
+   - a device filed as Other whose system is Windows is a PC or a server, iOS or iPadOS an iPhone or iPad, Android an
+     Android device.
+   Never a type a person chose. Returns how many changed. */
+/** The type device o's operating system makes of type t (a PC or Other), or '' when it says nothing more. */
+export function osType(o, t){
+  const os = String((o && o.os) || '');
+  if (!os) return '';
+  if (t === 'pc') return serverOs(os) && !(o.feed && o.feed.role === 'workstation') ? 'server' : '';
+  if (t !== 'other') return '';
+  return /^windows\b/i.test(os) ? (serverOs(os) ? 'server' : 'pc') : /^(ios|ipados)\b/i.test(os) ? 'ios' : /^android\b/i.test(os) ? 'android' : '';
+}
+export function typesByOs(s, at) {
+  let n = 0;
+  for (const o of s.objs || []) {
+    if (!o || !o.os || o.status === 'retired' || o.excluded || o.detached || !['pc', 'other'].includes(o.type)) continue;
+    const os = String(o.os), to = osType(o, o.type);
+    if (!to || to === o.type || !(KNOWN_TYPES.includes(to) || (s.types || {})[to]) || typeSetByHand(s, o)) continue;
+    ((s.history ??= {})[o.id] ??= []).unshift({ t: at, msg: `Type changed from ${o.type} to ${to} by the type rules (operating system ${os.slice(0, 80)})` });
+    o.type = to; n++;
+  }
+  return n;
+}
 /* Returns the type for a device from Lansweeper: name is Lansweeper's type name; model, devName and chassis go to the
    type rules too. role (workstation, server or dc, from Windows) moves a PC to server and back. */
 export function typeFor(s, name, model, role, devName = '', chassis = '') {
@@ -625,7 +655,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
         /* Straight into the inventory, no more than REVIEW_MAX in one push either: a wrong or stolen token cannot fill it. */
         if ((counts.created - (counts.review || 0)) >= REVIEW_MAX) { counts.newFull = (counts.newFull || 0) + 1; continue; }
       }
-      const type = typeFor(s, r.assetType, r.model, r.role, r.name, r.chassis);
+      const type = typeFor(s, r.assetType, r.model, roleOf(r.role, r.os), r.name, r.chassis);
       /* The next free code and id: one taken by hand (or restored from an older backup) is passed over. */
       taken ??= { codes: new Set(s.objs.map(o => o.code)), ids: new Set(s.objs.map(o => o.id)) };
       do { s.codeN = (s.codeN || 0) + 1; } while (taken.codes.has('INV-' + String(s.codeN).padStart(4, '0')));
@@ -667,7 +697,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
     /* A device still filed as Other gets the type the rules now find (new rules, a better model name), unless a person
        chose its type; a device that has a type keeps it (Settings → Feed → Apply to existing devices changes those). */
     if (found.type === 'other' && s.feedOn !== false && !typeSetByHand(s, found)) {
-      const to = typeFor(s, r.assetType || found.feed.assetType, r.model || found.model, r.role, r.name || found.name, r.chassis);
+      const to = typeFor(s, r.assetType || found.feed.assetType, r.model || found.model, roleOf(r.role, r.os || found.os), r.name || found.name, r.chassis);
       if (to !== 'other' && (KNOWN_TYPES.includes(to) || (s.types || {})[to])) {
         ((s.history ??= {})[found.id] ??= []).unshift({ t: seen, msg: `Type changed from other to ${to} by the type rules (Lansweeper)` });
         found.type = to; changed = true;
@@ -781,6 +811,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
   /* Waiting devices whose question went away (seen again, or waiting from before new devices went straight in). */
   { const used = stockToInUse(s, seen); if (used) counts.inUse = used; }
   { const settled = settleWaiting(s, seen, now); if (settled) counts.settled = settled; }
+  { const sv = typesByOs(s, seen); if (sv) counts.retyped = (counts.retyped || 0) + sv; }
   noteChanges(s, 'ls', lens, now);
   { const nw = newDevices(s, idsBefore); if (nw.length) counts.newDevices = nw; }
   return counts;
