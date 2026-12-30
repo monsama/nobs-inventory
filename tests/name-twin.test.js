@@ -55,3 +55,25 @@ test('a model name, a name many share, or another MAC address on a printer is no
   assert.equal(s2.objs[0].accessories, undefined, 'no dock on a printer');
   assert.ok(s2.objs.find(o => o.id !== 'p').review, 'it waits');
 });
+
+test('an ignored or merged record of the name, or a row repeated in the push, does not hide the next second record', () => {
+  const p0 = () => ({ id: 'p', code: 'INV-2', type: 'printer', name: 'MFP7', serial: 'X7', status: 'active', loc: '', ovr: {}, feed: { sys: 'Lansweeper', ref: '40' } });
+  const old = { id: 'o41', code: 'INV-3', type: 'printer', name: 'MFP7', status: 'active', loc: '', ovr: {}, excluded: true, feed: { sys: 'Lansweeper', ref: '41' }, review: { src: 'lansweeper', at: 'x', ignored: 'x', merged: 'p' } };
+  const s = base([p0(), old]);
+  mergeRecords(s, recordsFromJson([{ name: 'MFP7', ref: '40', serial: 'X7', assetType: 'Printer' }, { name: 'MFP7', ref: '41', assetType: 'Printer' }, { name: 'MFP7', ref: '42', assetType: 'Printer' }]), now, []);
+  const n42 = s.objs.find(o => o.feed && o.feed.ref === '42');
+  assert.ok(n42 && n42.review && !n42.review.ignored, 'it waits in Pending');
+  const s2 = base([p0()]);
+  const r = { name: 'MFP7', ref: '43', assetType: 'Printer' };
+  mergeRecords(s2, recordsFromJson([{ name: 'MFP7', ref: '40', serial: 'X7', assetType: 'Printer' }, r, { ...r }]), now, []);
+  assert.ok(s2.objs.find(o => o.feed && o.feed.ref === '43').review, 'a repeated row is one record');
+});
+
+test('a printer record made a "docking station" before loses that attachment and waits in Pending', () => {
+  const p = { id: 'p', code: 'INV-2', type: 'printer', name: 'MFP8', serial: 'X8', status: 'active', loc: '', ovr: {}, feed: { sys: 'Lansweeper', ref: '50' }, accessories: [{ name: 'Docking station', kind: 'Dock', seenAs: 'MFP8', ref: '51' }] };
+  const s = base([p], { mergeTwins: true });
+  mergeRecords(s, recordsFromJson([{ name: 'MFP8', ref: '50', serial: 'X8', assetType: 'Printer' }, { name: 'MFP8', ref: '51', assetType: 'Printer' }]), now, []);
+  assert.equal(p.accessories, undefined);
+  assert.ok(s.objs.find(o => o.feed && o.feed.ref === '51').review);
+  assert.match(s.history.p[0].msg + s.history.p.map(h => h.msg).join('|'), /no docking station of a printer/);
+});

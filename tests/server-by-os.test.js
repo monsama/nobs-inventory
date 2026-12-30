@@ -56,3 +56,35 @@ test('a PC Lansweeper scanned without a chassis, or AD added, becomes a notebook
   assert.notEqual(syncType(s, s.objs[1]), 'pc', 'Reset keeps it a notebook');
   s.objs[1].os = 'Windows 11 Pro'; assert.equal(syncType(s, s.objs[1]), 'notebook', 'with a system, too');
 });
+
+test('short and long system names count; embedded Windows, a mapped type, pending records and a desk\'s dock stay', async () => {
+  const { osType, serverOs } = await import('../server/feed.js');
+  for (const os of ['Win 2019', 'Win 2012 R2', 'Windows 2016 Standard', 'Microsoft Windows Server 2019 Standard', 'Windows Server (10.0.20348)']) assert.ok(serverOs(os), os);
+  for (const os of ['Windows 11 Pro', 'Windows 10 Enterprise for Virtual Desktops', 'Win 10 Pro']) assert.ok(!serverOs(os), os);
+  const o = (os, x = {}) => ({ os, feed: { sys: 'Lansweeper', assetType: 'Unknown' }, ...x });
+  assert.equal(osType(o('Microsoft Windows 10 Pro'), 'other'), 'pc');
+  assert.equal(osType(o('Win 10 Pro'), 'other'), 'pc');
+  assert.equal(osType(o('Windows 10 IoT Enterprise'), 'other'), '');
+  assert.equal(osType(o('Windows CE 6.0'), 'other'), '');
+  assert.equal(osType(o('Windows 11 Pro', { purpose: 'Docking station' }), 'other'), '');
+  assert.equal(osType(o('Windows Server 2019', { feed: { sys: 'Lansweeper', assetType: 'Citrix host' } }), 'pc', { typeMap: { 'citrix host': 'pc' } }), '', 'the mapping decides');
+  const pend = { id: 'p', code: 'INV-p', type: 'pc', name: 'P', os: 'Windows Server 2022', status: 'active', loc: '', ovr: {}, review: { src: 'lansweeper', at: 'x' } };
+  const s = base([pend]);
+  assert.equal(typesByOs(s, 't'), 0);
+});
+
+test('Apply to existing devices proposes what the syncs give: no flip-flop with the system or Intune', async () => {
+  const { startServer, signIn } = await import('./helpers.js');
+  const { loadState, saveState } = await import('../server/state.js');
+  const srv = await startServer();
+  try {
+    const st0 = loadState(srv.db);
+    st0.objs = [...st0.objs, { id: 'dc', code: 'INV-dc', type: 'server', name: 'ACMEDC03', model: 'OptiPlex 7090', os: 'Windows Server 2019', status: 'active', loc: '', ovr: {}, feed: { sys: 'Lansweeper', ref: '1', assetType: 'Windows' } },
+      { id: 'nb', code: 'INV-nb', type: 'notebook', name: 'ACMENB31', status: 'active', loc: '', ovr: {}, feed: { sys: 'Lansweeper', ref: '2', assetType: 'Windows' }, graph: { id: 'g' } }];
+    saveState(srv.db, st0);
+    const a = await signIn(srv, 'admin', 'adminpass123');
+    const ch = (await srv.call('POST', '/api/feed/retype', { cookie: a.cookie, body: {} })).json.changes || [];
+    const ids = ch.map(x => x.id);
+    assert.ok(!ids.includes('dc') && !ids.includes('nb'), JSON.stringify(ch));
+  } finally { await srv.close(); }
+});

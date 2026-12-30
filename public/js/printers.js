@@ -95,7 +95,8 @@ export function printerIndex(objs, rels, adQueues = []){
   const ix = { live: [], byIp: new Map(), byName: new Map(), byHost: new Map(), byModel: new Map(), links: new Map(), legacy: new Map(), hosts: new Map(), attached: new Map(), srvExact: new Map(), srvLoose: new Map() };
   const add = (m, k, o) => { if (!k) return; const l = m.get(k); if (l) { if (!l.includes(o)) l.push(o); } else m.set(k, [o]); };
   for (const o of objs) {
-    if (!o || o.status === 'retired') continue;
+    /* Pending and merged-in records are not in the inventory (the page has them apart): only its devices count. */
+    if (!o || o.status === 'retired' || o.review) continue;
     if (o.type !== 'printer') { if (o.name) { if (!ix.hosts.has(low(o.name))) ix.hosts.set(low(o.name), o); if (!ix.hosts.has(shortOf(o.name))) ix.hosts.set(shortOf(o.name), o); } continue; }
     ix.live.push(o);
     for (const ip of [o.ip, ...(o.nics || []).map(n => n && n.ip)]) if (ip && !ix.byIp.has(ip)) ix.byIp.set(ip, o);

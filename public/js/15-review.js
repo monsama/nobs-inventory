@@ -1,6 +1,7 @@
 /* Pending devices: the devices a sync found (Lansweeper, AD, Entra or Intune) that wait for someone to say whether they belong
    in the inventory. Cards and Table show them (st.scope, 01-core.js); Accept makes one an ordinary device, Ignore keeps it
    out of every sync from then on, so it does not come back. Ignored devices can be brought back from their own list. */
+import { TWIN_COMPUTERS } from './name-twin.js';
 import { evEl, $, $$, byId, PERSONAL, TYPES, REVIEW, REVIEW_SRC, REVIEW_STALE_DAYS, dayText, hist, lastSeenOf, now, objs, rels, setWhyOf, st, toastUndo, twinOf } from './01-core.js';
 import { closeModal, confirmModal, modal } from './19-modal.js';
 import { html } from './html.js';
@@ -123,7 +124,13 @@ function merge(pairs, how = ''){
       t.nics = [...(t.nics || []).filter(n => n.ip !== o.ip && n.merged !== o.name), nic];
     }
     /* Print queues linked to it by hand are the device's now (a printer recorded twice). */
-    if (!dock && Array.isArray(o.queues) && o.queues.length) t.queues = [...new Set([...(Array.isArray(t.queues) ? t.queues : []), ...o.queues])].slice(0, 50);
+    let queuesMoved = '';
+    if (!dock && Array.isArray(o.queues) && o.queues.length){
+      const had = new Set(Array.isArray(t.queues) ? t.queues : []), add = o.queues.filter(k => !had.has(k)).slice(0, Math.max(0, 50 - had.size));
+      if (add.length) t.queues = [...had, ...add];
+      /* Moved, not copied: a queue linked to two printers links to neither. Unmerge gives back those it added. */
+      queuesMoved = add.join('\n').slice(0, 4000); delete o.queues;
+    }
     const filled = [];
     if (!dock) for (const k of ['serial', 'model', 'os', 'domain', 'mac', 'user']) if (o[k] && !t[k]){ t[k] = o[k]; filled.push(k); if (o.src && o.src[k]) (t.src ??= {})[k] = o.src[k]; }
     /* Only the relations moved here are checked: one that now links the device to itself, or one the device already has
@@ -138,7 +145,7 @@ function merge(pairs, how = ''){
     if (!REVIEW.includes(o)) REVIEW.push(o);
     const src = (o.review && o.review.src) || (o.feed ? 'lansweeper' : o.inAd ? 'ad' : o.graph ? 'graph' : 'lansweeper');
     const kept = movedIds.filter(m => rels.some(r => `${r.id}:` === m.slice(0, m.lastIndexOf(':') + 1))).join(',');
-    o.review = { src, at: (o.review && o.review.at) || now(), ignored: now(), merged: t.id, ...(how === 'hand' ? { part: '1' } : {}), ...(filled.length ? { filled: filled.join(',') } : {}), ...(kept && kept.length <= 4000 ? { moved: kept } : {}) }; o.excluded = true;
+    o.review = { src, at: (o.review && o.review.at) || now(), ignored: now(), merged: t.id, ...(how === 'hand' ? { part: '1' } : {}), ...(filled.length ? { filled: filled.join(',') } : {}), ...(queuesMoved ? { queues: queuesMoved } : {}), ...(kept && kept.length <= 4000 ? { moved: kept } : {}) }; o.excluded = true;
     hist(o, now(), `Merged into ${t.name} by ${who()}: kept as ignored, so no sync brings it back`);
     hist(t, now(), dock ? `${o.name} merged into this device as a docking station by ${who()}` : `${o.name} merged into this device by ${who()}${o.ip && o.ip !== t.ip ? ` (its address ${o.ip} kept as ${how === 'hand' ? 'an interface' : 'an adapter'})` : ''}`);
   }
@@ -255,6 +262,9 @@ function unmerge(list){
       if (ends.includes('f') && r.from === t.id) r.from = o.id;
       if (ends.includes('t') && r.to === t.id) r.to = o.id;
     }
+    /* The print queues the merge moved to the device come back. */
+    const qs = String(o.review.queues || '').split('\n').filter(Boolean);
+    if (t && qs.length && Array.isArray(t.queues)){ t.queues = t.queues.filter(k => !qs.includes(k)); if (!t.queues.length) delete t.queues; o.queues = qs; }
     o.review = { src: o.review.src, at: o.review.at }; delete o.excluded;
     hist(o, now(), `Unmerged from ${t ? t.name : 'its device'} by ${who()}: pending`);
     if (t) hist(t, now(), `${o.name} unmerged from this device by ${who()}`);
@@ -326,7 +336,8 @@ export function resolveModal(list){
   list = list.filter(o => dupOf(o));
   if (!list.length || !isAdmin()) return;
   const one = list.length === 1, o = list[0], t = dupOf(o);
-  const dns = list.every(x => twinOf(x) && lc(x.name) !== lc(dupOf(x).name));
+  /* A dock's record: named by a DNS name, or a computer's of its own name (its dock or USB adapter, name-twin.js). */
+  const dns = list.every(x => twinOf(x) && (lc(x.name) !== lc(dupOf(x).name) || TWIN_COMPUTERS.includes(dupOf(x).type)));
   /** @type {[string, (x: any) => any][]} */
   const rows = [['Name', x => x.name], ['Serial number', x => x.serial], ['Model', x => x.model], ['IP address', x => x.ip], ['MAC address', x => x.mac], ['User', x => x.user],
     ['Operating system', x => x.os], ['Seen by', seenBy], ['Where', x => x.review ? (x.review.ignored ? 'Ignored' : 'Pending') : x.status === 'retired' ? 'Retired' : 'Inventory']];

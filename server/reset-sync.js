@@ -40,7 +40,7 @@ export function syncType(s, o) {
   else if (o.inAd || o.ad) t = adType(s, { name: o.name, os: o.os });
   /* What its operating system says, as a sync does (feed.js typesByOs): a PC with Windows Server is a server, Other
      with Windows a PC. */
-  if (t === 'pc' || t === 'other') t = osType(o, t) || t;
+  if (t === 'pc' || t === 'other') t = osType(o, t, s) || t;
   /* Without Lansweeper, no rule matching says nothing: the type stays. */
   if (!o.feed && t === 'other') t = '';
   /* The rules' "virtual" is a server or PC whose Kind says so (Windows' workstation role, or a PC already, is a PC). */

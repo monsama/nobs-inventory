@@ -446,7 +446,7 @@ function checkStateRules(s, size = true, newRels = null, portRels = null) {
     /* A device found by a sync and waiting in Pending devices: which source found it, when, and when it was ignored; part:
        merged into a device by hand as a part of it (a firewall's interface), which no sync takes the device's fields from. */
     if (o.review !== undefined && (!o.review || typeof o.review !== 'object' || Array.isArray(o.review) || !INTAKE_SOURCES.includes(o.review.src)
-      || Object.entries(o.review).some(([k, v]) => !['src', 'at', 'ignored', 'merged', 'filled', 'moved', 'part'].includes(k) || (k === 'part' && v !== '1') || typeof v !== 'string' || v.length > (k === 'moved' ? 4000 : k === 'filled' ? 100 : 40)))) bad(`${o.name}: the review mark names its source and when.`);
+      || Object.entries(o.review).some(([k, v]) => !['src', 'at', 'ignored', 'merged', 'filled', 'moved', 'part', 'queues'].includes(k) || (k === 'part' && v !== '1') || typeof v !== 'string' || v.length > (k === 'moved' || k === 'queues' ? 4000 : k === 'filled' ? 100 : 40)))) bad(`${o.name}: the review mark names its source and when.`);
     if (o.ad !== undefined && (!o.ad || typeof o.ad !== 'object' || Array.isArray(o.ad)
       || Object.values(o.ad).some(v => Array.isArray(v) ? v.length > 30 || v.some(x => typeof x !== 'string' || x.length > 60) : typeof v !== 'string' || v.length > 400))) bad(`${o.name}: the Active Directory data is an object of short texts.`);
     /* What each source says of a field ([value, as of]) and the source a person picked for it. */

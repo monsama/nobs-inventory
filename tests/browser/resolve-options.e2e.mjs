@@ -68,7 +68,7 @@ try {
   await stored(st => obj(st, 'f2').review?.merged === 'f');
   // a printer recorded twice: the print queue linked to the second record by hand is the printer's
   await resolve('h2', 'same', 'Merge');
-  await stored(st => obj(st, 'h2').review?.merged === 'h' && (obj(st, 'h').queues || []).includes('\\\\prn01\\MFP-2OG') && !obj(st, 'h').accessories);
+  await stored(st => obj(st, 'h2').review?.merged === 'h' && (obj(st, 'h').queues || []).includes('\\\\prn01\\MFP-2OG') && !obj(st, 'h2').queues && obj(st, 'h2').review.queues && !obj(st, 'h').accessories);
   // obsolete: retired and excluded
   await resolve('c2', 'obsolete', 'Retire');
   await stored(st => obj(st, 'c2').status === 'retired' && obj(st, 'c2').excluded);
