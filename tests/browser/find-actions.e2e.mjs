@@ -57,6 +57,8 @@ try {
   // a long note under a section's title: one line and More; More shows the rest
   await openSetTab(p, 'subnets'); await p.waitForSelector('#setSubnets');
   await openSetTab(p, 'backups'); await p.waitForSelector('.note.clamp .note-more');
+  /* the Backups page draws again once its list has loaded: measure the note after that, not one about to be replaced */
+  await until(p, async () => (await import('/js/settings-maint.js')).BACKUPS !== null); await p.waitForTimeout(100);
   const n = p.locator('.note.clamp').first();
   const h1 = await n.evaluate(e => e.getBoundingClientRect().height);
   await n.locator('.note-more').click();
