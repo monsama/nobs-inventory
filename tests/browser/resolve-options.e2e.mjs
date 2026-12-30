@@ -24,6 +24,7 @@ saveState(db, { ...loadState(db), feedOn: true,
     dev('d', 7, 'NB-42', { serial: 'S42' }), dev('d2', 8, 'nb-42.corp.example', { ip: '10.1.2.142', mac: '64:c9:01:00:00:42' }),
     dev('e', 9, 'NB-43', { serial: 'S43' }), dev('e2', 10, 'nb-43.corp.example', { ip: '10.1.2.143', mac: '64:c9:01:00:00:43', review: { src: 'lansweeper', at: day + ' 08:00' } }),
     dev('f', 11, 'PC-7', { serial: 'P7', type: 'pc' }), dev('f2', 12, 'PC-7', { type: 'pc', ip: '10.1.4.7', model: 'HP 800', review: { src: 'lansweeper', at: day + ' 08:00' } }),
+    dev('h', 15, 'MFP14206544', { type: 'printer', serial: 'X1', ip: '172.21.108.27' }), dev('h2', 16, 'MFP14206544', { type: 'printer', ip: '172.21.108.27', queues: ['\\\\prn01\\MFP-2OG'] }),
     dev('sw', 13, 'SW-1', { type: 'switch', ports: 24 }), dev('sv', 14, 'SRV-1', { type: 'server', serial: 'SV1' }),
   ], rels: [{ id: 'p5', from: 'sv', to: 'sw', kind: 'connected', port: 5, vlan: null }, { id: 'p6', from: 'sv', to: 'sw', kind: 'connected', port: 6, vlan: null }], history: {} });
 
@@ -65,6 +66,9 @@ try {
   await stored(st => !obj(st, 'f2').review.merged && !obj(st, 'f').model && !obj(st, 'f').nics);
   await resolve('f2', 'same', 'Merge');
   await stored(st => obj(st, 'f2').review?.merged === 'f');
+  // a printer recorded twice: the print queue linked to the second record by hand is the printer's
+  await resolve('h2', 'same', 'Merge');
+  await stored(st => obj(st, 'h2').review?.merged === 'h' && (obj(st, 'h').queues || []).includes('\\\\prn01\\MFP-2OG') && !obj(st, 'h').accessories);
   // obsolete: retired and excluded
   await resolve('c2', 'obsolete', 'Retire');
   await stored(st => obj(st, 'c2').status === 'retired' && obj(st, 'c2').excluded);
@@ -77,8 +81,8 @@ try {
   await p.reload(); await until(p, async () => (await import('/js/01-core.js')).objs.length > 0);
   const where = await p.evaluate(async () => { const c = await import('/js/01-core.js');
     return { review: c.REVIEW.map(o => o.id).sort(), inv: c.objs.map(o => o.id).sort(), twins: [...c.objs, ...c.REVIEW].filter(o => c.twinOf(o)).map(o => o.id) }; });
-  assert.deepEqual(where.review, ['a2', 'e2', 'f2']);
-  assert.deepEqual(where.inv, ['a', 'b', 'b2', 'c', 'c2', 'd', 'd2', 'e', 'f', 'sv', 'sw']);
+  assert.deepEqual(where.review, ['a2', 'e2', 'f2', 'h2']);
+  assert.deepEqual(where.inv, ['a', 'b', 'b2', 'c', 'c2', 'd', 'd2', 'e', 'f', 'h', 'sv', 'sw']);
   assert.deepEqual(loadState(db).rels.map(r => r.id).sort(), ['p5', 'p6'], 'parallel links elsewhere are left alone by every merge');
   assert.deepEqual(where.twins, [], 'nothing left to resolve');
   await p.evaluate(async () => (await import('/js/02-views.js')).openObj('a'));
@@ -89,7 +93,7 @@ try {
   const s = loadState(db);
   const counts = mergeRecords(s, [{ name: 'nb-35.corp.example', serial: '', ip: '10.1.2.199', mac: '64:c9:01:00:00:35', ref: 'L35' }, { name: 'nb-43.corp.example', serial: '', ip: '10.1.2.198', ref: 'L43' }], new Date());
   assert.equal(counts.created, 0); assert.equal(counts.excluded, 2);
-  assert.equal(s.objs.length, 14);
+  assert.equal(s.objs.length, 16);
   // Back to review on a merged record takes it out of its device too, like Unmerge
   await p.evaluate(async () => (await import('/js/15-review.js')).reviewDo('restore', [(await import('/js/01-core.js')).byId('a2')]));
   await stored(st => !obj(st, 'a2').review.merged && !obj(st, 'a2').excluded && !obj(st, 'a').accessories);

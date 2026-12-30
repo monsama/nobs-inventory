@@ -122,6 +122,8 @@ function merge(pairs, how = ''){
       const nic = { name: 'Second record', ip: o.ip, ...(o.mac ? { mac: o.mac } : {}), merged: o.name };
       t.nics = [...(t.nics || []).filter(n => n.ip !== o.ip && n.merged !== o.name), nic];
     }
+    /* Print queues linked to it by hand are the device's now (a printer recorded twice). */
+    if (!dock && Array.isArray(o.queues) && o.queues.length) t.queues = [...new Set([...(Array.isArray(t.queues) ? t.queues : []), ...o.queues])].slice(0, 50);
     const filled = [];
     if (!dock) for (const k of ['serial', 'model', 'os', 'domain', 'mac', 'user']) if (o[k] && !t[k]){ t[k] = o[k]; filled.push(k); if (o.src && o.src[k]) (t.src ??= {})[k] = o.src[k]; }
     /* Only the relations moved here are checked: one that now links the device to itself, or one the device already has
