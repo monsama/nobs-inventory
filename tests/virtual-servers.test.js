@@ -171,3 +171,11 @@ test('Kind Virtual machine the type rules set once is taken off when they no lon
   assert.deepEqual(s.objs.map(o => o.kind || ''), ['', 'vm', 'vm', 'vm', 'vm'], 'only the one the rules set and no longer give; never by hand, a virtual model or a guest');
   assert.match(s.history.a[0].msg, /taken off/);
 });
+
+test('a device only in Active Directory loses a Virtual machine the type rules once set, at the next sync', async () => {
+  const { normalizeVirtual } = await import('../server/state.js');
+  const o = { id: 'n', type: 'pc', kind: 'vm', name: 'ACMENB-NNpy4Omo', status: 'active', feed: null, inAd: true };
+  const s = { objs: [o], rels: [], types: {}, history: { n: [{ t: '01.12.2026 10:00', msg: 'Kind set to Virtual machine (the type rules call it virtual: name ACMENB-NNpy4Omo)' }] } };
+  normalizeVirtual(s, { rules: true });
+  assert.equal(o.kind, undefined);
+});

@@ -18,7 +18,7 @@ import { recordSync, recordTest, runRecorded } from './sync-runs.js';
 import { checkIn, feedRequestOf, pushArrived, requestPush } from './feed-request.js';
 import { getAppSecret, setAppSecret, appSecretSetAt, dropAppSecret } from './app-secrets.js';
 import { HttpError } from './errors.js';
-import { resetPlan, resetFromSync, syncedDevice } from './reset-sync.js';
+import { resetPlan, resetFromSync, syncedDevice, syncType } from './reset-sync.js';
 
 /* Adds the directory and Lansweeper routes, all for admins but the push: the service account password and CA
    certificate (/api/ldap/password, /api/ldap/ca), the directory test and sync, the type rules applied again
@@ -108,15 +108,17 @@ export function registerSyncRoutes(app, ctx) {
      With ids: those of them change, after a backup. A type set by hand is never changed, nor a device that is not from
      Lansweeper or is retired. */
   /* Set by hand: marked so when changed on the device page, or an earlier change by a person is in its history. */
-  const retypes = s => s.objs.filter(o => o.feed && o.feed.sys === 'Lansweeper' && o.status !== 'retired' && !o.excluded && !o.detached && !o.review && o.type !== 'rack' && !typeSetByHand(s, o))
-    .map(o => ({ o, to: typeFor(s, o.feed.assetType, o.model, o.feed.role, o.name, o.feed.chassis) }))
+  /* Devices only in Active Directory or added from Graph take the type their sync gives them (as a reset from sync). */
+  const retypes = s => s.objs.filter(o => (o.feed ? o.feed.sys === 'Lansweeper' : (o.graph && o.graph.added) || o.inAd || o.ad) && o.status !== 'retired' && !o.excluded && !o.detached && !o.review && o.type !== 'rack' && !typeSetByHand(s, o))
+    .map(o => ({ o, to: o.feed ? typeFor(s, o.feed.assetType, o.model, o.feed.role, o.name, o.feed.chassis) : syncType(s, o) }))
+    .filter(x => x.to)
     .filter(x => x.to !== x.o.type && (KNOWN_TYPES.includes(x.to) || (s.types || {})[x.to]));
   app.post('/api/feed/retype', requireUser, requireAdmin, (req, res, next) => {
     try {
       const s = loadState(db);
       const list = retypes(s);
       const ids = Array.isArray(req.body && req.body.ids) ? new Set(req.body.ids.map(String)) : null;
-      if (!ids) return res.json({ changes: list.map(({ o, to }) => ({ id: o.id, code: o.code, name: o.name, model: o.model || '', assetType: o.feed.assetType || '', from: o.type, to })) });
+      if (!ids) return res.json({ changes: list.map(({ o, to }) => ({ id: o.id, code: o.code, name: o.name, model: o.model || '', assetType: (o.feed && o.feed.assetType) || (o.feed ? '' : o.graph && o.graph.added ? 'Entra & Intune' : 'Active Directory'), from: o.type, to })) });
       const pick = list.filter(x => ids.has(x.o.id));
       if (!pick.length) return res.json({ changed: 0 });
       autoBackup(db, 'before applying the type rules');

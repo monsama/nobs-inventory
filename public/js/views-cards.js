@@ -2,7 +2,7 @@
 import { openPorts } from './views-ports.js';
 import { respText } from './11-contacts.js';
 import { linkKind } from './links.js';
-import { HISTORY, stampTime, fold, registeredOnly, dirLocOf, vmsOn, GONE_FILTERS, goneFrom, typeText, REVIEW, addedTime, listCountShown, closeMoreOnPick, evEl, twinsOf, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, lastSeenOf, GRAPH_STALE_DAYS, DIR_TYPES, joinBadges, SYNC, scanOld, relIndex, rels, FIELD_LAYOUT, warrantyState, dayText, agoText, COMPLIANCE, isAttached, markHtml, TYPE_FIELDS, hasPorts, $, LOCS, STATUS, TYPES, byId, esc, filtered, objs, relsOf, st, syncChip, tico, used, noMatchHtml , notHiddenRetired, retiredLeftOut , listTotal } from './01-core.js';
+import { twinWhy, HISTORY, stampTime, fold, registeredOnly, dirLocOf, vmsOn, GONE_FILTERS, goneFrom, typeText, REVIEW, addedTime, listCountShown, closeMoreOnPick, evEl, twinsOf, scopePool, REVIEW_SRC, REVIEW_STALE_DAYS, twinOf, lastSeenOf, GRAPH_STALE_DAYS, DIR_TYPES, joinBadges, SYNC, scanOld, relIndex, rels, FIELD_LAYOUT, warrantyState, dayText, agoText, COMPLIANCE, isAttached, markHtml, TYPE_FIELDS, hasPorts, $, LOCS, STATUS, TYPES, byId, esc, filtered, objs, relsOf, st, syncChip, tico, used, noMatchHtml , notHiddenRetired, retiredLeftOut , listTotal } from './01-core.js';
 import { SERVER, render, view, viewSig } from './07-render.js';
 import { ensureHistory } from './server-load.js';
 import { newObjModal } from './05-new-object.js';
@@ -294,7 +294,7 @@ export const alsoIn = o => [o.review.src !== 'lansweeper' && o.feed && 'Lansweep
 /* On the row of a probable second record: which device it most likely is; a click opens Resolve (15-review.js). */
 /* On the row of the device itself: its probable second records, so it is seen from both sides. */
 const twinsChip = o => { const l = twinsOf(o); return html`<span class="chip rv-twin"${isAdmin() ? html` data-resolve="${l.map(x => x.id).join(',')}" role="button"` : ''} title="Most likely a second record of this device, e.g. from a docking station: ${l.map(x => x.name).join(', ')}.${isAdmin() ? ' Click to resolve.' : ''}">${l.length === 1 ? html`Also as ${l[0].name}` : `${l.length} possible duplicates`}</span>`; };
-const twinChip = o => html`<span class="chip rv-twin"${isAdmin() ? html` data-resolve="${o.id}" role="button"` : ''} title="Probably a second record of ${twinOf(o).name}: it has a DNS name and no serial number, as a docking station or USB network adapter leaves in Lansweeper.${isAdmin() ? ' Click to resolve it.' : ''}">Probably ${twinOf(o).name}</span>`;
+const twinChip = o => html`<span class="chip rv-twin"${isAdmin() ? html` data-resolve="${o.id}" role="button"` : ''} title="Probably a second record of ${twinOf(o).name}: ${twinWhy(o)}.${isAdmin() ? ' Click to resolve it.' : ''}">Probably ${twinOf(o).name}</span>`;
 /* Sort by, for the cards: [label, value of a card, direction it starts in]. Default keeps the list's own order (the
    inventory as kept; pending devices the most recently seen first). Cards without a value go last, either way. Kept per
    browser, like the other view choices here. */

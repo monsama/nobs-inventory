@@ -94,15 +94,17 @@ test('Apply to existing devices: a preview first, then only the ticked ones chan
       dev('4', 'NB-3', 'pc', 'Dell Latitude 5440', 'Windows'),
       dev('5', 'PC-HAND', 'pc', 'Dell Latitude 7440', 'Windows'),
       { id: '6', code: 'INV-6', name: 'NB-OWN', type: 'pc', model: 'Dell Latitude 5440', status: 'active', loc: '', ovr: {}, feed: null },
+      { id: '7', code: 'INV-7', name: 'ACMENB-NNpy4Omo', type: 'pc', os: 'Windows 11 Enterprise', status: 'active', loc: '', ovr: {}, feed: null, inAd: true },
     ], history: { 5: [{ t: '2026-10-01 10:00', msg: 'Type changed from Notebook to PC by Anna' }] } });
     const preview = (await srv.call('POST', '/api/feed/retype', { cookie: a.cookie, body: {} })).json.changes;
-    assert.deepEqual(preview.map(x => [x.name, x.from, x.to]), [['NB-1', 'pc', 'notebook'], ['CAM-1', 'other', 'camera'], ['NB-3', 'pc', 'notebook']],
-      'set by hand (marked, or in the history) and not from Lansweeper are left out');
+    assert.deepEqual(preview.map(x => [x.name, x.from, x.to]), [['NB-1', 'pc', 'notebook'], ['CAM-1', 'other', 'camera'], ['NB-3', 'pc', 'notebook'], ['ACMENB-NNpy4Omo', 'pc', 'notebook']],
+      'set by hand (marked, or in the history) and in no source are left out; one only in Active Directory is in, by its name');
+    assert.equal(preview.find(x => x.id === '7').assetType, 'Active Directory');
     assert.equal(loadState(srv.db).objs.find(o => o.id === '1').type, 'pc', 'the preview changes nothing');
     const done = (await srv.call('POST', '/api/feed/retype', { cookie: a.cookie, body: { ids: ['1', '2', '5'] } })).json;
     assert.equal(done.changed, 2, 'only ticked devices from the preview change; one set by hand does not');
     const after = loadState(srv.db);
-    assert.deepEqual(after.objs.map(o => [o.name, o.type]), [['NB-1', 'notebook'], ['CAM-1', 'camera'], ['NB-2', 'pc'], ['NB-3', 'pc'], ['PC-HAND', 'pc'], ['NB-OWN', 'pc']]);
+    assert.deepEqual(after.objs.map(o => [o.name, o.type]), [['NB-1', 'notebook'], ['CAM-1', 'camera'], ['NB-2', 'pc'], ['NB-3', 'pc'], ['PC-HAND', 'pc'], ['NB-OWN', 'pc'], ['ACMENB-NNpy4Omo', 'pc']]);
     assert.match(after.history['1'][0].msg, /^Type changed from pc to notebook by the type rules/);
     assert.ok(srv.db.prepare("SELECT 1 FROM backups WHERE reason = 'before applying the type rules'").get(), 'a backup first');
     // a change by the rules does not count as set by hand: the next preview may change it again

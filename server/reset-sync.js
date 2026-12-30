@@ -6,6 +6,7 @@ import { ORDER_FIELDS, SYNC_FIELD_LABEL, syncedValues } from '../public/js/sync-
 import { KNOWN_TYPES, normalizeVirtual } from './state.js';
 import { typeFor, stamp } from './feed.js';
 import { graphType } from './graph.js';
+import { adType } from './ldap-sync.js';
 
 /* Whether a device has a source to reset from: Lansweeper, Entra or Intune, or Active Directory. */
 export const syncedDevice = o => !!(o && (o.feed || o.graph || o.inAd || o.ad));
@@ -19,22 +20,26 @@ export function resetPlan(s, o) {
   for (const k of new Set(marked)) if (!out.some(x => x.k === k)) out.push({ k, label: SYNC_FIELD_LABEL[k] || k, from: o[k] ?? '', to: o[k] ?? '', src: '', unmark: true });
   /* Type and Kind from the device as the reset leaves it (its new model, system). */
   const next = { ...o, ...Object.fromEntries(out.filter(x => !x.unmark).map(x => [x.k, x.to])) };
-  const type = typeOf(s, next);
-  if (type && type !== o.type) out.push({ k: 'type', label: 'Type', from: o.type, to: type, src: o.feed ? 'ls' : 'graph' });
-  /* The Kind comes from Lansweeper's record (or a host that runs it): without one, no sync sets it, so it is kept. */
-  const T = type || o.type, rules = !!o.feed || hosted(s, o.id);
-  const kind = !['server', 'pc'].includes(T) ? '' : rules ? kindOf(s, { ...next, type: T }) : (o.kind || '');
+  const type = syncType(s, next);
+  if (type && type !== o.type) out.push({ k: 'type', label: 'Type', from: o.type, to: type, src: o.feed ? 'ls' : o.graph && o.graph.added ? 'graph' : 'ad' });
+  /* The Kind the rules give (from Lansweeper's record) or a host that runs it: a device just synced has no other. */
+  const T = type || o.type;
+  const kind = !['server', 'pc'].includes(T) ? '' : kindOf(s, { ...next, type: T });
   if (kind !== (o.kind || '')) out.push({ k: 'kind', label: 'Kind', from: o.kind || '', to: kind, src: 'rules' });
   return out;
 }
 
 /* The type the syncs give it: Lansweeper's record through the type rules, or for a device added from Graph its platform,
    model and name (a laptop by Intune's chassis is not kept on the device). '' when no source gives one. */
-function typeOf(s, o) {
+export function syncType(s, o) {
   if (o.type === 'rack') return '';
   let t = '';
   if (o.feed && o.feed.sys === 'Lansweeper') t = typeFor(s, o.feed.assetType, o.model, o.feed.role, o.name, o.feed.chassis);
   else if (o.graph && o.graph.added) t = graphType(s, { platform: /windows/i.test(o.os || '') ? 'Windows' : '', os: o.os, model: o.model, name: o.name, chassis: '' });
+  /* One added from Active Directory: its name and operating system, as when it was added. */
+  else if (o.inAd || o.ad) t = adType(s, { name: o.name, os: o.os });
+  /* Without Lansweeper, no rule matching says nothing: the type stays. */
+  if (!o.feed && t === 'other') t = '';
   /* The rules' "virtual" is a server or PC whose Kind says so (Windows' workstation role, or a PC already, is a PC). */
   if (t === 'vm') t = (o.feed && o.feed.role === 'workstation') || o.type === 'pc' ? 'pc' : 'server';
   /* Intune's laptop chassis made a device added from Graph a notebook; it is not kept, so a notebook stays one. */

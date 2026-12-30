@@ -683,7 +683,7 @@ export function normalizeVirtual(s, { rules = false } = {}) {
     if (rules && (o.type === 'server' || o.type === 'pc') && !o.kind && o.feed && virtualByRules(s, o)) {
       o.kind = 'vm'; n++;
       if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: new Date().toISOString(), msg: `Kind set to Virtual machine (the type rules call it virtual: ${[o.model && `model ${o.model}`, o.feed.assetType && `Lansweeper type ${o.feed.assetType}`, `name ${o.name || '-'}`].filter(Boolean).join(', ')})` });
-    } else if (rules && (o.type === 'server' || o.type === 'pc') && o.kind === 'vm' && o.feed && !o.kindHand && !guestOf(s, o.id)
+    } else if (rules && (o.type === 'server' || o.type === 'pc') && o.kind === 'vm' && !o.kindHand && !guestOf(s, o.id)
       && autoVm(s, o) && !virtualByRules(s, o)) {
       /* Kind Virtual machine the type rules set once, that they no longer give (Lansweeper now reports another model or
          type): taken off. Never one a person set, nor one a host runs. */

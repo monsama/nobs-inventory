@@ -3425,3 +3425,5 @@ table.grid.mini.logtbl{table-layout:fixed;width:100%;min-width:560px}
 /* A name without a second line is centred in the row as the other cells are, not in the two-line grid (whose half
    pixels put it a pixel above them). */
 .lst .lrow .c-name.has-desc.nodesc{display:flex;align-items:center;padding:0}
+/* Reset from sync: a preview, not rows to open; no hover. */
+table.grid.rs-tbl tbody tr:hover td{background:none}

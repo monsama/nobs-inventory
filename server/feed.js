@@ -550,6 +550,11 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
     const sameSerial = inUse(r.serial ? bySerial.get(lc(r.serial)) || [] : []);
     let found = (ref && byAsset.get(ref)) || one(sameSerial) || one(sameSerial.filter(o => lc(o.name) === lc(r.name))) || (!sameSerial.length ? one(sameName) : null);
     if (!found && (sameName.length > 1 || sameSerial.length > 1)) { counts.ambiguous = (counts.ambiguous || 0) + 1; continue; }
+    /* Another asset of exactly the name of a device here that has a serial number, itself without one: most likely the
+       same notebook, found again through a dock's or a USB network adapter (its model that adapter's maker). It is a
+       second record as one named by a DNS name is: never added straight away. Devices of one name without serial numbers
+       (access points of one kind) stay each their own. */
+    const nameTwin = !found && !r.serial && !ipName && r.name ? (byName.get(lc(r.name)) || []).find(o => o.status !== 'retired' && o.serial && !isPlaceholderSerial(o.serial)) || null : null;
     /* A record merged into a device as the same device (a reinstall or a new mainboard: its serial number or name changed)
        is that device: it is updated, so it does not go quiet. One merged as a docking station stays the dock's (below). */
     if (found && found.excluded && found.review && found.review.merged && !found.review.part) {
@@ -582,7 +587,8 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
     /* With "Merge second records" on, such a record is no device of its own: it is the docking station of the device it
        stands for, an attachment of it, and nothing waits in Pending devices. A device the sync leaves alone (excluded,
        detached) is not changed. */
-    const into = twin && !found && s.mergeTwins ? (byName.get(lc(r.name).split('.')[0]) || []).find(o => o.status !== 'retired' && !o.excluded && !o.detached) : null;
+    const into = !found && s.mergeTwins ? (twin ? (byName.get(lc(r.name).split('.')[0]) || []).find(o => o.status !== 'retired' && !o.excluded && !o.detached)
+      : nameTwin && !nameTwin.excluded && !nameTwin.detached ? nameTwin : null) : null;
     if (into) {
       /* The dock is an attachment of the device, kept by what stays the same: its MAC address (not its changing address). */
       const accs = into.accessories || [], had = accs.find(a => lc(a.seenAs) === lc(r.name));
@@ -600,7 +606,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
     }
     if (!found) {
       if (!r.name) continue;
-      const toReview = !!(ipOnly || twin || (!byHand && intakeOf(s, 'lansweeper') === 'review'));
+      const toReview = !!(ipOnly || twin || nameTwin || (!byHand && intakeOf(s, 'lansweeper') === 'review'));
       if (toReview) {
         waiting ??= s.objs.filter(o => o.review && !o.review.ignored).length;
         if (waiting >= REVIEW_MAX) { counts.reviewFull = (counts.reviewFull || 0) + 1; continue; }
