@@ -772,18 +772,29 @@ export function sourceText(o, k, src = sourceOf(o, k)){
    adapter. A record marked as no duplicate (notTwin) has none, unless marked asks for the one it was marked against.
    Retired devices count on neither side; the device may also still wait in Pending devices. The names are indexed
    once per task, so a list of thousands stays quick. */
-let twinIdx = null;
+/* A record of exactly the same name, with no serial number, beside one that has a serial number, is the same: Lansweeper
+   keeps a second asset of a notebook it found through a dock's network adapter (its model the adapter's maker). */
+let twinIdx = null, serialIdx = null;
 export function twinOf(o, { marked = false } = {}){
   /* A record already decided on (ignored or merged in Pending devices) is no open question. */
-  if (!o || (o.notTwin && !marked) || (o.review && o.review.ignored) || o.serial || o.status === 'retired' || !/^[^.\s]+\.[^.\s]+/.test(o.name || '') || /^\d{1,3}(\.\d{1,3}){3}$/.test(o.name)) return null;
+  if (!o || (o.notTwin && !marked) || (o.review && o.review.ignored) || o.serial || o.status === 'retired' || !o.name || /^\d{1,3}(\.\d{1,3}){3}$/.test(o.name)) return null;
   if (!twinIdx){
-    twinIdx = new Map();
-    for (const x of [...objs, ...REVIEW.filter(r => !r.review.ignored)]) if (x.status !== 'retired' && x.name && !twinIdx.has(String(x.name).toLowerCase())) twinIdx.set(String(x.name).toLowerCase(), x);
-    queueMicrotask(() => { twinIdx = null; });
+    twinIdx = new Map(); serialIdx = new Map();
+    for (const x of [...objs, ...REVIEW.filter(r => !r.review.ignored)]) if (x.status !== 'retired' && x.name) {
+      const k = String(x.name).toLowerCase();
+      if (!twinIdx.has(k)) twinIdx.set(k, x);
+      if (x.serial && !isPlaceholderSerial(x.serial) && !x.review && !serialIdx.has(k)) serialIdx.set(k, x);
+    }
+    queueMicrotask(() => { twinIdx = serialIdx = null; });
   }
-  const t = twinIdx.get(String(o.name).toLowerCase().split('.')[0]);
+  const name = String(o.name).toLowerCase();
+  const t = /^[^.\s]+\.[^.\s]+/.test(name) ? twinIdx.get(name.split('.')[0]) : serialIdx.get(name);
   return t && t.id !== o.id ? t : null;
 }
+/* How a twin was found, for the notes: 'dns' (named by a DNS name) or 'name' (the same name). */
+export const twinHow = o => /^[^.\s]+\.[^.\s]+/.test(String((o && o.name) || '')) ? 'dns' : 'name';
+export const twinWhy = o => twinHow(o) === 'dns' ? 'it has a DNS name and no serial number, as a docking station or USB network adapter leaves in Lansweeper'
+  : 'it has the same name and no serial number, as Lansweeper leaves when it finds a notebook again through a dock or USB network adapter';
 /* The other way round: the probable second records of a device (pc-nb35.corp.example for PC-NB35), in the inventory or
    still waiting in Pending devices. Indexed once per task, like twinOf. */
 let twinsIdx = null;

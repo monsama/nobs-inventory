@@ -89,7 +89,7 @@ function drawSide(){
      in Entra, and a Graph record that fits two devices here. Each is listed only when it has devices; the group only when
      one is. */
   const dups = /** @type {[string, string, string, (o: any) => boolean, boolean, () => boolean][]} */ ([
-    ['twins', 'By DNS name', 'Named by a DNS name, with no serial number, beside a device of that name: most likely a second record of it, e.g. from a docking station', o => !!twinOf(o), st.twins, () => LS_ON()],
+    ['twins', 'Second records', 'With no serial number, beside a device of the same name or named by its DNS name: most likely a second record of it, e.g. from a docking station', o => !!twinOf(o), st.twins, () => LS_ON()],
     ['duplicates', 'More than one in Entra', GRAPH_TIPS.duplicates, GRAPH_FILTERS.duplicates[2], st.intune === 'duplicates', () => SYNC.graph],
     ['ambiguous', 'Name or serial used twice', GRAPH_TIPS.ambiguous, GRAPH_FILTERS.ambiguous[2], st.intune === 'ambiguous', () => SYNC.graph],
   ]).map(([k, l, tip, f, sel, live]) => [k, l, tip, live() ? cntIn(k === 'twins' ? 'twins' : 'intune')(f) : 0, sel]).filter(([, , , n, on]) => n || on);
@@ -266,7 +266,7 @@ export function renderFilterBar(){
     st.where && ['where', '', 'Where are they?'],
     st.scanOld && ['scanOld', '', `Not scanned for ${scanSpan()}`],
     st.ipOnly && ['ipOnly', '', 'Named only by an IP address'],
-    st.twins && ['twins', 'Duplicates', 'by DNS name'],
+    st.twins && ['twins', 'Duplicates', 'second records'],
     st.scope === 'review' && st.rvKnown && ['rvKnown', '', 'In AD or Entra'],
     st.scope === 'review' && st.rvOld && ['rvOld', '', `Not seen for ${REVIEW_STALE_DAYS} days`],
     st.intune && GRAPH_FILTERS[st.intune] && ['intune', 'Entra / Intune', GRAPH_FILTERS[st.intune][0]],

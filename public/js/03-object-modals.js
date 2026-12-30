@@ -19,7 +19,7 @@ import { num, bindDeviceContracts, contractsOf, deviceContractsPanel } from './0
 import { handHtml, evEl, typeText, dayText, agoText, lastSeenOf, sourcesOf, rackUnits, $$, menuHtml, sourceMark, COSTS, PLANS, contactOf, restoreSnapshot, snapshot, toastUndo, FEED_EXTRA, FEED_EXTRA_HINT, SUBNETS, REVIEW } from './01-core.js';
 import { ipInt, subnetSpan } from './net.js';
 import { goneAllWith } from './gone.js';
-import { twinsOf, portRangeError, portValue, pickHand, twinOf, setByHand, joinBadges, DIR_TYPES, hiddenOf, lsLive, SCAN_ONLY, isAttached, MODELS, FIELD_LAYOUT, KIND_HINTS, patchPort, TYPE_FIELDS, VLANS, releaseRetiredPort, feedLinked, vlanLabel, hasPorts, used, registeredOnly, $, FIELD_LABEL, HISTORY, KINDS, LS_ON, STATUS, TYPES, byId, hist, now, objs, pathUp, pfxOf, portLabel, rels, relsOf, rid, st, tico, toast } from './01-core.js';
+import { twinWhy, twinsOf, portRangeError, portValue, pickHand, twinOf, setByHand, joinBadges, DIR_TYPES, hiddenOf, lsLive, SCAN_ONLY, isAttached, MODELS, FIELD_LAYOUT, KIND_HINTS, patchPort, TYPE_FIELDS, VLANS, releaseRetiredPort, feedLinked, vlanLabel, hasPorts, used, registeredOnly, $, FIELD_LABEL, HISTORY, KINDS, LS_ON, STATUS, TYPES, byId, hist, now, objs, pathUp, pfxOf, portLabel, rels, relsOf, rid, st, tico, toast } from './01-core.js';
 import { SERVER, coloursModal, queueServerSave, render, renderStatus, view } from './07-render.js';
 import { showOnPlan } from './20-plans.js';
 import { applyRole, openSettings, pickLocTexts, RACKABLE, ensureUser, isAdmin, personById, checkAddress, rackCheck, rackFields, rackLocFollow, rackTopUsed, who } from './04-settings.js';
@@ -168,13 +168,13 @@ function twinBanner(o){
   const tw = twinOf(o);
   /* The device itself says so too: its probable second records, to open or resolve from here. */
   const tws = twinsOf(o);
-  if (!tw && tws.length) return html`<div class="rv-banner warn"><span>${tws.length === 1 ? html`<b>${tws[0].name}</b> is most likely a second record of this device` : html`${tws.length} records are most likely second records of this device: ${tws.map((x, i) => html`${i ? ', ' : ''}<b>${x.name}</b>`)}`}${tws.some(x => x.review) ? ' (pending)' : ''}: it has a DNS name and no serial number, as a docking station or USB network adapter leaves in Lansweeper.</span>${tws.length === 1 ? html`<button type="button" id="twOpen">Open ${tws[0].name}</button>` : ''}${isAdmin() ? html`<button type="button" id="twResolve" class="primary">Resolve…</button>` : ''}</div>`;
+  if (!tw && tws.length) return html`<div class="rv-banner warn"><span>${tws.length === 1 ? html`<b>${tws[0].name}</b> is most likely a second record of this device` : html`${tws.length} records are most likely second records of this device: ${tws.map((x, i) => html`${i ? ', ' : ''}<b>${x.name}</b>`)}`}${tws.some(x => x.review) ? ' (pending)' : ''}: ${twinWhy(tws[0])}.</span>${tws.length === 1 ? html`<button type="button" id="twOpen">Open ${tws[0].name}</button>` : ''}${isAdmin() ? html`<button type="button" id="twResolve" class="primary">Resolve…</button>` : ''}</div>`;
   if (!tw){
     const was = o.notTwin && twinOf(o, { marked: true });
     return was ? html`<div class="rv-banner"><span>Marked as not a duplicate of <b>${was.name}</b>.</span>${isAdmin() ? html`<button type="button" id="twAgain">Check again</button>` : ''}</div>` : '';
   }
   const can = isAdmin() && !o.review && mergeTarget(o) === tw;
-  return html`<div class="rv-banner warn"><span>Probably a second record of <b>${tw.name}</b>${tw.review ? ' (pending)' : ''}: it has a DNS name and no serial number, as a docking station or USB network adapter leaves in Lansweeper.</span><button type="button" id="twOpen">Open ${tw.name}</button>${isAdmin() ? html`<button type="button" id="twResolve">Resolve…</button>` : ''}${can ? html`<button type="button" id="twMerge" class="primary" title="Adds it to the attachments of ${tw.name} as its docking station (by its MAC address); this record is kept as ignored, so no sync brings it back">Merge into ${tw.name}</button>` : ''}</div>`;
+  return html`<div class="rv-banner warn"><span>Probably a second record of <b>${tw.name}</b>${tw.review ? ' (pending)' : ''}: ${twinWhy(o)}.</span><button type="button" id="twOpen">Open ${tw.name}</button>${isAdmin() ? html`<button type="button" id="twResolve">Resolve…</button>` : ''}${can ? html`<button type="button" id="twMerge" class="primary" title="Adds it to the attachments of ${tw.name} as its docking station (by its MAC address); this record is kept as ignored, so no sync brings it back">Merge into ${tw.name}</button>` : ''}</div>`;
 }
 /* The Delete dialog. A device the feed still sends is offered Retire and exclude as well, since deleting it only brings
    it back as a new device with the next push. */
