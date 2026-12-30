@@ -40,7 +40,7 @@ test('reset from sync: a virtual model stays a virtual machine, one a host runs 
   assert.equal(syncedDevice({ id: 'x', feed: null, graph: { id: 'g' } }), true);
 });
 
-test('reset from sync: a notebook from Intune stays one; a Kind no source gives is kept; the history is dated as elsewhere and lets the rules change type and Kind later', async () => {
+test('reset from sync: a notebook from Intune stays one; a Kind no source gives goes; the history is dated as elsewhere and lets the rules change type and Kind later', async () => {
   const { typeSetByHand } = await import('../server/feed.js');
   const s = base();
   const g = { id: 'g', type: 'notebook', name: 'ACMENB-ljEFsMk9', status: 'active', feed: null, graph: { id: 'x', added: true }, os: 'Windows 11', model: 'HP EliteBook X', vals: {}, src: {} };
@@ -50,13 +50,24 @@ test('reset from sync: a notebook from Intune stays one; a Kind no source gives 
   s.history.l = [{ t: '01.12.2026 10:00', msg: 'Type changed from pc to other by Anna' }];
   assert.ok(typeSetByHand(s, l));
   assert.deepEqual(resetPlan(s, g).filter(x => x.k === 'type'), []);
-  assert.deepEqual(resetPlan(s, a).filter(x => x.k === 'kind'), []);
+  assert.deepEqual(resetPlan(s, a).map(x => x.k), ['kind'], 'no rule for its name: the type stays');
   resetFromSync(s, a, 'Anna'); resetFromSync(s, l, 'Anna');
-  assert.deepEqual([a.kind, a.kindHand], ['host', undefined]);
+  assert.deepEqual([a.type, a.kind, a.kindHand], ['server', undefined, undefined]);
   assert.equal(typeSetByHand(s, l), false, 'the reset gives the type back to the rules');
   assert.equal(l.kind, 'vm');
   assert.match(s.history.l[0].msg, /^Kind set to Virtual machine \(the type rules/);
   assert.match(s.history.l[1].msg, /^Reset from sync by Anna: .*virtual machine/);
   assert.doesNotMatch(s.history.l[1].msg, /\bKind\b/);
   assert.match(s.history.l[1].t, /^\d\d\.\d\d\.\d{4} \d\d:\d\d$/);
+});
+
+test('reset from sync: a notebook known only to Active Directory, left as a virtual PC, becomes a notebook by its name', () => {
+  const s = base();
+  const o = { id: 'n', code: 'INV-9', type: 'pc', kind: 'vm', name: 'ACMENB-NNpy4Omo', status: 'active', feed: null, inAd: true, os: 'Windows 11 Enterprise', domain: 'corp.example',
+    src: { domain: 'hand', os: 'ad' }, vals: { domain: { ad: ['corp.example', d] }, os: { ad: ['Windows 11 Enterprise', d] } } };
+  s.objs = [o];
+  const plan = resetPlan(s, o);
+  assert.deepEqual(plan.map(x => [x.k, x.to, x.src]), [['domain', 'corp.example', 'ad'], ['type', 'notebook', 'ad'], ['kind', '', 'rules']]);
+  resetFromSync(s, o, 'Anna');
+  assert.deepEqual([o.type, o.kind, o.src.domain], ['notebook', undefined, 'ad']);
 });

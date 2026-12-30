@@ -181,10 +181,10 @@ async function retypeModal(){
   const list = j.changes || [];
   const label = t => TYPES[t] ? TYPES[t].label : t;
   modal(html`<div class="mh">Apply the type rules to existing devices</div>
-    <div class="mb">${list.length ? html`<p class="note">${list.length} ${list.length === 1 ? 'device from Lansweeper gets' : 'devices from Lansweeper get'} another type by the rules. Untick the ones to leave as they are. A type set by hand is never changed, and each change is in the device's history.</p>
-      <div style="overflow:auto;max-height:52vh"><table class="grid mini" style="min-width:680px"><thead><tr><th><input type="checkbox" id="rtAll" checked aria-label="All"></th><th>Device</th><th>Lansweeper type</th><th>Model</th><th>Now</th><th>Becomes</th></tr></thead><tbody>
+    <div class="mb">${list.length ? html`<p class="note">${list.length} ${list.length === 1 ? 'device gets' : 'devices get'} another type by the rules (from Lansweeper, or only in Active Directory or Entra & Intune). Untick the ones to leave as they are. A type set by hand is never changed, and each change is in the device's history.</p>
+      <div style="overflow:auto;max-height:52vh"><table class="grid mini" style="min-width:680px"><thead><tr><th><input type="checkbox" id="rtAll" checked aria-label="All"></th><th>Device</th><th>Lansweeper type or source</th><th>Model</th><th>Now</th><th>Becomes</th></tr></thead><tbody>
       ${list.map(x => html`<tr><td><input type="checkbox" data-rt="${x.id}" checked aria-label="Change ${x.name}"></td><td><b>${x.name}</b> <span class="code">${x.code}</span></td><td>${x.assetType}</td><td>${x.model}</td><td>${label(x.from)}</td><td><b>${label(x.to)}</b></td></tr>`)}
-      </tbody></table></div>` : html`<p class="note">Every device from Lansweeper already has the type the rules give it.</p>`}</div>
+      </tbody></table></div>` : html`<p class="note">Every synced device already has the type the rules give it.</p>`}</div>
     <div class="mf"><button id="rtCancel">${list.length ? 'Cancel' : 'Close'}</button>${list.length > 0 && html`<button id="rtOk" class="primary">Change ${list.length} ${list.length === 1 ? 'device' : 'devices'}</button>`}</div>`, 'wide');
   $('#rtCancel').onclick = closeModal;
   if (!list.length) return;
