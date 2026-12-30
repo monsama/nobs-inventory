@@ -33,42 +33,75 @@ export function diffSoftware(prev, next) {
   return { added, removed, updated };
 }
 
-/* The history line for a diff, or '' when nothing changed. */
+/* The history line for a diff, or '' when nothing changed. As the syncs' other lines: the source first. */
 export function changeLine(src, d) {
   const parts = [];
   if (d.added.length) parts.push(`installed ${names(d.added.map(shown))}`);
   if (d.removed.length) parts.push(`removed ${names(d.removed.map(shown))}`);
-  if (d.updated.length) parts.push(d.updated.length === 1 ? `updated ${d.updated[0].name} ${d.updated[0].from || '?'} → ${d.updated[0].to || '?'}` : `${d.updated.length} updated`);
-  return parts.length ? `Software (${SRC_LABEL[src] || src}): ${parts.join(' · ')}` : '';
+  if (d.updated.length) parts.push(d.updated.length === 1 ? `updated ${d.updated[0].name} ${d.updated[0].from || '?'} → ${d.updated[0].to || '?'}` : `updated ${names(d.updated.map(u => u.name))}`);
+  return parts.length ? `${SRC_LABEL[src] || src}: software ${parts.join(' · ')}` : '';
 }
+/* A software line of a sync, as changeLine writes it (and the first wording, "Software (Lansweeper): …"). */
+export const isSoftwareLine = msg => /^(?:(?:Lansweeper|Intune): software |Software \((?:Lansweeper|Intune)\): |Software now from )/.test(String(msg || ''));
+/* Software lines kept per device: the newest; older ones go first, so they never push out the rest of its history. */
+export const SOFTWARE_LINES_KEEP = 50;
 
 /* Puts a source's new packages (fresh: [{name, version}]) on device o as its software of that source, keeping software
    of other sources the caller keeps (kept), dating each package and noting the change in the history. Returns whether
-   the software changed. at: the history's time stamp; now: the day packages are dated. */
+   the device changed. at: the history's time stamp; now: the day packages are dated. */
 export function putSoftware(s, o, src, fresh, kept, at, now = new Date()) {
   const day = dayOf(now);
   const prev = (o.software || []).filter(p => p && p.src === src);
-  const base = o.swBase && o.swBase.src === src ? o.swBase : null;
+  /* A source that sends no packages for a device that has some is a scan that did not get them: nothing changes, so
+     one failed scan neither notes everything removed and installed again nor loses the days. */
+  if (!fresh.length && prev.length) return false;
+  let base = o.swBase && o.swBase.src === src ? o.swBase : null;
+  const switched = !base && o.swBase && o.swBase.src && o.swBase.src !== src && (o.software || []).some(p => p && p.src === o.swBase.src);
+  /* Software of this source from before days were kept: it starts today, and today's changes are noted. */
+  const upgraded = !base && !switched && prev.length > 0;
+  const startDay = base ? base.at : day;
+  const lines = [];
+  let added = new Set();
+  if (base || upgraded) {
+    const d = diffSoftware(prev, fresh);
+    /* A package removed by hand since the last sync that the source still reports was never gone: no "installed". */
+    const byHand = handRemoved(s, o);
+    d.added = d.added.filter(p => !byHand.has(key(p)));
+    added = new Set(d.added);
+    const line = changeLine(src, d);
+    if (line) lines.push(line);
+  } else if (switched && fresh.length) {
+    lines.push(`Software now from ${SRC_LABEL[src] || src} (${fresh.length} ${fresh.length === 1 ? 'package' : 'packages'}), no longer from ${SRC_LABEL[o.swBase.src] || o.swBase.src}`);
+  }
   /* The day each name was first seen: the earliest of its packages before, so an update keeps it. */
   const since = new Map();
-  for (const p of prev) { const k = key(p), d = p.since || (base && base.at) || ''; if (d && (!since.has(k) || d < since.get(k))) since.set(k, d); }
+  if (base) for (const p of prev) { const k = key(p), d = p.since || base.at; if (!since.has(k) || d < since.get(k)) since.set(k, d); }
   /* Only a package that came after the first list carries its day: the rest are dated by swBase, kept once per device
      (thousands of devices with a hundred packages each stay small). */
-  const startDay = base ? base.at : day;
-  const pkgs = fresh.map(p => { const d = base ? (since.get(key(p)) || day) : day; return d && d !== startDay ? { name: p.name, version: p.version, src, since: d } : { name: p.name, version: p.version, src }; });
+  const pkgs = fresh.map(p => {
+    const d = added.has(p) ? day : base ? (since.get(key(p)) || day) : startDay;
+    return d !== startDay || added.has(p) ? { name: p.name, version: p.version, src, since: d } : { name: p.name, version: p.version, src };
+  });
   const next = [...kept, ...pkgs];
-  if (JSON.stringify(next) === JSON.stringify(o.software || [])) return false;
-  const h = ((s.history ??= {})[o.id] ??= []);
-  if (!base) {
-    /* Where the list starts. A switch from the other source says so, once; a first list (or software from before
-       dates were kept) says nothing. */
-    const had = o.swBase && o.swBase.src && o.swBase.src !== src && (o.software || []).some(p => p && p.src === o.swBase.src);
-    if (had && fresh.length) h.unshift({ t: at, msg: `Software now from ${SRC_LABEL[src] || src} (${fresh.length} ${fresh.length === 1 ? 'package' : 'packages'}), no longer from ${SRC_LABEL[o.swBase.src] || o.swBase.src}` });
-    if (fresh.length) o.swBase = { src, at: day };
-  } else {
-    const line = changeLine(src, diffSoftware(prev, fresh));
-    if (line) h.unshift({ t: at, msg: line });
+  const newBase = fresh.length && !base ? { src, at: day } : null;
+  if (JSON.stringify(next) === JSON.stringify(o.software || []) && !newBase) return false;
+  if (newBase) o.swBase = newBase;
+  if (lines.length) {
+    const h = ((s.history ??= {})[o.id] ??= []);
+    for (const msg of lines) h.unshift({ t: at, msg });
+    let n = 0;
+    for (let i = 0; i < h.length; i++) if (isSoftwareLine(h[i] && h[i].msg) && ++n > SOFTWARE_LINES_KEEP) h.splice(i--, 1);
   }
   if (next.length) o.software = next; else delete o.software;
   return true;
+}
+/* The names removed by hand on the device page since the source's last software line. */
+function handRemoved(s, o) {
+  const out = new Set();
+  for (const h of (s.history || {})[o.id] || []) {
+    const msg = (h && h.msg) || '';
+    if (isSoftwareLine(msg)) break;
+    const m = /^Software removed: (.+)$/.exec(msg); if (m) out.add(m[1].trim().toLowerCase());
+  }
+  return out;
 }
