@@ -191,6 +191,36 @@ export function registerStateRoutes(app, ctx) {
     } catch (e) { next(e); }
   });
 
+  /* Software → Recent changes: what the syncs installed, removed and updated on the devices the person may see in the last
+     days (1 to 365, 30 when not said), newest first, from the software lines of the devices' history (their whole lists,
+     history-entry sw). At most 5000 rows; more says so. */
+  app.get('/api/software/changes', requireUser, (req, res, next) => {
+    try {
+      const days = Math.min(365, Math.max(1, parseInt(String(req.query.days || '30'), 10) || 30));
+      const time = t => { const m = /^(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2})$/.exec(t || ''); return m ? new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]).getTime() : 0; };
+      const from = Date.now() - days * 864e5, sc = scopeOf(req.user), rows = [], MAX = 5000, READ = 50000;
+      const objOf = db.prepare("SELECT data FROM docs WHERE kind = 'object' AND id = ?");
+      let more = false;
+      for (const row of db.prepare("SELECT id, data FROM docs WHERE kind = 'history'").all()) {
+        if (!row.data.includes('"sw":')) continue;
+        const hits = JSON.parse(row.data).filter(e => e && e.sw && typeof e.sw === 'object' && time(e.t) >= from);
+        if (!hits.length) continue;
+        const r = objOf.get(row.id), o = r && JSON.parse(r.data);
+        if (!o || !inScope(o, sc)) continue;
+        const dev = { id: row.id, dev: String(o.name || ''), code: String(o.code || ''), type: String(o.type || ''), retired: o.status === 'retired' };
+        for (const e of hits) {
+          const src = /^Intune: /.test(e.msg || '') ? 'Intune' : 'Lansweeper', at = time(e.t);
+          const put = (kind, list, fn) => { for (const x of Array.isArray(list) ? list : []) { if (rows.length >= READ) { more = true; return; } if (Array.isArray(x)) rows.push({ ...dev, t: e.t, at, src, kind, ...fn(x) }); } };
+          put('installed', e.sw.a, ([name, ver]) => ({ name: String(name || ''), ver: String(ver || '') }));
+          put('removed', e.sw.r, ([name, ver]) => ({ name: String(name || ''), ver: String(ver || '') }));
+          put('updated', e.sw.u, ([name, was, ver]) => ({ name: String(name || ''), from: String(was || ''), ver: String(ver || '') }));
+        }
+      }
+      rows.sort((a, b) => b.at - a.at || a.dev.localeCompare(b.dev) || a.name.localeCompare(b.name));
+      res.set('Cache-Control', 'no-store').json({ days, rows: rows.slice(0, MAX).map(({ at, ...x }) => x), more: more || rows.length > MAX });
+    } catch (e) { next(e); }
+  });
+
   /* One device's software, for its page (a page that loaded the inventory without software reads it only here). */
   app.get('/api/software/:id', requireUser, (req, res, next) => {
     try {
