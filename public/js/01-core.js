@@ -1,4 +1,5 @@
 import { pad2, stamp, stampTime } from './dates.js';
+import { TWIN_COMPUTERS, sameNameTwin } from './name-twin.js';
 import { isPlaceholderSerial } from './serials.js';
 import { goneAllWith, sourcesOfWith } from './gone.js';
 import { html } from './html.js';
@@ -775,26 +776,34 @@ export function sourceText(o, k, src = sourceOf(o, k)){
 /* A record of exactly the same name, with no serial number, beside one that has a serial number, is the same: Lansweeper
    keeps a second asset of a notebook it found through a dock's network adapter (its model the adapter's maker). */
 let twinIdx = null, serialIdx = null;
+let nameN = null;
 export function twinOf(o, { marked = false } = {}){
   /* A record already decided on (ignored or merged in Pending devices) is no open question. */
   if (!o || (o.notTwin && !marked) || (o.review && o.review.ignored) || o.serial || o.status === 'retired' || !o.name || /^\d{1,3}(\.\d{1,3}){3}$/.test(o.name)) return null;
   if (!twinIdx){
-    twinIdx = new Map(); serialIdx = new Map();
+    twinIdx = new Map(); serialIdx = new Map(); nameN = new Map();
     for (const x of [...objs, ...REVIEW.filter(r => !r.review.ignored)]) if (x.status !== 'retired' && x.name) {
       const k = String(x.name).toLowerCase();
+      nameN.set(k, (nameN.get(k) || 0) + 1);
       if (!twinIdx.has(k)) twinIdx.set(k, x);
       if (x.serial && !isPlaceholderSerial(x.serial) && !x.review && !serialIdx.has(k)) serialIdx.set(k, x);
     }
-    queueMicrotask(() => { twinIdx = serialIdx = null; });
+    queueMicrotask(() => { twinIdx = serialIdx = nameN = null; });
   }
   const name = String(o.name).toLowerCase();
-  const t = /^[^.\s]+\.[^.\s]+/.test(name) ? twinIdx.get(name.split('.')[0]) : serialIdx.get(name);
-  return t && t.id !== o.id ? t : null;
+  if (/^[^.\s]+\.[^.\s]+/.test(name)) { const t = twinIdx.get(name.split('.')[0]); return t && t.id !== o.id ? t : null; }
+  const t = serialIdx.get(name);
+  return t && t.id !== o.id && sameNameTwin(o, t, nameN.get(name) || 0) ? t : null;
 }
 /* How a twin was found, for the notes: 'dns' (named by a DNS name) or 'name' (the same name). */
 export const twinHow = o => /^[^.\s]+\.[^.\s]+/.test(String((o && o.name) || '')) ? 'dns' : 'name';
-export const twinWhy = o => twinHow(o) === 'dns' ? 'it has a DNS name and no serial number, as a docking station or USB network adapter leaves in Lansweeper'
-  : 'it has the same name and no serial number, as Lansweeper leaves when it finds a notebook again through a dock or USB network adapter';
+export const twinWhy = o => {
+  if (twinHow(o) === 'dns') return 'it has a DNS name and no serial number, as a docking station or USB network adapter leaves in Lansweeper';
+  const t = twinOf(o, { marked: true });
+  if (!t || TWIN_COMPUTERS.includes(t.type)) return 'it has the same name and no serial number, as Lansweeper leaves when it finds a notebook again through a dock or USB network adapter';
+  const same = [o.ip && o.ip === t.ip ? 'IP address' : '', o.mac && String(o.mac).toLowerCase() === String(t.mac || '').toLowerCase() ? 'MAC address' : ''].filter(Boolean);
+  return `it has the same name${same.length ? ` and ${same.join(' and ')}` : ''} and no serial number: most likely the same device, recorded twice`;
+};
 /* The other way round: the probable second records of a device (pc-nb35.corp.example for PC-NB35), in the inventory or
    still waiting in Pending devices. Indexed once per task, like twinOf. */
 let twinsIdx = null;

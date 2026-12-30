@@ -17,6 +17,7 @@ import { loginCore, mergeSamePeople } from '../public/js/people-match.js';
 import { lsWrites, mappedRoom, markSource, noteValue, pickOf, priceOf } from './fill.js';
 import { parseCsv } from '../public/js/csv.js';
 import { printerDevice, printerIndex, realPrinters } from '../public/js/printers.js';
+import { TWIN_COMPUTERS, sameNameTwin } from '../public/js/name-twin.js';
 export { parseCsv };
 import { ipLocationOf, prefixOf, roomForIpLocation, suggestNets } from './lsnet.js';
 import { typeByRules, isServerModel } from '../public/js/type-rules.js';
@@ -493,6 +494,8 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
      values in turn. superseded holds the asset ids left alone in this push. */
   const superseded = new Set();
   const pushRefs = new Set(records.map(r => r && r.ref != null ? String(r.ref).trim() : '').filter(Boolean));
+  /* How many records of this push carry each name: a name many share is a model's, never a second record (name-twin.js). */
+  const pushNames = new Map(); for (const r of records) if (r && r.name) { const k = String(r.name).trim().toLowerCase(); pushNames.set(k, [...(pushNames.get(k) || []), r.ref != null ? String(r.ref).trim() : '']); }
   {
     const refOf = r => r && r.ref != null ? String(r.ref).trim() : '';
     const scanOf = new Map(records.map(r => [refOf(r), dayOf(r && r.scanned) || ''])).set('', '');
@@ -554,7 +557,14 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
        same notebook, found again through a dock's or a USB network adapter (its model that adapter's maker). It is a
        second record as one named by a DNS name is: never added straight away. Devices of one name without serial numbers
        (access points of one kind) stay each their own. */
-    const nameTwin = !found && !r.serial && !ipName && r.name ? (byName.get(lc(r.name)) || []).find(o => o.status !== 'retired' && o.serial && !isPlaceholderSerial(o.serial)) || null : null;
+    const nameTwin = !found && !r.serial && !ipName && r.name ? (() => {
+      const live = (byName.get(lc(r.name)) || []).filter(o => o.status !== 'retired');
+      const d = live.find(o => o.serial && !isPlaceholderSerial(o.serial));
+      /* The devices of this name: those here, and those of the push that are none of them (by asset id). */
+      const refs = new Set(live.map(o => o.feed && o.feed.ref != null ? String(o.feed.ref).trim() : '').filter(Boolean));
+      const more = (pushNames.get(String(r.name).trim().toLowerCase()) || ['']).filter(k => !k || !refs.has(k)).length;
+      return d && sameNameTwin(r, d, live.length + more) ? d : null;
+    })() : null;
     /* A record merged into a device as the same device (a reinstall or a new mainboard: its serial number or name changed)
        is that device: it is updated, so it does not go quiet. One merged as a docking station stays the dock's (below). */
     if (found && found.excluded && found.review && found.review.merged && !found.review.part) {
@@ -588,7 +598,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
        stands for, an attachment of it, and nothing waits in Pending devices. A device the sync leaves alone (excluded,
        detached) is not changed. */
     const into = !found && s.mergeTwins ? (twin ? (byName.get(lc(r.name).split('.')[0]) || []).find(o => o.status !== 'retired' && !o.excluded && !o.detached)
-      : nameTwin && !nameTwin.excluded && !nameTwin.detached ? nameTwin : null) : null;
+      : nameTwin && !nameTwin.excluded && !nameTwin.detached && TWIN_COMPUTERS.includes(nameTwin.type) ? nameTwin : null) : null;
     if (into) {
       /* The dock is an attachment of the device, kept by what stays the same: its MAC address (not its changing address). */
       const accs = into.accessories || [], had = accs.find(a => lc(a.seenAs) === lc(r.name));

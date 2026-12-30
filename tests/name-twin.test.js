@@ -33,3 +33,25 @@ test('access points of one name without serial numbers are still each added', ()
   mergeRecords(s, recordsFromJson([ap(0), ap(1), ap(2)]), now, []);
   assert.equal(s.objs.filter(o => !o.review).length, 3);
 });
+
+test('a model name, a name many share, or another MAC address on a printer is no second record; a printer is never made a dock', async () => {
+  const { sameNameTwin } = await import('../public/js/name-twin.js');
+  const prn = { type: 'printer', name: 'MFP14206544', serial: 'X1', mac: '00:11:22:33:44:55' };
+  assert.equal(sameNameTwin({ name: 'MFP14206544' }, prn, 2), true);
+  assert.equal(sameNameTwin({ name: 'MFP14206544', mac: '00-11-22-33-44-55' }, prn, 2), true, 'the same MAC');
+  assert.equal(sameNameTwin({ name: 'MFP14206544', mac: '00:11:22:33:44:66' }, prn, 2), false, 'another MAC: another printer');
+  assert.equal(sameNameTwin({ name: 'ACMENB29', mac: '80:3f:5d:08:09:11' }, { type: 'notebook', name: 'ACMENB29', mac: 'aa:bb:cc:dd:ee:ff' }, 2), true, 'a dock has its own MAC');
+  assert.equal(sameNameTwin({ name: 'Instant On - Hewlett Packard Enterprise' }, { type: 'accesspoint', serial: 'S' }, 2), false, 'a model name');
+  assert.equal(sameNameTwin({ name: 'AP-EG' }, { type: 'accesspoint', serial: 'S' }, 3), false, 'a name three share');
+  // access points of one model name, one with a serial number: the others are each added
+  const ap = (i, serial) => ({ name: 'Instant On', ref: String(30 + i), assetType: 'Wireless', ...(serial ? { serial } : {}) });
+  const s = base([]);
+  mergeRecords(s, recordsFromJson([ap(0, 'CN123'), ap(1), ap(2)]), now, []);
+  assert.equal(s.objs.filter(o => !o.review).length, 3, 'none waits as a second record');
+  // with Merge second records on, a printer's second record waits in Pending, it is never a dock
+  const p0 = { id: 'p', code: 'INV-2', type: 'printer', name: 'MFP14206544', serial: 'X1', status: 'active', loc: '', ovr: {}, feed: { sys: 'Lansweeper', ref: '40' } };
+  const s2 = base([p0], { mergeTwins: true });
+  mergeRecords(s2, recordsFromJson([{ name: 'MFP14206544', ref: '40', serial: 'X1', assetType: 'Printer' }, { name: 'MFP14206544', ref: '41', assetType: 'Printer', ip: '172.21.108.27' }]), now, []);
+  assert.equal(s2.objs[0].accessories, undefined, 'no dock on a printer');
+  assert.ok(s2.objs.find(o => o.id !== 'p').review, 'it waits');
+});
