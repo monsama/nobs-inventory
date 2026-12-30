@@ -43,7 +43,7 @@ export function bindSoftware(o){
   /* A package's name opens Software with that package unfolded: every device it is installed on, with its version. */
   $('#view').querySelectorAll('[data-swgo]').forEach(b => b.onclick = () => {
     const name = /** @type {HTMLElement} */ (b).dataset.swgo;
-    st.swOpen = [...new Set([...(st.swOpen || []), name])]; st.swFocus = name; st.tab = 'sw'; render(false);
+    st.swOpen = [...new Set([...(st.swOpen || []), name])]; st.swFocus = name; st.swMode = 'pkgs'; st.tab = 'sw'; render(false);
   });
   $('#view').querySelectorAll('[data-swdel]').forEach(b => b.onclick = () => {
     const p = o.software.splice(+b.dataset.swdel, 1)[0]; hist(o, now(), 'Software removed: ' + p.name); forgetPackages(); render();

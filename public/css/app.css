@@ -3428,10 +3428,14 @@ table.grid.mini.logtbl{table-layout:fixed;width:100%;min-width:560px}
 /* Reset from sync: a preview, not rows to open; no hover. */
 table.grid.rs-tbl tbody tr:hover td{background:none}
 /* Software → Recent changes */
-.swc-per{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 table.grid.swc td.swc-t,table.grid.swc th.swc-t{white-space:nowrap;width:1%}
 table.grid.swc td.swc-k{width:1%}
 table.grid.swc .swc-src{width:1%;white-space:nowrap}
 .sw-page>.gridwrap.swc-wrap{margin:12px 12px 0}
 .sw-page>.swc-foot{margin:0 14px 12px}
-@media (max-width:760px){.swc-kinds,table.grid.swc .swc-src{display:none}}
+.swc-kinds>button[aria-disabled="true"]{cursor:default}
+.swc-kinds>button.on::before{content:"✓ ";font-weight:600}
+@media (max-width:760px){table.grid.swc .swc-src,table.grid.swc .swc-type{display:none}}
+@media (max-width:560px){table.grid.swc td{white-space:normal}table.grid.swc td.swc-t{white-space:nowrap}}
+#toolbar:has(#swcDays) > .vsearch{flex:0 1 200px;min-width:140px}
+@media (max-width:760px){#toolbar:has(#swcDays) > .vsearch{flex:1 1 100%}}

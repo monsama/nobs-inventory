@@ -49,7 +49,7 @@ const ELSEWHERE = [
   ['Switch light / dark', 'The sun and moon button, top right', 'dark light theme mode night colours', async () => {
     (await import('./19-modal.js')).closeModal(); const t = document.getElementById('themeBtn'); if (t) t.click(); }],
   ['Software licences', 'Contracts & software → Software', 'licence licences license seats software', async () => {
-    (await import('./19-modal.js')).closeModal(); st.tab = 'sw'; (await import('./07-render.js')).view(); }, 'sw'],
+    (await import('./19-modal.js')).closeModal(); st.tab = 'sw'; st.swMode = 'pkgs'; (await import('./07-render.js')).view(); }, 'sw'],
   ['Change password', 'Your account (your name, top right)', 'password change my account', async () => {
     (await import('./19-modal.js')).closeModal(); (await import('./signin.js')).accountModal();
     requestAnimationFrame(() => { const c = /** @type {HTMLElement | null} */ (document.getElementById('acCur')); if (c) c.focus(); }); }],

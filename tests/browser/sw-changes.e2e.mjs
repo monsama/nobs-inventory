@@ -42,7 +42,10 @@ try {
   assert.match(r[0], /ACMENB30.*Removed.*Java 8.*401.*Lansweeper/, 'newest first');
   assert.match(r[1], /ACMENB29.*Installed.*AnyDesk.*9\.0/);
   assert.match(await p.textContent('#swcCount'), /2 changes on 2 devices/);
+  assert.ok(await p.$('[data-vsw="contracts"]'), 'the Contracts | Software | Contacts switch stays');
+  assert.equal(await p.getAttribute('[data-swkind="installed"]', 'aria-disabled'), null);
   await p.click('[data-swkind="updated"]');
+  await until(p, () => document.querySelectorAll('#swcBody tr').length === 4);
   r = await rows();
   assert.equal(r.length, 4, 'with the updates');
   assert.ok(r.some(x => /ACMENB29.*Updated.*Chrome.*158 → 159/.test(x)));
@@ -58,6 +61,16 @@ try {
   await p.click('[data-swpkg="AnyDesk"]');
   await until(p, async () => (await import('/js/01-core.js')).st.swMode === 'pkgs');
   await p.waitForSelector('tr.sw-row[data-sw="AnyDesk"].open');
+  assert.ok(await p.$('[data-vsw="contracts"]'), 'the switch in Packages too');
+  // a package link from elsewhere (a device's page) opens Packages, not the changes
+  await p.click('[data-swmode="changes"]'); await p.waitForSelector('#swcBody tr');
+  await p.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.swOpen = ['Chrome']; c.st.swFocus = 'Chrome'; c.st.swMode = 'pkgs'; c.st.tab = 'sw'; (await import('/js/07-render.js')).render(false); });
+  await p.waitForSelector('tr.sw-row[data-sw="Chrome"]');
+  // only the kinds asked for count; an unknown kind means all; a bad sw list is refused on save
+  const only = await p.evaluate(() => fetch('api/software/changes?days=90&kinds=removed').then(r => r.json()));
+  assert.ok(only.rows.length && only.rows.every(x => x.kind === 'removed'));
+  const all = await p.evaluate(() => fetch('api/software/changes?days=90&kinds=x').then(r => r.json()));
+  assert.equal(all.rows.length, 6);
   // a person scoped to other devices sees none of these changes
   const res = await p.evaluate(() => fetch('api/software/changes?days=400').then(r => r.json()));
   assert.equal(res.days, 365, 'at most a year');

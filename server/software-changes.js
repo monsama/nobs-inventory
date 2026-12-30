@@ -97,7 +97,7 @@ export function putSoftware(s, o, src, fresh, kept, at, now = new Date()) {
 }
 /* The packages of a diff, whole, kept with its history line for Software → Recent changes (the line itself names only
    the first few): [name, version] installed and removed, [name, from, to] updated; at most SW_KEEP of each. */
-export const SW_KEEP = 200;
+export const SW_KEEP = 100;
 const cut = (v, n) => String(v || '').slice(0, n);
 export const swOf = d => ({
   a: d.added.slice(0, SW_KEEP).map(p => [cut(p.name, 200), cut(p.version, 100)]),

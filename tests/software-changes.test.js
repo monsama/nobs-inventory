@@ -79,3 +79,15 @@ test('after the upgrade: software from before gets its start at once and its fir
   assert.equal(s2.history.v.filter(h => /software/.test(h.msg)).length, SOFTWARE_LINES_KEEP);
   assert.ok(s2.history.v.some(h => h.msg === 'Accepted into the inventory'), 'the rest stays');
 });
+
+test('a history entry keeps a software list only in its shape', async () => {
+  const { checkState } = await import('../server/state.js');
+  const s = { objs: [{ id: 'a', code: 'INV-a', type: 'pc', name: 'A', status: 'active', loc: '', ovr: {} }], rels: [], users: [], locs: [], types: {}, history: {} };
+  const ok = sw => { s.history = { a: [{ t: '01.11.2026 10:00', msg: 'Lansweeper: software installed B 1', sw }] }; try { checkState(s, { size: false }); return true; } catch (e) { if (/history/.test(e.message)) return false; throw e; } };
+  assert.equal(ok({ a: [['B', '1']], r: [], u: [['C', '1', '2']] }), true);
+  assert.equal(ok({ a: [['B']] }), false, 'a pair');
+  assert.equal(ok({ a: [['B', 1]] }), false, 'strings');
+  assert.equal(ok({ x: [] }), false, 'only a, r, u');
+  assert.equal(ok({ a: Array.from({ length: 101 }, (_, i) => ['P' + i, '1']) }), false, 'at most 100');
+  assert.equal(ok({ a: [['x'.repeat(201), '1']] }), false, 'a short name');
+});
