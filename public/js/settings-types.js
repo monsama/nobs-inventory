@@ -1,6 +1,6 @@
 /* Settings → Device types: the types as a list, and the one picked beside it: its name, colour and icon (uploaded icons
    cleaned to shapes) with a preview of its row in the list, the list's Detail column for it, the fields its page has, and Delete. */
-import { typeFieldsOf, canAddPorts, fieldKind } from './17-fields.js';
+import { typeFieldsOf, canAddPorts, fieldKind, FIELD_GROUPS, groupIndex } from './17-fields.js';
 import { CARD_FIELDS, resetFilters } from './02-views.js';
 import { cardHtml, listHead, detailOf, DETAIL_DEFAULTS } from './views-cards.js';
 import { renderSetModels } from './settings-feed.js';
@@ -145,7 +145,9 @@ export function renderBuiltinFields(box, type){
   const NOTES = { boot: 'Only while Lansweeper is on' };
   if (canAddPorts(type)) Object.assign(NOTES, { ports: 'Only on devices with ports', pfx: 'Only on devices with ports' });
   const at = f => { const i = (lay.order || []).indexOf(f[0]); return i < 0 ? 1e6 + all.indexOf(f) : i; };
-  const ordered = [...all].sort((a, b) => at(a) - at(b));
+  /* In the page's groups; the order set here holds within each group. */
+  const ordered = [...all].sort((a, b) => groupIndex(a[0]) - groupIndex(b[0]) || at(a) - at(b));
+  const sameGroup = (i, j) => j >= 0 && j < ordered.length && groupIndex(ordered[i][0]) === groupIndex(ordered[j][0]);
   const save = next => { FIELD_LAYOUT[type] = next; queueServerSave(); render(); renderTypeDetail(); };
   const put = patch => save({order: ordered.map(f => f[0]), hidden: [...hiddenOf(type)], labels: {...(lay.labels || {})}, ...(lay.detail ? {detail: lay.detail} : {}), ...patch});
   const valueOf = (o, k) => k.startsWith('custom.') ? (o.custom || {})[k.slice(7)] : o[k];
@@ -155,8 +157,9 @@ export function renderBuiltinFields(box, type){
     <div class="tf-list"><div class="tf-row tf-head" aria-hidden="true"><span></span><span>Field</span><span></span><span class="fl-use">Filled in</span><span>On the page</span><span></span></div>${ordered.map((f, i) => {
       const k = f[0], mine = !!f[3], hidden = hiddenOf(type).includes(k), fixed = ALWAYS_SHOWN.includes(k), n = filled(k);
       const name = mine ? f[1] : ((lay.labels || {})[k] || f[1]);
-      return html`<div class="tf-row${hidden ? ' off' : ''}" ${isAdmin() ? html`draggable="true" data-drag="${i}"` : ''}>
-        <span class="fl-move">${isAdmin() ? html`<span class="tf-grip" aria-hidden="true" title="Drag to move">⠿</span>` : ''}<button class="icon ghost" data-fup="${i}" aria-label="Move ${name} up" ${i === 0 ? 'disabled' : ''}>↑</button><button class="icon ghost" data-fdown="${i}" aria-label="Move ${name} down" ${i === ordered.length - 1 ? 'disabled' : ''}>↓</button></span>
+      const gHead = i === 0 || !sameGroup(i, i - 1) ? html`<div class="tf-group">${FIELD_GROUPS[groupIndex(k)][1]}</div>` : '';
+      return html`${gHead}<div class="tf-row${hidden ? ' off' : ''}" ${isAdmin() ? html`draggable="true" data-drag="${i}"` : ''}>
+        <span class="fl-move">${isAdmin() ? html`<span class="tf-grip" aria-hidden="true" title="Drag to move">⠿</span>` : ''}<button class="icon ghost" data-fup="${i}" aria-label="Move ${name} up" ${sameGroup(i, i - 1) ? '' : 'disabled'}>↑</button><button class="icon ghost" data-fdown="${i}" aria-label="Move ${name} down" ${sameGroup(i, i + 1) ? '' : 'disabled'}>↓</button></span>
         <input class="tf-name" data-flab="${k}" maxlength="40" value="${name}" aria-label="Name of field ${f[1]}" title="${mine ? 'A field of your own' : 'Built in: ' + f[1]}">
         <span class="tf-tag">${mine ? html`<span class="chip">Own · ${f[2] || 'text'}</span>` : f[4] ? html`<span class="chip" title="This type does not have it; Lansweeper fills it in on some devices">From Lansweeper</span>` : NOTES[k] && html`<span class="muted tf-note-k">${NOTES[k]}</span>`}</span>
         <span class="fl-use ${n ? '' : 'muted'}" title="${n} of ${ofType.length} ${tl} devices have a value">${ofType.length ? `${n} of ${ofType.length}` : ''}</span>
@@ -186,7 +189,7 @@ export function renderBuiltinFields(box, type){
     put({hidden: hiddenOf(type).filter(x => x !== k), order: ordered.map(x => x[0]).filter(x => x !== k)});
     toast('Field removed');
   });
-  const move = (i, to) => { if (to < 0 || to >= ordered.length || to === i) return; const o = ordered.map(f => f[0]); const [k] = o.splice(i, 1); o.splice(to, 0, k); put({order: o}); };
+  const move = (i, to) => { if (to < 0 || to >= ordered.length || to === i) return; if (!sameGroup(i, to)){ toast(`A field moves within its group (${FIELD_GROUPS[groupIndex(ordered[i][0])][1]}).`); return; } const o = ordered.map(f => f[0]); const [k] = o.splice(i, 1); o.splice(to, 0, k); put({order: o}); };
   /* Dragged by the row: dropped on another row, it takes that row's place. The arrows do the same by keyboard. */
   let from = -1;
   box.querySelectorAll('[data-drag]').forEach(r => {
