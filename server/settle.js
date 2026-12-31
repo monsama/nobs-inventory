@@ -8,6 +8,7 @@ import { graphSeen } from '../public/js/intune.js';
 import { isIntuneTempName, isPlaceholderSerial } from '../public/js/serials.js';
 import { intakeOf } from './state.js';
 import { stampTime } from '../public/js/dates.js';
+import { hostKey, shortAndDns } from '../public/js/name-twin.js';
 
 const STALE_DAYS = 90;
 const PERSONAL = ['pc', 'notebook', 'mobile', 'android', 'ios'];
@@ -28,23 +29,26 @@ function daysUnseen(o, now){
 /** @returns {number} how many were added */
 export function settleWaiting(s, stampText, now = new Date()){
   const open = s.objs.filter(o => o.status !== 'retired' && !(o.review && (o.review.ignored || o.review.merged)));
-  const bySerial = new Map(), byName = new Map(), byShort = new Map();
-  /* SRV-LX1 and srv-lx1.corp.local are one name: the host name, the part before the first dot. */
-  const shortOf = n => IPV4.test(n) ? lc(n) : lc(n).split('.')[0];
+  const bySerial = new Map(), byName = new Map(), byHost = new Map();
   for (const o of open){
     if (o.serial && !isPlaceholderSerial(o.serial)) bySerial.set(lc(o.serial), (bySerial.get(lc(o.serial)) || 0) + 1);
     if (o.name) byName.set(lc(o.name), (byName.get(lc(o.name)) || 0) + 1);
-    if (o.name) byShort.set(shortOf(o.name), (byShort.get(shortOf(o.name)) || 0) + 1);
+    /* Devices in the inventory by host name, as the Pending card finds them (public/js/15-review.js mergeTarget). */
+    const hk = !o.review && hostKey(o.name); if (hk) byHost.set(hk, [...(byHost.get(hk) || []), o]);
   }
+  const real = x => x.serial && !isPlaceholderSerial(x.serial) ? lc(x.serial) : '';
+  /* SRV-LX1 and srv-lx1.corp.local: one host, unless their serial numbers say two machines. */
+  const hostTwin = o => (byHost.get(hostKey(o.name)) || []).some(x => x !== o && !x.notTwin && shortAndDns(x.name, o.name) && !(real(o) && real(x) && real(o) !== real(x)));
   let n = 0;
   for (const o of open){
     if (!o.review || o.excluded || o.detached || intakeOf(s, o.review.src) !== 'direct') continue;
     if (!o.name || (IPV4.test(o.name) && !o.serial)) continue;
     /* Intune's placeholder name: it waits until Intune names it (server/graph.js). */
     if (isIntuneTempName(o.name)) continue;
-    if (o.serial && !isPlaceholderSerial(o.serial) && bySerial.get(lc(o.serial)) > 1) continue;
-    if (byName.get(lc(o.name)) > 1) continue;
-    if (!o.notTwin && byShort.get(shortOf(o.name)) > 1) continue;
+    /* "Not a duplicate" (notTwin): a person said it is a device of its own; it is added as the card says. */
+    if (!o.notTwin && o.serial && !isPlaceholderSerial(o.serial) && bySerial.get(lc(o.serial)) > 1) continue;
+    if (!o.notTwin && byName.get(lc(o.name)) > 1) continue;
+    if (!o.notTwin && hostTwin(o)) continue;
     /* A docking station's record: a DNS name whose first part is another device's name. */
     if (!o.serial && !o.notTwin && /^[^.\s]+\.[^.\s]+/.test(o.name) && byName.get(lc(o.name).split('.')[0])) continue;
     const days = daysUnseen(o, now);

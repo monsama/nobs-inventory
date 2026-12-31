@@ -866,6 +866,8 @@ export function setByHand(o, k, v){
   if (changed && (FIELD_LABEL[k] || ['name', 'purpose', 'serial', 'price', 'supplier', 'invoice'].includes(k))){
     if (String(v ?? '') === ''){
       if (o.src && o.src[k]){ delete o.src[k]; if (!Object.keys(o.src).length) delete o.src; pickHand(o, k); }
+      /* A serial number emptied on a device a sync knows: no sync fills it in again. */
+      else if (k === 'serial' && (o.feed || o.graph)) pickHand(o, k);
     } else o.src = {...(o.src || {}), [k]: 'hand'};
     keepByHand(o, k);
   }

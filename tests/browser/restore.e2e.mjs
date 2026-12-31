@@ -47,9 +47,11 @@ try {
   // the source of a line, from how the syncs, the type rules and people write it
   assert.deepEqual(await p.evaluate(async () => { const { histSource } = await import('/js/28-restore.js'); return [
     'Lansweeper: IP changed from 10.0.0.1 to 10.0.0.2', 'Active Directory: Domain filled in: corp.test', 'Compliance changed from noncompliant to compliant (Microsoft Graph)',
-    'Type changed from PC to Server by the type rules: its system is Windows Server 2022', 'Merged into PC-1 by Anna Muster: kept as ignored, so no sync brings it back', 'Added from Lansweeper'].map(histSource); }), [
+    'Type changed from PC to Server by the type rules: its system is Windows Server 2022', 'Merged into PC-1 by Anna Muster: kept as ignored, so no sync brings it back', 'Added from Lansweeper',
+    'Saved by Anna · kept from feed: Model, OS', 'Maintenance done: Filter on 05.03.2026 by Bob; next due 05.09.2026', 'Model changed from Made by HP to X by Anna'].map(histSource); }), [
     ['Lansweeper', 'IP changed from 10.0.0.1 to 10.0.0.2'], ['AD', 'Domain filled in: corp.test'], ['Intune', 'Compliance changed from noncompliant to compliant'],
-    ['Type rules', 'Type changed from PC to Server: its system is Windows Server 2022'], ['Anna Muster', 'Merged into PC-1: kept as ignored, so no sync brings it back'], ['Lansweeper', 'Added from Lansweeper']]);
+    ['Type rules', 'Type changed from PC to Server: its system is Windows Server 2022'], ['Anna Muster', 'Merged into PC-1: kept as ignored, so no sync brings it back'], ['Lansweeper', 'Added from Lansweeper'],
+    ['Anna', 'Saved · kept from feed: Model, OS'], ['Bob', 'Maintenance done: Filter on 05.03.2026; next due 05.09.2026'], ['Anna', 'Model changed from Made by HP to X']]);
   assert.equal(await p.locator('.hist li', { hasText: 'Relation' }).locator('[data-hrestore]').count(), 0, 'a relation is not a field edit');
 
   // Restore: set back at once, saved, noted, with Undo

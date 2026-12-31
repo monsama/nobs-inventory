@@ -108,6 +108,15 @@ try {
   await p.waitForSelector('[data-unmerge="g2"]'); await p.click('[data-unmerge="g2"]');
   await stored(st => !obj(st, 'g').accessories && !obj(st, 'g2').review.merged);
 
+  // two inventory devices that point at each other, resolved together: one is merged, the other kept
+  await p.evaluate(async () => { const c = await import('/js/01-core.js');
+    c.objs.push({ id: 'i', code: 'INV-0030', type: 'pc', name: 'PC-30', serial: 'Q30', status: 'active', feed: null },
+      { id: 'i2', code: 'INV-0031', type: 'pc', name: 'PC-30', status: 'active', feed: null });
+    (await import('/js/07-render.js')).render();
+    (await import('/js/15-review.js')).resolveModal([c.byId('i'), c.byId('i2')]); });
+  await p.waitForSelector('[name=dupWay]'); await p.check('[name=dupWay][value=same]'); await p.click('#dupOk');
+  await stored(st => [obj(st, 'i'), obj(st, 'i2')].filter(o => o && !o.review).length === 1 && [obj(st, 'i'), obj(st, 'i2')].some(o => o && o.review && o.review.merged));
+
   assert.deepEqual(errors, []);
   console.log('resolve options: all checks passed');
 } finally { await browser.close(); server.close(); }

@@ -47,7 +47,10 @@ export function bootstrap(db, env, log = console.log) {
   purgeOrphanImages(db);
   /* Backups from before 0.9.75 are stored as parts once (server/backup-store.js). */
   try { if (convertOldBackups(db)) collectParts(db); } catch (e) { log(`Warning: the older backups could not be converted (${e.message}).`); }
+  /* Only the built-in admin account gets the first password: an account of a sync that is called admin (the built-in one
+     renamed) never does, or it could sign in with the deployment's first password. */
   let admin = s.users.find(u => u.login === 'admin');
+  if (admin && (admin.id !== 'u-admin' || (admin.source && admin.source !== 'manual'))) return;
   if (!admin) {
     admin = { id: 'u-admin', login: 'admin', name: 'Administrator', dept: '', groups: [], source: 'manual', active: true, role: 'admin' };
     if (s.users.some(u => u.role === 'admin')) return;

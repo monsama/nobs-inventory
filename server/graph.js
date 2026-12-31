@@ -16,6 +16,7 @@ import { fillField, officeLocations, profileFields, noteValue, pickOf } from './
 import { graphOsName, managedBy } from '../public/js/intune.js';
 import { isIntuneTempName, isPlaceholderSerial } from '../public/js/serials.js';
 import { loginCore, mergeSamePeople } from '../public/js/people-match.js';
+import { dnsHost, hostLike } from '../public/js/name-twin.js';
 /* A Graph request that hangs gives up after a minute, so it does not hold up the other syncs and the sheet clean-up. */
 const GRAPH_TIMEOUT_MS = 60000;
 
@@ -583,10 +584,10 @@ export function applyGraph(s, records, now = new Date()) {
   const usual = live.filter(o => !strays.includes(o));
   const bySerial = groupBy(usual, o => low(o.serial)), byName = groupBy(usual, o => low(o.name));
   /* A device named by a DNS name (mac-07.corp.local), also by its first part: Intune names it MAC-07. */
-  const IP4 = /^\d{1,3}(\.\d{1,3}){3}$/;
-  const byShortName = groupBy(usual.filter(o => low(o.name).includes('.') && !IP4.test(low(o.name))), o => low(o.name).split('.')[0]);
-  const nameList = n => { const k = low(n), exact = byName.get(k) || []; if (exact.length || IP4.test(k)) return exact;
-    const sk = k.split('.')[0]; return [...new Set([...(byShortName.get(sk) || []), ...(sk !== k ? byName.get(sk) || [] : [])])]; };
+  /* Never a DNS name of another domain, nor a name with spaces cut at a dot ("iPhone von J. Muster"). */
+  const byShortName = groupBy(usual.filter(o => dnsHost(o.name)), o => dnsHost(o.name));
+  const nameList = n => { const k = low(n), exact = byName.get(k) || []; if (exact.length) return exact;
+    const dh = dnsHost(k); return dh ? byName.get(dh) || [] : hostLike(k) ? byShortName.get(k) || [] : []; };
   /* Entra's device id finds the device whatever its name says today, also one with no serial number (hybrid joined). */
   /* Not the empty id Intune gives a device that is not in Entra (all zeros), and only one device per id. */
   const realAad = realAadId;
@@ -662,7 +663,9 @@ export function applyGraph(s, records, now = new Date()) {
        without a serial number, waits in Pending devices as a second record of this one, to be merged. */
     const adTwin = o.autopilot && o.serial && o.name === o.serial && r.name && low(r.name) !== low(o.serial)
       ? s.objs.filter(x => x !== o && x.status !== 'retired' && low(x.name) === low(r.name)) : [];
-    if (adTwin.length === 1 && !adTwin[0].review && adTwin[0].inAd && !adTwin[0].feed && !adTwin[0].graph && !adTwin[0].serial && !adTwin[0].excluded && !adTwin[0].detached) {
+    /* Only an AD account nobody worked on yet: no person, place or link given, nothing set by hand. */
+    const untouched = x => !x.uid && !x.loc && !x.rack && !Object.values(x.pick || {}).includes('hand') && !(s.rels || []).some(l => l.from === x.id || l.to === x.id);
+    if (adTwin.length === 1 && !adTwin[0].review && adTwin[0].inAd && !adTwin[0].feed && !adTwin[0].graph && !adTwin[0].serial && !adTwin[0].excluded && !adTwin[0].detached && untouched(adTwin[0])) {
       const x = adTwin[0];
       x.review = { src: 'ad', at };
       (s.history[x.id] ??= []).unshift({ t: at, msg: `Waits in Pending devices: ${r.name} is ${o.code}, set up with Autopilot (serial number ${o.serial}, Microsoft Graph)` });

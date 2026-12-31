@@ -17,7 +17,7 @@ import { loginCore, mergeSamePeople } from '../public/js/people-match.js';
 import { lsWrites, mappedRoom, markSource, noteValue, pickOf, priceOf } from './fill.js';
 import { parseCsv } from '../public/js/csv.js';
 import { printerDevice, printerIndex, realPrinters } from '../public/js/printers.js';
-import { TWIN_COMPUTERS, hostLike, sameNameTwin } from '../public/js/name-twin.js';
+import { TWIN_COMPUTERS, dnsHost, hostLike, sameNameTwin } from '../public/js/name-twin.js';
 export { parseCsv };
 import { ipLocationOf, prefixOf, roomForIpLocation, suggestNets } from './lsnet.js';
 import { typeByRules, isServerModel } from '../public/js/type-rules.js';
@@ -461,7 +461,7 @@ export function typeFor(s, name, model, role, devName = '', chassis = '') {
 
 /* A feed run that created, updated, linked or added something. A run that changes nothing saves nothing and takes no backup. */
 /* scans: a newer scan day, or a dock's links seen again (they are kept for DOCK_LINKS_DAYS from then): saved too. */
-export const feedChanged = counts => ['created', 'updated', 'linked', 'links', 'software', 'printers', 'people', 'networks', 'scans', 'settled', 'present', 'inUse', 'retyped'].some(k => counts[k] > 0);
+export const feedChanged = counts => ['created', 'updated', 'linked', 'links', 'software', 'printers', 'people', 'networks', 'scans', 'settled', 'present', 'inUse', 'retyped', 'takenOver'].some(k => counts[k] > 0);
 
 /* ipLocations: Lansweeper's named address ranges, when the push sent them; the ones kept from the last push otherwise. */
 /* byHand: an export an admin uploaded: its new devices go straight in (IP-only ones still wait), as the person chose the file. */
@@ -529,7 +529,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
     if (o.serial){ const k = lc(o.serial); bySerial.set(k, [...(bySerial.get(k) || []), o]); }
     const k = lc(o.name); byName.set(k, [...(byName.get(k) || []), o]);
     /* A device named by a DNS name (srv02.corp.example), also by its first part, for a record of its short name. */
-    if (k.includes('.') && !/^\d{1,3}(\.\d{1,3}){3}$/.test(k)) { const sk = shortName(k); byShort.set(sk, [...(byShort.get(sk) || []), o]); }
+    const sk = dnsHost(k); if (sk) byShort.set(sk, [...(byShort.get(sk) || []), o]);
     /* Lansweeper's asset id: the same asset whatever its name or serial number says today. */
     const ref = o.feed && o.feed.ref != null && String(o.feed.ref).trim();
     if (ref && !byAsset.has(ref)) byAsset.set(ref, o);
@@ -599,7 +599,8 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
        points of one name stay eighteen. A device whose asset id Lansweeper no longer sends (re-scanned under a new id,
        or the API's ids before the push) is matched by name as before. */
     const otherAsset = o => { const k = o.feed && o.feed.ref != null ? String(o.feed.ref).trim() : '';
-      return !!ref && !!k && k !== ref && (pushRefs.has(k) || !!(pushedRefs && pushedRefs.has(k))); };
+      /* The asset a device was made of before another took it over (feed.second): its second record, never the device. */
+      return (!!ref && !!k && k !== ref && (pushRefs.has(k) || !!(pushedRefs && pushedRefs.has(k)))) || (!!ref && !!o.feed && String(o.feed.second || '') === ref); };
     /* The hypervisor's record of a virtual machine is never the machine's own asset by its name: it waits as its second record. */
     const ownAsset = o => isGuest(r) && !!ref && !!o.feed && o.feed.ref != null && String(o.feed.ref).trim() !== ref && !isGuest(o.feed);
     const sameName = inUse(r.name ? (byName.get(lc(r.name)) || []).filter(o => !(r.serial && o.serial && lc(o.serial) !== lc(r.serial)) && !(ipName && o.status === 'retired') && !otherAsset(o) && !ownAsset(o)) : []);
@@ -609,19 +610,24 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
        first (a dock's, the hypervisor's of a virtual machine, in an earlier part of the push or on an earlier day), or one
        another source added under the other form of the name (SRV02 and srv02.corp.example). The record it was made of
        becomes its second record, and waits in Pending devices when Lansweeper brings it again. */
-    if (!found && realSerialOf(r) && !ipName && r.name && !sameSerial.length && hostLike(shortName(r.name))) {
-      const k = lc(r.name), sk = shortName(r.name);
-      const near = [...new Set([...(byName.get(k) || []), ...(sk !== k ? byName.get(sk) || [] : []), ...(byShort.get(sk) || [])])]
+    if (!found && realSerialOf(r) && !ipName && !/^\d{1,3}(\.\d{1,3}){3}$/.test(String(r.name || '').trim()) && r.name && !sameSerial.length && (hostLike(r.name) || dnsHost(r.name))) {
+      /* Its own name; a short name's DNS names; a DNS name's short name (not a DNS name of another domain). */
+      const k = lc(r.name), dh = dnsHost(r.name), sk = dh || k;
+      const exact = byName.get(k) || [], other = dh ? byName.get(dh) || [] : byShort.get(k) || [];
+      const near = [...new Set([...exact, ...other])]
         .filter(o => o.status !== 'retired' && !o.review && !matched.has(o.id));
       const bare = near.filter(o => !o.serial || isPlaceholderSerial(o.serial));
       /* Each asset of these names once: more than two is a model's name many devices share, never a second record. */
       const refs = new Set([...near.map(o => (o.feed && o.feed.ref != null ? String(o.feed.ref).trim() : o.id)), ...[k, sk].flatMap(n => pushNames.get(n) || []).filter(Boolean), ref].filter(Boolean));
-      const c = bare.length === 1 && near.length === 1 && refs.size <= 2 && !bare[0].excluded && !bare[0].detached ? bare[0] : null;
+      const c = bare.length === 1 && near.length === 1 && refs.size <= 2 && !bare[0].excluded && !bare[0].detached && pickOf(bare[0], 'serial') !== 'hand' ? bare[0] : null;
+      /* A dock's record has its own MAC address: for a computer of the same name that is no reason against it. Under the
+         other form of its name, the MAC address must agree (or one be unknown). */
       const macOk = c && (() => { const a = lc(c.mac).replace(/[^0-9a-f]/g, ''), b = lc(r.mac).replace(/[^0-9a-f]/g, '');
-        return !a || !b || a === b || !c.feed || TWIN_COMPUTERS.includes(typeFor(s, r.assetType, r.model, roleOf(r.role, r.os), r.name, r.chassis)); })();
+        if (!a || !b || a === b || !c.feed) return true;
+        return lc(c.name) === k && TWIN_COMPUTERS.includes(typeFor(s, r.assetType, r.model, roleOf(r.role, r.os), r.name, r.chassis)) && TWIN_COMPUTERS.includes(c.type); })();
       if (c && macOk) {
         const old = c.feed && c.feed.ref != null ? String(c.feed.ref).trim() : '';
-        if (old && ref && old !== ref) { byAsset.delete(old); c.feed.ref = r.ref; }
+        if (old && ref && old !== ref) { byAsset.delete(old); c.feed.ref = r.ref; c.feed.second = old; }
         if (ref) byAsset.set(ref, c);
         c.serial = r.serial; markSource(c, 'serial', 'ls'); bySerial.set(lc(r.serial), [...(bySerial.get(lc(r.serial)) || []), c]);
         ((s.history ??= {})[c.id] ??= []).unshift({ t: seen, msg: old && ref && old !== ref

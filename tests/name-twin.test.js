@@ -168,3 +168,41 @@ test('duplicates: Graph finds a device named by its DNS name; settle keeps a sho
     { id: 'o2', code: '', type: 'server', name: 'SRV-LX1', serial: '', status: 'active', inAd: true, review: { src: 'ad', at: '30.12.2026 10:00' } }], rels: [], users: [], types: {}, history: {}, locs: [], policy: {}, intake: { ad: 'direct' } };
   assert.equal(settleWaiting(t, '31.12.2026 10:00', new Date('2026-12-31T10:00:00Z')), 0, 'not added beside its DNS name');
 });
+
+test('duplicates, second round: a taken-over asset stays the second record; other domains, spaces and hand values are kept apart', async () => {
+  const { mergeRecords, recordsFromJson } = await import('../server/feed.js');
+  const { applyGraph } = await import('../server/graph.js');
+  const { settleWaiting } = await import('../server/settle.js');
+  const { checkState } = await import('../server/state.js');
+  const base = (objs = []) => ({ objs, rels: [], users: [], types: {}, history: {}, locs: [], policy: { model: true, mac: true, ip: true }, seq: 100, codeN: 0, intake: { lansweeper: 'direct' } });
+  const dock = { name: 'NB07', ref: '10', model: 'Realtek USB NIC', mac: '00:e0:4c:00:00:01', ip: '10.0.0.7' };
+  const nb = { name: 'NB07', ref: '11', serial: '5CG123', assetType: 'Windows', role: 'workstation', model: 'HP EliteBook 840', mac: 'aa:bb:cc:00:00:02', ip: '10.0.0.8' };
+  // taken over in the second part of a push; the next day's first part brings the dock's asset alone: it waits, no flip
+  const s = base();
+  for (const d of ['2026-12-29', '2026-12-30', '2026-12-31']) {
+    const at = new Date(d + 'T10:00:00Z'), refs = new Set();
+    mergeRecords(s, recordsFromJson([dock]), at, [], { pushedRefs: refs }); refs.add('10');
+    mergeRecords(s, recordsFromJson([nb]), at, [], { pushedRefs: refs });
+  }
+  const dev = s.objs.find(o => !o.review);
+  assert.equal(dev.model, 'HP EliteBook 840'); assert.equal(dev.feed.ref, '11');
+  assert.ok(s.objs.find(o => o.feed.ref === '10').review, 'the dock\'s asset waits');
+  assert.equal(s.history[dev.id].filter(h => /Model changed/.test(h.msg)).length, 1, 'changed once, not back and forth'); checkState(s);
+  // a short name beside a DNS name of another machine's MAC address, and two domains: two devices
+  const t = base([{ id: 'o1', code: 'INV-0001', type: 'pc', name: 'pc01.lab.example', serial: '', status: 'active', mac: '00:00:00:00:00:01', loc: '', feed: { sys: 'Lansweeper', ref: '300' } }]);
+  mergeRecords(t, recordsFromJson([{ name: 'pc01.lab.example', ref: '300', mac: '00:00:00:00:00:01' }, { name: 'PC01', ref: '301', serial: 'CZC9999', assetType: 'Windows', role: 'workstation', mac: '00:00:00:00:00:02' }]), new Date('2026-12-31T10:00:00Z'));
+  assert.equal(t.objs.find(o => o.id === 'o1').serial, '', 'the lab machine keeps its own');
+  // a serial number a person emptied, or keeps empty, is not filled in or taken over
+  const u = base([{ id: 'o1', code: 'INV-0001', type: 'pc', name: 'PC02', serial: '', status: 'active', pick: { serial: 'hand' }, feed: { sys: 'Lansweeper', ref: '20' } }]);
+  mergeRecords(u, recordsFromJson([{ name: 'PC02', ref: '20', serial: 'ABC123' }, { name: 'PC02', ref: '21', serial: 'SER2' }]), new Date('2026-12-31T10:00:00Z'));
+  assert.equal(u.objs[0].serial, '', 'kept empty');
+  // Graph: a name with spaces is not cut at its dot
+  const g = { objs: [{ id: 'o1', code: 'INV-0001', type: 'phone', name: 'iPhone von J. Schmidt', serial: '', status: 'active' }], rels: [], users: [], types: {}, history: {}, locs: [], policy: {}, seq: 100, codeN: 1, intake: { graph: 'review' } };
+  applyGraph(g, [{ name: 'iPhone von J. Muster', serial: 'F2LXAAA', graphId: 'g1', os: 'iOS' }], new Date('2026-12-31T10:00:00Z'));
+  assert.equal(g.objs[0].serial, '', 'not Schmidt\'s');
+  // settle: different serial numbers under a short and a DNS name are two machines, as the card says; "not a duplicate" is added
+  const w = { objs: [{ id: 'o1', code: 'INV-0001', type: 'server', name: 'SRV-LX1', serial: 'S1', status: 'active' },
+    { id: 'o2', code: '', type: 'server', name: 'srv-lx1.lab.local', serial: 'S2', status: 'active', review: { src: 'lansweeper', at: '31.12.2026 09:00' } },
+    { id: 'o3', code: '', type: 'server', name: 'SRV-LX1', serial: '', status: 'active', notTwin: true, review: { src: 'lansweeper', at: '31.12.2026 09:00' } }], rels: [], users: [], types: {}, history: {}, locs: [], policy: {}, codeN: 1, seq: 100, intake: { lansweeper: 'direct' } };
+  assert.equal(settleWaiting(w, '31.12.2026 10:00', new Date('2026-12-31T10:00:00Z')), 2);
+});

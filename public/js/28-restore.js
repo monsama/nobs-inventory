@@ -32,8 +32,9 @@ export function histSource(msg){
   const g = / \((?:Microsoft Graph|Intune|Windows Autopilot \(Microsoft Graph\))\)$/.exec(m);
   if (g) return ['Intune', m.slice(0, g.index)];
   if (/\bthe type rules\b/.test(m)) return ['Type rules', m.replace(/ by the type rules\b/, '')];
-  const by = / by ([^:()]+?)(?=: | \(|$)/.exec(m);
-  if (by) return [by[1], m.slice(0, by.index) + m.slice(by.index + by[0].length)];
+  /* The last " by Name", up to ": ", " (", " · ", ";" or the end: a value may say "by" too ("Made by HP"). */
+  const by = [...m.matchAll(/ by ((?:(?! by )[^:();·])+?)(?=: | \(| · |;|$)/g)].pop();
+  if (by && by.index != null) return [by[1].trim(), m.slice(0, by.index) + m.slice(by.index + by[0].length)];
   if (/^Added from Lansweeper|Lansweeper/.test(m)) return ['Lansweeper', m];
   if (/Active Directory/.test(m)) return ['AD', m];
   if (/Microsoft Graph|Intune|Entra|Autopilot/.test(m)) return ['Intune', m];
