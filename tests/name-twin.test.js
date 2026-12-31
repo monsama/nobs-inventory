@@ -77,3 +77,27 @@ test('a printer record made a "docking station" before loses that attachment and
   assert.ok(s.objs.find(o => o.feed && o.feed.ref === '51').review);
   assert.match(s.history.p[0].msg + s.history.p.map(h => h.msg).join('|'), /no docking station of a printer/);
 });
+
+test('a virtual machine Lansweeper has twice: the hypervisor\'s record is no device; one made before waits in Pending', async () => {
+  const { mergeRecords, recordsFromJson } = await import('../server/feed.js');
+  const { checkState } = await import('../server/state.js');
+  const own = { name: 'ACMEDC03', ref: '2281', serial: 'VMware-42 1a 2b', assetType: 'Virtual machine', model: 'VMware, Inc. VMware20,1', ip: '10.1.103.34', mac: '00:50:56:aa:bb:cc' };
+  const hyp = { name: 'ACMEDC03', ref: '2280', assetType: 'Virtual Machine', model: 'VMware Virtual Machine', ip: '10.1.103.34', mac: '00:50:56:aa:bb:cc' };
+  const lone = { name: 'ACMEAPP1', ref: '2290', assetType: 'Virtual Machine', model: 'VMware Virtual Machine', ip: '10.1.103.40' };
+  // both new in one push, the hypervisor's first: one device
+  const s = { objs: [], rels: [], history: {}, locs: [], policy: {}, intake: { lansweeper: 'direct' } };
+  mergeRecords(s, recordsFromJson([hyp, own, lone]), new Date('2026-12-30T20:00:00Z'));
+  assert.deepEqual(s.objs.filter(o => !o.review).map(o => o.feed.ref).sort(), ['2281', '2290'], 'the machine\'s own asset, and a VM only the hypervisor knows');
+  // made before as two devices: the hypervisor's one waits in Pending, said as the other's record
+  const t = { objs: [], rels: [], users: [], types: {}, history: {}, locs: [], policy: {}, intake: { lansweeper: 'direct' } };
+  mergeRecords(t, recordsFromJson([hyp]), new Date('2026-12-30T20:00:00Z'));
+  mergeRecords(t, recordsFromJson([{ ...own, name: 'acmedc03.corp.example' }]), new Date('2026-12-30T20:01:00Z'));
+  const two = t.objs.find(o => o.feed.ref === '2281'); two.name = 'ACMEDC03';
+  assert.equal(t.objs.filter(o => !o.review).length, 2);
+  mergeRecords(t, recordsFromJson([hyp, own]), new Date('2026-12-31T10:00:00Z'));
+  const h = t.objs.find(o => o.feed.ref === '2280');
+  assert.equal(h.review && h.review.vm, two.id, 'waits in Pending as the record of the other');
+  assert.match(t.history[h.id][0].msg, /hypervisor's record of ACMEDC03/);
+  assert.ok(!two.review, 'the machine\'s own stays');
+  checkState(t);
+});

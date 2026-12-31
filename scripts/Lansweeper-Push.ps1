@@ -566,7 +566,15 @@ function Add-VmHostRelations($conn, $records) {
         if (-not $rec['ref'] -or "$($rec['ref'])" -like 'mon-*') { continue }
         $byRef[[string]$rec['ref']] = $rec
         $k = & $short $rec['name']; if (-not $k) { continue }
-        if ($byName.ContainsKey($k)) { $twice[$k] = $true } else { $byName[$k] = $rec }
+        # A virtual machine Lansweeper has twice (its own asset, and the vCenter's "Virtual Machine" asset of it): the
+        # machine's own asset is the guest; the server leaves the other one out.
+        $guestRec = ([string]$rec['assetType']) -ceq 'Virtual Machine'
+        if ($byName.ContainsKey($k)) {
+            $had = $byName[$k]; $hadGuest = ([string]$had['assetType']) -ceq 'Virtual Machine'
+            if ($hadGuest -and -not $guestRec) { $byName[$k] = $rec; continue }
+            if ($guestRec -and -not $hadGuest) { continue }
+            $twice[$k] = $true
+        } else { $byName[$k] = $rec }
     }
     # First the host each guest name has; a name two hosts list (a live migration until the old host is scanned again, or
     # a guest under both Hyper-V and VMware) is passed over, so the link does not swap back and forth between pushes.

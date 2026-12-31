@@ -83,6 +83,8 @@ function reasonOf(o){
   /* Intune's placeholder name: the next syncs name it, then it is matched or added (server/graph.js). */
   if (isIntuneTempName(o.name)) return { text: 'Not named by Intune yet: waits for its next sync', clear: false, kind: '' };
   const t = mergeTarget(o);
+  /* The hypervisor's record of a virtual machine Lansweeper has twice (server/feed.js). */
+  if (o.review.vm && t) return { text: `Possible duplicate: the hypervisor's record of ${t.name}`, clear: false, kind: 'dup' };
   /* A docking station's DNS-named record: its name is not the device's, only the first part of it. */
   if (t && t === twinOf(o) && lc(t.name) !== lc(o.name) && !(o.serial && lc(o.serial) === lc(t.serial))) return { text: `Possible duplicate: probably a second record of ${t.name}`, clear: false, kind: 'dup' };
   if (t) return { text: o.serial && lc(o.serial) === lc(t.serial) ? `Possible duplicate: same serial number as ${t.name}` : `Possible duplicate: same name as ${t.name}`, clear: false, kind: 'dup' };
@@ -337,7 +339,7 @@ export function resolveModal(list){
   if (!list.length || !isAdmin()) return;
   const one = list.length === 1, o = list[0], t = dupOf(o);
   /* A dock's record: named by a DNS name, or a computer's of its own name (its dock or USB adapter, name-twin.js). */
-  const dns = list.every(x => twinOf(x) && (lc(x.name) !== lc(dupOf(x).name) || TWIN_COMPUTERS.includes(dupOf(x).type)));
+  const dns = list.every(x => !(x.review && x.review.vm) && twinOf(x) && (lc(x.name) !== lc(dupOf(x).name) || TWIN_COMPUTERS.includes(dupOf(x).type)));
   /** @type {[string, (x: any) => any][]} */
   const rows = [['Name', x => x.name], ['Serial number', x => x.serial], ['Model', x => x.model], ['IP address', x => x.ip], ['MAC address', x => x.mac], ['User', x => x.user],
     ['Operating system', x => x.os], ['Seen by', seenBy], ['Where', x => x.review ? (x.review.ignored ? 'Ignored' : 'Pending') : x.status === 'retired' ? 'Retired' : 'Inventory']];
