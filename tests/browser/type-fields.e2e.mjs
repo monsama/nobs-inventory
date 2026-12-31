@@ -41,6 +41,16 @@ try {
   await until(p, async () => ((await import('/js/01-core.js')).FIELD_LAYOUT.pc?.order || [])[0] === 'model');
   await p.click('.tf-row[data-drag]:has([data-flab=model]) [data-fdown]');
   await until(p, async () => ((await import('/js/01-core.js')).FIELD_LAYOUT.pc?.order || [])[0] === 'name');
+  // The fields are listed in the page's groups; a field moves only within its own group.
+  assert.deepEqual(await p.$$eval('.tf-group', e => e.map(x => x.textContent.trim())), ['Device', 'Network', 'System', 'Purchase', 'Own fields']);
+  assert.ok(await p.$eval('.tf-row[data-drag]:has([data-flab=user]) [data-fdown]', b => b.disabled), 'the last field of a group does not move down into the next');
+  await p.evaluate(() => {
+    const row = k => document.querySelector(`.tf-row[data-drag]:has([data-flab=${k}])`), dt = new DataTransfer();
+    row('cpu').querySelector('.tf-grip').dispatchEvent(new DragEvent('dragstart', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    row('name').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  });
+  await p.waitForFunction(() => /moves within its group \(System\)/.test(document.body.textContent));
+  assert.equal(((await p.evaluate(async () => (await import('/js/01-core.js')).FIELD_LAYOUT.pc?.order)) || [])[0], 'name', 'not moved into another group');
   // Domains are defined once in Settings and picked from a dropdown on the PC.
   await openSetTab(p, 'domains'); await p.waitForSelector('#dmName');
   await p.fill('#dmName', 'corp.test'); await p.click('#dmAdd');
@@ -49,6 +59,10 @@ try {
   // The PC's page shows the field; a value entered there is saved when the field is left.
   await p.evaluate(async () => { const views = await import('/js/02-views.js'); views.openObj('o2'); });
   await p.waitForSelector('[data-k="custom.asset_tag"]');
+  // The page shows the fields in groups, each under its heading, the own fields last.
+  const groups = await p.$$eval('.form.props [data-fgroup]', e => e.map(x => x.dataset.fgroup));
+  assert.equal(groups[0], 'device'); assert.equal(groups.at(-1), 'own');
+  assert.ok(await p.$eval('[data-k="custom.asset_tag"]', i => { let e = i.closest('.ctlrow').previousElementSibling; while (e && !e.matches('[data-fgroup]')) e = e.previousElementSibling; return e && e.dataset.fgroup === 'own'; }), 'the own field is under Own fields');
   assert.equal(await p.$eval('#f_o2_type', e => e.tagName), 'SELECT', 'the type of an object is a dropdown');
   assert.ok(await p.$eval('#f_o2_domain', e => e.tagName === 'SELECT' && [...e.options].some(o => o.value === 'corp.test')), 'the domain is picked from the list');
   await p.fill('[data-k="custom.asset_tag"]', 'AT-42'); await p.press('[data-k="custom.asset_tag"]', 'Tab');

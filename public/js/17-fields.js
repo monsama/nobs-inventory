@@ -22,6 +22,14 @@ export const FIELDS = {
   accesspoint:[['ssid','Wi-Fi networks']], bmc:[['fw','Firmware']],
   monitor:[], printer:[], other:[]
 };
+/* The groups of the Properties form, each under its own heading, in this order. Settings moves a field only within its group. */
+export const FIELD_GROUPS = [['device', 'Device'], ['network', 'Network'], ['system', 'System'], ['purchase', 'Purchase'], ['own', 'Own fields']];
+const DEVICE_KEYS = ['name', 'purpose', 'type', 'model', 'serial', 'loc', 'status', 'user'];
+const NET_KEYS = ['ip', 'subnet', 'dhcp', 'gateway', 'dns', 'ip6', 'mac', 'mask'];
+const PURCHASE_KEYS = ['purchased', 'warranty', 'price', 'supplier', 'invoice'];
+/* The group of a field: what and where a device is, its address, what it runs (and its ports), how it was bought, a field of the type's own. */
+export const fieldGroup = k => k.startsWith('custom.') ? 'own' : DEVICE_KEYS.includes(k) ? 'device' : NET_KEYS.includes(k) ? 'network' : PURCHASE_KEYS.includes(k) ? 'purchase' : 'system';
+export const groupIndex = k => FIELD_GROUPS.findIndex(g => g[0] === fieldGroup(k));
 /* Types without a network address of their own: a monitor hangs off a PC, a rack and a patch panel are passive. */
 export const NO_NET_TYPES = ['monitor', 'rack', 'patch'];
 /* The built-in fields of a type: everyone's, the network ones unless the type has no address, and the type's own. */
@@ -372,10 +380,7 @@ export function propRow(o, f, menu = ''){
   const comboNoteSlot = k === 'model' || k === 'ip' ? `<span hidden></span><p class="fieldnote" id="f_${o.id}_${k}_note" aria-live="polite" hidden></p>` : '';
   /* The bars sit under the field and end where it ends: the source mark and the menu keep their columns free. */
   const barsBelow = bars ? `<span></span><div class="ctlrow below">${bars}<span class="fsrc-slot" aria-hidden="true"></span>${menu ? '<span class="fm-slot" aria-hidden="true"></span>' : ''}</div>` : '';
-  const nics = k === 'mac' ? nicsHtml(o, !!menu) + mergedHtml(o) : '';
-  /* A device with more than one adapter: its address fields under "Main adapter", the rest under "Other adapters". */
-  const head = k === 'ip' && Array.isArray(o.nics) && o.nics.length ? `<div class="form-sec nic-sec">Main adapter${o.nicName ? `<span class="muted">${esc(o.nicName)}</span>` : ''}</div>` : '';
-  return `${head}<label for="f_${o.id}_${k}">${esc(label)}</label><div class="ctlrow">${ctl}${sourceMark(o, k)}${menu}</div>${comboNoteSlot}${barsBelow}${fieldNote(o, k)}${nics}`;
+  return `<label for="f_${o.id}_${k}">${esc(label)}</label><div class="ctlrow">${ctl}${sourceMark(o, k)}${menu}</div>${comboNoteSlot}${barsBelow}${fieldNote(o, k)}`;
 }
 /* The records merged into this device (a dock's DNS-named one, a second record of it): kept as ignored, listed here so
    the merge is seen, with Open and Unmerge (15-review.js). */
@@ -401,7 +406,7 @@ export function nicsHtml(o, menu = false){
   return String(html`<div class="form-sec nic-sec">Other adapters</div>${list.map(n => html`<label>${kind(n)}</label><div class="ctlrow"><div class="nic-card">
     <span class="nic-name">${n.name || 'Network adapter'}</span>
     <span class="nic-addr">${n.ip}${n.mask ? html`<span class="muted"> / ${n.mask}</span>` : ''}</span>
-    <span class="nic-meta muted">${[n.dhcp === 'dhcp' ? 'DHCP' : n.dhcp === 'static' ? 'Static' : '', n.gateway ? 'gateway ' + n.gateway : '', n.mac ? html`<span class="mono">${n.mac}</span>` : ''].filter(Boolean).map((p, i) => html`${i ? ' · ' : ''}${p}`)}</span></div><span class="fsrc-slot" aria-hidden="true"></span>${menu ? rawHtml('<span class="fm-slot" aria-hidden="true"></span>') : ''}</div>`)}<div class="nic-end" aria-hidden="true"></div>`);
+    <span class="nic-meta muted">${[n.dhcp === 'dhcp' ? 'DHCP' : n.dhcp === 'static' ? 'Static' : '', n.gateway ? 'gateway ' + n.gateway : '', n.mac ? html`<span class="mono">${n.mac}</span>` : ''].filter(Boolean).map((p, i) => html`${i ? ' · ' : ''}${p}`)}</span></div><span class="fsrc-slot" aria-hidden="true"></span>${menu ? rawHtml('<span class="fm-slot" aria-hidden="true"></span>') : ''}</div>`)}`);
 }
 /* Disks as Lansweeper sends them ("C: 117/237 GB; D: 812/931 GB", free/size) as one bar per drive: how full it is, and
    the space left. Returns '' when the text is not in that form. */

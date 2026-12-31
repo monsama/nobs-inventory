@@ -163,10 +163,10 @@ try {
   assert.match(await page.textContent('.nic-card'), /Intel Wi-Fi 6 AX201\s*10\.50\.0\.7 \/ 255\.255\.0\.0\s*DHCP · aa:bb:cc:00:00:02/);
   const nicBox = await page.evaluate(() => {
     const card = document.querySelector('.nic-card'), lab = card.parentElement.previousElementSibling, ip = document.querySelector('#f_o2_ip').getBoundingClientRect(), c = card.getBoundingClientRect(), l = lab.getBoundingClientRect();
-    const end = document.querySelector('.nic-end'), next = end.nextElementSibling;
-    return { label: lab.textContent.trim(), left: Math.round(c.left - ip.left), right: Math.round(document.querySelector('#f_o2_ip').closest('.ctlrow').firstElementChild.getBoundingClientRect().right - c.right), labelMid: Math.round((l.top + l.bottom) / 2 - (c.top + c.bottom) / 2), endBefore: end.getBoundingClientRect().top >= c.bottom, nextAfter: next ? next.getBoundingClientRect().top >= end.getBoundingClientRect().bottom : true };
+    const end = card.parentElement.nextElementSibling, next = null;
+    return { label: lab.textContent.trim(), left: Math.round(c.left - ip.left), right: Math.round(document.querySelector('#f_o2_ip').closest('.ctlrow').firstElementChild.getBoundingClientRect().right - c.right), labelMid: Math.round((l.top + l.bottom) / 2 - (c.top + c.bottom) / 2), endBefore: end.getBoundingClientRect().top >= c.bottom, nextAfter: end.classList.contains('form-sec') || end.classList.contains('form-sep') || !!next };
   });
-  assert.deepEqual(nicBox, { label: 'Wi-Fi', left: 0, right: 0, labelMid: 0, endBefore: true, nextAfter: true }, 'the card lines up with the fields, its label in the middle, a line after the block');
+  assert.deepEqual(nicBox, { label: 'Wi-Fi', left: 0, right: 0, labelMid: 0, endBefore: true, nextAfter: true }, 'the card lines up with the fields, its label in the middle, the next group after the block');
   if (shots) await page.locator('.obj .panelbox').first().screenshot({ path: path.join(shots, 'other-adapters.png') });
   assert.deepEqual(await page.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.q = '10.50.0.7'; const r = c.filtered().map(o => o.id); c.st.q = ''; return r; }), ['o2'], 'found by its other address');
   await page.evaluate(async () => (await import('/js/02-views.js')).openObj('o1'));

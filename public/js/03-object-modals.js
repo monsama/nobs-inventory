@@ -6,7 +6,7 @@ import { bindPrinters, printerUsersPanel, printersPanel } from './printers-panel
 import { bindPrinterQueues, printerQueuesPanel } from './printer-queues.js';
 import { closeModal, modal } from './19-modal.js';
 import { sourcesPanel } from './18-sources.js';
-import { accessoriesHtml, canAddPorts, comboHtml, comboNote, notesHtml, extraFields, fieldMenu, ipClash, propRow, savedAt, typeFieldsOf } from './17-fields.js';
+import { accessoriesHtml, canAddPorts, comboHtml, comboNote, notesHtml, extraFields, fieldMenu, ipClash, propRow, savedAt, typeFieldsOf, FIELD_GROUPS, fieldGroup, groupIndex, nicsHtml, mergedHtml } from './17-fields.js';
 import './srcpick.js';
 import { dateValue } from './datefield.js';
 import { reviewBanner, bindReviewBanner, mergeTarget, resolveModal, reviewDo } from './15-review.js';
@@ -332,7 +332,7 @@ export function renderObj(o){
   fields.push(...extraFields(o, fields));
   fields = fields
     .map(f => (lay.labels && lay.labels[f[0]] ? [f[0], lay.labels[f[0]], f[2]] : f))
-    .sort((a, b) => at(a) - at(b));
+    .sort((a, b) => groupIndex(a[0]) - groupIndex(b[0]) || at(a) - at(b));
   fields = fields.filter(f => lsLive() || !SCAN_ONLY.includes(f[0]));
   /* A field hidden on this device, or on every device of the type (from the ⋯ menu or Settings). Its value is kept,
      and "Show hidden fields" brings the hidden ones back for a moment, each with its own way to show it again. */
@@ -353,6 +353,16 @@ export function renderObj(o){
   const row = f => {
     const h = hiddenBy(f), prop = propRow(o, f, edit ? fieldMenu(o, f, h) : '');
     return rawHtml(h ? prop.replace('<label for=', () => String(html`<label class="fm-hid" title="Hidden on ${h === 'device' ? 'this device' : 'every ' + TYPES[o.type].label}" for=`)) : prop);
+  };
+  /* Properties in groups, each under its heading: the rack, the directory and the attachments go with the device, the
+     other adapters and merged records with the network. A device with more than one adapter names its main one. */
+  const groupHtml = ([g, label]) => {
+    const fs = fields.filter(f => fieldGroup(f[0]) === g);
+    const extra = g === 'device' ? html`${rawHtml(rackFields(o))}${DIR_TYPES.includes(o.type) && joinCardsAvailable() ? html`<label>Directory <button type="button" class="link colhelp" data-view data-colhelp title="What the colours mean" aria-label="What the colours mean">?</button></label><div class="ctlrow">${rawHtml(joinBadges(o).replace(/class="jbar\b/, 'class="jbar jbar-page'))}<span class="fsrc-slot" aria-hidden="true"></span>${menuSlot}</div>` : ''}${o.type === 'pc' || o.type === 'notebook' || (o.accessories || []).length ? html`<label>Attachments</label><div class="ctlrow entries">${rawHtml(accessoriesHtml(o))}<span class="fsrc-slot" aria-hidden="true"></span>${menuSlot}</div>` : ''}`
+      : g === 'network' ? rawHtml(nicsHtml(o, edit) + mergedHtml(o)) : '';
+    if (!fs.length && !String(extra)) return '';
+    const head = g === 'network' && fs.length && (o.nics || []).length ? html`Main adapter${o.nicName ? html`<span class="muted">${o.nicName}</span>` : ''}` : label;
+    return html`<div class="form-sec${head === label ? '' : ' nic-sec'}" data-fgroup="${g}">${head}</div>${fs.map(row)}${extra}`;
   };
   const chain = pathUp(o);
   /* The way up to the network: one row per device, with the relation and its port on the line between two rows. */
@@ -398,10 +408,8 @@ export function renderObj(o){
     <div class="ofacts" aria-label="Key facts">${facts.map(([k, v, t]) => html`<span class="of"><small>${k}</small>${k === 'User' && o.uid && o.user ? html`<button type="button" class="link of-person" data-showperson="${o.uid}" title="${o.user}'s devices">${v}</button>` : k === 'Network' && plug ? html`<button type="button" class="link of-person of-net mono" data-netport="${plug.sw.id}" title="${t}">${v}</button>` : k === 'Support' && sup ? html`<span class="of-sup" title="${t}">${sup.parts.map((x, i) => html`${i ? ' · ' : ''}<span class="sup-${x.state}">${x.text}</span>`)}</span>` : html`<span title="${t || v}">${v || '-'}</span>`}</span>`)}</div>
     <div class="otabs"><div class="otablist" role="tablist" aria-label="Parts of the device page">${TABS.map(([k, l, n]) => html`<button type="button" role="tab" class="otab${tab === k ? ' on' : ''}" data-otabgo="${k}" aria-selected="${String(tab === k)}" tabindex="${tab === k ? '0' : '-1'}">${l}${n ? html` <span class="cnt">${n}</span>` : ''}</button>`)}</div></div>
     <section class="opane ogrid" data-pane="details"><div class="col">
-      <div class="panelbox"><div class="hdr">Properties</div><div class="form props${edit ? "" : " ro"}" data-edit>${fields.map(row)}
-        ${rawHtml(rackFields(o))}
-        ${DIR_TYPES.includes(o.type) && joinCardsAvailable() ? html`<label>Directory <button type="button" class="link colhelp" data-view data-colhelp title="What the colours mean" aria-label="What the colours mean">?</button></label><div class="ctlrow">${rawHtml(joinBadges(o).replace(/class="jbar\b/, 'class="jbar jbar-page'))}<span class="fsrc-slot" aria-hidden="true"></span>${menuSlot}</div>` : ''}
-        ${o.type === 'pc' || o.type === 'notebook' || (o.accessories || []).length ? html`<label>Attachments</label><div class="ctlrow entries">${rawHtml(accessoriesHtml(o))}<span class="fsrc-slot" aria-hidden="true"></span>${menuSlot}</div>` : ''}
+      <div class="panelbox"><div class="hdr">Properties</div><div class="form props${edit ? "" : " ro"}" data-edit>${FIELD_GROUPS.map(groupHtml)}
+        ${edit || o.notes ? html`<div class="form-sep" aria-hidden="true"></div>` : ''}
         ${edit || o.notes ? html`<label for="objNotes">Notes</label><div class="ctlrow entries">${rawHtml(notesHtml(o, edit))}<span class="fsrc-slot" aria-hidden="true"></span>${menuSlot}</div>` : ''}
         ${nEmpty ? html`<span></span><div><button type="button" class="link fm-reveal" id="fmAll" data-view aria-expanded="${String(allF)}">${allF ? 'Show only the filled fields' : `Show all fields (${nEmpty} empty)`}</button></div>` : ''}
         ${nHidden ? html`<span></span><div><button type="button" class="link fm-reveal" id="fmReveal" data-view aria-expanded="${String(reveal)}">${reveal ? 'Hide the hidden fields' : `Show ${nHidden} hidden field${nHidden === 1 ? '' : 's'}`}</button></div>` : ''}</div></div>

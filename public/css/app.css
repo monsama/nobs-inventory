@@ -3440,7 +3440,9 @@ table.grid.swc .swc-src{width:1%;white-space:nowrap}
 #toolbar:has(#swcDays) > .vsearch{flex:0 1 200px;min-width:140px}
 @media (max-width:760px){#toolbar:has(#swcDays) > .vsearch{flex:1 1 100%}}
 /* The device's adapters as one block: "Main adapter" over the address fields, "Other adapters" as cards, a line after. */
-.form>.nic-end{grid-column:1/-1;border-top:1px solid var(--bd2);margin-top:6px}
+.form>.form-sep{grid-column:1/-1;border-top:1px solid var(--bd2);margin-top:6px}
 .nic-card{flex:1 1 auto;display:flex;flex-direction:column;gap:1px;min-width:0;padding:6px 10px;border-radius:var(--r-s);background:var(--panel2);font-size:12px}
 .nic-card .nic-name{font-size:13px;overflow-wrap:anywhere}
 .nic-card .nic-addr{font-variant-numeric:tabular-nums}
+.tf-list>.tf-group{padding:10px 6px 4px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.tf-list>.tf-group:nth-child(2){padding-top:4px}

@@ -8,7 +8,7 @@ import { KNOWN_TYPES, loadState, saveState } from './state.js';
 import { ldapEnabled, ldapHint, ldapListUsers, ldapCertReport, isCertError, isUnreachable } from './ldap.js';
 import { parseCaCerts, ldapPinOf } from './ldap-config.js';
 import { cleanIpLocations } from './lsnet.js';
-import { feedChanged, mergeFeed, mergeRecords, recordsFromJson, typeFor, typeSetByHand } from './feed.js';
+import { feedChanged, mergeFeed, mergeRecords, recordsFromJson, typeSetByHand } from './feed.js';
 import { feedTokenInfo, createFeedToken, revokeFeedToken, feedTokenValid } from './feed-token.js';
 import { autoBackup } from './backup.js';
 import { syncLansweeper } from './lansweeper.js';
