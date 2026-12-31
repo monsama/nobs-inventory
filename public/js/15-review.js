@@ -138,7 +138,7 @@ function merge(pairs, how = ''){
       queuesMoved = add.join('\n').slice(0, 4000); delete o.queues;
     }
     const filled = [];
-    if (!dock) for (const k of ['serial', 'model', 'os', 'domain', 'mac', 'user']) if (o[k] && !t[k]){ t[k] = o[k]; filled.push(k); if (o.src && o.src[k]) (t.src ??= {})[k] = o.src[k]; }
+    if (!dock) for (const k of ['serial', 'model', 'os', 'domain', 'mac', 'user', 'adGuid']) if (o[k] && !t[k]){ t[k] = o[k]; filled.push(k); if (o.src && o.src[k]) (t.src ??= {})[k] = o.src[k]; }
     /* Only the relations moved here are checked: one that now links the device to itself, or one the device already has
        (same ends, kind, port and LAG), goes. Parallel links elsewhere are left alone. */
     const moved = rels.filter(r => r.from === o.id || r.to === o.id);

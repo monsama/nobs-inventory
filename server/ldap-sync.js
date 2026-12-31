@@ -171,7 +171,14 @@ export function applyComputers(s, computers, now = new Date(), queues = null) {
   /* A device named as the account is (PC-NB35) is the account's own; another named by its DNS name (pc-nb35.corp.example,
      often a second record a docking station's network adapter left in Lansweeper) is not given it as well. */
   const named = new Set(s.objs.filter(o => o.status !== 'retired' && o.name).map(o => low(o.name)));
-  const accountOf = o => { const key = String(o.name).toLowerCase(); const c = byName.get(key) || byName.get(key.split('.')[0]); return c && low(c.name) !== key && named.has(low(c.name)) ? undefined : c; };
+  /* A device tied to an account by the account's id (objectGUID, o.adGuid) is found by it whatever either is named now:
+     a computer renamed in AD stays one device. An account another device is tied to is that device's, not a namesake's. */
+  const byGuid = new Map(computers.filter(c => c && c.guid).map(c => [c.guid, c]));
+  const guidTaken = new Set(s.objs.filter(o => o.status !== 'retired' && o.adGuid).map(o => o.adGuid));
+  const byNameOf = o => { const key = String(o.name).toLowerCase(); const c = byName.get(key) || byName.get(key.split('.')[0]);
+    if (!c || (low(c.name) !== key && named.has(low(c.name)))) return undefined;
+    return c.guid && c.guid !== o.adGuid && guidTaken.has(c.guid) ? undefined : c; };
+  const accountOf = o => (o.adGuid && byGuid.get(o.adGuid)) || byNameOf(o);
   /* A read that would take the AD mark from more than half of the devices that have it (10 at least) is most likely a
      search that came back short (a base or a filter changed, a page that broke off), not half the computers deleted:
      those devices keep their mark and none is found gone; Health says so (s.adShort). */
@@ -193,10 +200,21 @@ export function applyComputers(s, computers, now = new Date(), queues = null) {
     if (o.status === 'retired' || !o.name) continue;
     const c = accountOf(o);
     if (short && !c && o.inAd) continue;
+    /* Found by the id it was tied to before, under another name than its own: the computer was renamed in AD. */
+    const renamed = !!c && !!o.adGuid && byGuid.get(o.adGuid) === c && ![c.name, c.dns, String(c.dns || '').split('.')[0]].map(low).filter(Boolean)
+      .some(k => k === low(o.name) || k === low(o.name).split('.')[0]);
     const groups = c && c.groups.length ? c.groups : null;
     /* Whether the device has a computer account in Active Directory: with Graph, this tells an AD-only device apart. */
     const ad = c ? adOf(c) : null;
     let changed = false;
+    if (c && c.guid && o.adGuid !== c.guid) { o.adGuid = c.guid; changed = true; }
+    /* The new name, unless a person named the device, it is kept from the syncs, or another device has that name already
+       (one the sync added from the renamed account before: it is merged by hand). */
+    if (renamed && !o.excluded && !o.detached && pickOf(o, 'name') !== 'hand'
+      && !s.objs.some(x => x !== o && x.status !== 'retired' && !(x.review && (x.review.ignored || x.review.merged)) && low(x.name) === low(c.name))) {
+      (s.history[o.id] ??= []).unshift({ t: at, msg: `Active Directory: Name changed from ${o.name} to ${c.name}: the computer account was renamed` });
+      o.name = c.name; changed = true;
+    }
     /* The account's description fills the purpose; its location only a location the inventory knows by that name, so a
        free text never makes a new one. What AD says of each is kept beside the field (o.vals), to pick from on the page. */
     /* A printer: the location of its print queue in AD, when it has no computer account of its own. */
@@ -297,18 +315,19 @@ function adOf(c) {
    so they are not offered again), as s.adUnmatched for intakeFromAd. A disabled account is not offered.
    Returns { adUnmatched, adDisabled }. */
 export function listAdUnmatched(s, computers) {
-  const known = new Set();
+  const known = new Set(), guids = new Set(s.objs.map(o => o.adGuid).filter(Boolean));
   for (const o of s.objs) if (o.name) { known.add(low(o.name)); known.add(low(o.name).split('.')[0]); }
   const list = [], seen = new Set();
   let disabled = 0;
   for (const c of computers) {
     const keys = [c.name, c.dns, String(c.dns || '').split('.')[0]].map(low).filter(Boolean);
-    if (keys.some(k => known.has(k)) || seen.has(low(c.name))) continue;
+    /* An account a device is tied to by its id is that device, whatever it is named now. */
+    if (keys.some(k => known.has(k)) || (c.guid && guids.has(c.guid)) || seen.has(low(c.name))) continue;
     if (c.disabled) { disabled++; continue; }
     seen.add(low(c.name));
     list.push({ id: low(c.name), name: c.name, ...(c.dns ? { dns: c.dns } : {}), ...(c.os ? { os: c.os } : {}), ...(c.domain ? { domain: c.domain } : {}),
       ...(c.logon ? { logon: c.logon } : {}), ...(c.created ? { created: c.created } : {}), ...(c.pwdSet ? { pwdSet: c.pwdSet } : {}), ...(c.ou ? { ou: c.ou } : {}), ...(c.groups && c.groups.length ? { groups: c.groups } : {}),
-      ...Object.fromEntries(['description', 'managedBy', 'location'].filter(k => c[k]).map(k => [k, c[k]])), ...(c.services && c.services.length ? { services: c.services } : {}) });
+      ...Object.fromEntries(['description', 'managedBy', 'location'].filter(k => c[k]).map(k => [k, c[k]])), ...(c.services && c.services.length ? { services: c.services } : {}), ...(c.guid ? { guid: c.guid } : {}) });
   }
   s.adUnmatched = list.sort((a, b) => a.name.localeCompare(b.name)).slice(0, 2000);
   return { adUnmatched: list.length, adDisabled: disabled };
@@ -355,7 +374,7 @@ export function addFromAd(s, ids, who, now = new Date(), { review = false } = {}
     const src = { name: 'ad', ...(d.os ? { os: 'ad' } : {}), ...(d.domain ? { domain: 'ad' } : {}), ...(d.description ? { purpose: 'ad' } : {}) };
     const o = { id: 'o' + s.seq, code: 'INV-' + String(s.codeN).padStart(4, '0'), type: adType(s, d), name: d.name, serial: '', status: 'active',
       loc: '', feed: null, ...(d.os ? { os: d.os } : {}), ...(d.domain ? { domain: d.domain } : {}), ...(d.description ? { purpose: d.description } : {}), ...(Object.keys(src).length ? { src } : {}),
-      inAd: true, ...(adOf(d) ? { ad: adOf(d) } : {}),
+      inAd: true, ...(adOf(d) ? { ad: adOf(d) } : {}), ...(d.guid ? { adGuid: d.guid } : {}),
       ...(d.groups ? { adGroups: d.groups } : {}), ...(review ? { review: { src: 'ad', at } } : { added: now.toISOString() }) };
     s.objs.push(o);
     (s.history[o.id] ??= []).unshift({ t: at, msg: review ? 'Found in Active Directory: pending' : `Added from Active Directory by ${who}` });
