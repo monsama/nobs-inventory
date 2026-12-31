@@ -9,6 +9,7 @@ import { queueServerSave, render } from './07-render.js';
 import { bindTimeline, timelinePanel } from './29-timeline.js';
 import { applyPatch, fieldNote, fieldPatch, fieldRestore, fieldValue } from './restore.js';
 import { html } from './html.js';
+import { dateTimeText } from './dates.js';
 
 /* A sync writes the field now: a source picked for it, or the automatic order with no value kept by hand. Setting it back
    here would last only until the next sync, so it has no Restore; the source mark is where a field is fixed. */
@@ -21,6 +22,25 @@ const shown = (k, v) => v === undefined || v === null || v === '' ? 'empty' : k 
 /* The field's name as the line wrote it ("Location changed from …"), else its usual name. */
 const labelOf = h => (/^(.+?) (?:changed from|set to|cleared|restored from|back to) /.exec(h.msg || '') || [])[1] || FIELD_LABEL[h.f] || h.f;
 const canRestore = (o, h) => isAdmin() && fieldRestore(h, o, k => syncOwned(o, k));
+/* Who or what made a change, from its line: a sync's name before it ("Lansweeper: …"), Graph's after it ("… (Microsoft
+   Graph)"), the type rules, or the person ("… by Anna Muster"). Returns [source, the line without it]. */
+/** @type {[RegExp, string][]} */
+const SRC_HEAD = [[/^Lansweeper:\s*/, 'Lansweeper'], [/^Active Directory:\s*/, 'AD'], [/^(?:Intune|Microsoft Graph|Entra):\s*/, 'Intune'], [/^Defender:\s*/, 'Defender']];
+export function histSource(msg){
+  const m = String(msg || '');
+  for (const [re, name] of SRC_HEAD) if (re.test(m)) return [name, m.replace(re, '')];
+  const g = / \((?:Microsoft Graph|Intune|Windows Autopilot \(Microsoft Graph\))\)$/.exec(m);
+  if (g) return ['Intune', m.slice(0, g.index)];
+  if (/\bthe type rules\b/.test(m)) return ['Type rules', m.replace(/ by the type rules\b/, '')];
+  const by = / by ([^:()]+?)(?=: | \(|$)/.exec(m);
+  if (by) return [by[1], m.slice(0, by.index) + m.slice(by.index + by[0].length)];
+  if (/^Added from Lansweeper|Lansweeper/.test(m)) return ['Lansweeper', m];
+  if (/Active Directory/.test(m)) return ['AD', m];
+  if (/Microsoft Graph|Intune|Entra|Autopilot/.test(m)) return ['Intune', m];
+  return ['', m];
+}
+/* A line's time as day and time of day: "dd.mm.yyyy hh:mm", or a time written another way before (2026-12-31T17:00Z). */
+const histWhen = t => { const s = /^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/.test(t || '') ? t : dateTimeText(t) || String(t || ''); const i = s.indexOf(' '); return i > 0 ? [s.slice(0, i), s.slice(i + 1)] : [s, '']; };
 const HIST_KEY = 'ni-hist-open';
 const histOpen = () => { try { return localStorage.getItem(HIST_KEY) === '1'; } catch { return false; } };
 export function historyPanel(o){
@@ -28,7 +48,7 @@ export function historyPanel(o){
   if (!list.length) return String(html`<details class="panelbox fold" id="histPanel" hidden></details>`);
   const btn = (h, i) => canRestore(o, h) ? html`<button type="button" class="link hist-restore" data-hrestore="${i}" title="Set ${labelOf(h)} back to ${shown(h.f, h.from)}">Restore</button>` : '';
   /* The Timeline above tells the device's life; this is every change, with Restore: folded until opened (remembered). */
-  return String(html`<details class="panelbox fold" id="histPanel" ${list.length && histOpen() ? 'open' : ''}><summary class="hdr">All changes <span class="cnt">${list.length || 'none'}</span></summary>${list.length ? html`<ul class="hist">${list.map((h, i) => html`<li><time>${h.t}</time><span>${h.msg}</span>${btn(h, i)}</li>`)}</ul>` : html`<div class="chain"><span class="muted">No changes recorded yet.</span></div>`}</details>`);
+  return String(html`<details class="panelbox fold" id="histPanel" ${list.length && histOpen() ? 'open' : ''}><summary class="hdr">All changes <span class="cnt">${list.length || 'none'}</span></summary>${list.length ? html`<div class="hist-head" aria-hidden="true"><span>Date</span><span>Time</span><span>Source</span><span>Change</span></div><ul class="hist" aria-label="Every change, newest first">${list.map((h, i) => { const [d, tm] = histWhen(h.t), [src, text] = histSource(h.msg); return html`<li><time class="h-date">${d}</time><time class="h-time">${tm}</time><span class="h-src" title="${src}">${src || '–'}</span><span class="h-msg">${text}</span>${btn(h, i)}</li>`; })}</ul>` : html`<div class="chain"><span class="muted">No changes recorded yet.</span></div>`}</details>`);
 }
 /* Sets field k of o to v as an edit by hand would, with its line in the history. */
 function setField(o, k, v, msg){

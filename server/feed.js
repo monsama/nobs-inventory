@@ -477,6 +477,15 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
   const attached = attachedIds(s.rels);
   const seen = stamp(now);
   const counts = { created: 0, updated: 0, linked: 0, unchanged: 0 };
+  /* A virtual machine Lansweeper has twice: its own asset from the Windows or Linux scan, and the asset the hypervisor's
+     scan (vCenter) makes of it, of Lansweeper's type "Virtual Machine" (the push calls the machine's own asset of a VM
+     "Virtual machine"). The hypervisor's one, of a name the push also brings as the machine's own asset, is no device of
+     its own: it is left out, and a device made of it before waits in Pending devices, to be merged (below). */
+  const shortName = n => String(n || '').trim().toLowerCase().split('.')[0];
+  const isGuest = r => !!r && String(r.assetType || '').trim() === 'Virtual Machine';
+  const ownNames = new Set(records.filter(r => r && r.name && !isGuest(r)).map(r => shortName(r.name)).filter(Boolean));
+  const guests = records.filter(r => isGuest(r) && ownNames.has(shortName(r.name)));
+  if (guests.length) { records = records.filter(r => !guests.includes(r)); counts.vmGuests = guests.length; }
   const idsBefore = new Set(s.objs.map(o => o.id));
   const pairs = [];
   /* The devices this push has updated so far (a second record merged into one of them is then left alone). */
@@ -789,6 +798,18 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
     if (wasLinked && changed) { found.feed.seen = seen; counts.updated++; }
     else if (!wasLinked) counts.linked++;
     else { found.feed.seen = seen; counts.unchanged++; }
+  }
+  /* A device made before of the hypervisor's record of a virtual machine, beside the device of its own asset: it waits in
+     Pending devices, said as a second record of that device, to be merged once (Resolve). */
+  for (const g of guests) {
+    const ref = g.ref != null ? String(g.ref).trim() : '';
+    const own = ref && byAsset.get(ref);
+    if (!own || own.review || own.excluded || own.detached || own.status === 'retired' || !own.feed || String(own.feed.ref).trim() !== ref) continue;
+    const twin = (byName.get(lc(own.name)) || []).find(o => o !== own && !o.review && o.status !== 'retired' && inPush.has(o));
+    if (!twin) continue;
+    own.review = { src: 'lansweeper', at: seen, vm: twin.id };
+    ((s.history ??= {})[own.id] ??= []).unshift({ t: seen, msg: `Lansweeper: the hypervisor's record of ${twin.name} (${twin.code}), as Lansweeper keeps a virtual machine twice: it waits in Pending devices, to be merged` });
+    counts.vmGuestsPending = (counts.vmGuestsPending || 0) + 1;
   }
   /* Which devices Lansweeper still lists. A push sends every active asset, in batches, each day: a device gets the day it
      was last in one (feed.inPush, written once a day), and the day counts how many devices it brought (n). A day is

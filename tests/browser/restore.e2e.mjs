@@ -38,13 +38,24 @@ try {
   await eventually(() => stored('p1').supplier === 'Beta');
   await p.click('[data-otabgo="history"]');   // that part of the device page is a tab of its own
   await p.waitForSelector('.hist li:first-child [data-hrestore]');
-  assert.match(await p.textContent('.hist li:first-child'), /Supplier changed from Alpha to Beta by Administrator/);
+  assert.match(await p.textContent('.hist li:first-child .h-msg'), /^Supplier changed from Alpha to Beta$/);
+  assert.equal(await p.textContent('.hist li:first-child .h-src'), 'Administrator', 'who made it, in its own column');
+  // the columns stand at the same place on every line, under their headings
+  const cols = await p.$$eval('.hist li', ls => ls.map(l => ['.h-date', '.h-time', '.h-src', '.h-msg'].map(c => Math.round(l.querySelector(c).getBoundingClientRect().left))));
+  const head = await p.$$eval('.hist-head span', ss => ss.map(s => Math.round(s.getBoundingClientRect().left)));
+  assert.ok(cols.length > 1 && cols.every(c => JSON.stringify(c) === JSON.stringify(head)), JSON.stringify({ cols, head }));
+  // the source of a line, from how the syncs, the type rules and people write it
+  assert.deepEqual(await p.evaluate(async () => { const { histSource } = await import('/js/28-restore.js'); return [
+    'Lansweeper: IP changed from 10.0.0.1 to 10.0.0.2', 'Active Directory: Domain filled in: corp.test', 'Compliance changed from noncompliant to compliant (Microsoft Graph)',
+    'Type changed from PC to Server by the type rules: its system is Windows Server 2022', 'Merged into PC-1 by Anna Muster: kept as ignored, so no sync brings it back', 'Added from Lansweeper'].map(histSource); }), [
+    ['Lansweeper', 'IP changed from 10.0.0.1 to 10.0.0.2'], ['AD', 'Domain filled in: corp.test'], ['Intune', 'Compliance changed from noncompliant to compliant'],
+    ['Type rules', 'Type changed from PC to Server: its system is Windows Server 2022'], ['Anna Muster', 'Merged into PC-1: kept as ignored, so no sync brings it back'], ['Lansweeper', 'Added from Lansweeper']]);
   assert.equal(await p.locator('.hist li', { hasText: 'Relation' }).locator('[data-hrestore]').count(), 0, 'a relation is not a field edit');
 
   // Restore: set back at once, saved, noted, with Undo
   await p.click('.hist li:first-child [data-hrestore]');
   await eventually(() => stored('p1').supplier === 'Alpha');
-  assert.match(await p.textContent('.hist li:first-child'), /Supplier restored from \d\d\.\d\d\.\d{4} \d\d:\d\d: Beta → Alpha by Administrator/);
+  assert.match(await p.textContent('.hist li:first-child .h-msg'), /^Supplier restored from \d\d\.\d\d\.\d{4} \d\d:\d\d: Beta → Alpha$/);
   assert.equal(await p.inputValue('#f_p1_supplier'), 'Alpha');
   assert.match(await p.textContent('#toast'), /Supplier restored to Alpha/);
   await p.click('#toast .t-undo');

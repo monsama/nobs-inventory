@@ -1,4 +1,5 @@
 import { followHosts } from '../public/js/follow-host.js';
+import { stamp } from '../public/js/dates.js';
 import { HttpError } from './errors.js';
 import { checkAddress } from './validate.js';
 import { overlapProblem, subnetProblem } from '../public/js/net.js';
@@ -446,7 +447,7 @@ function checkStateRules(s, size = true, newRels = null, portRels = null) {
     /* A device found by a sync and waiting in Pending devices: which source found it, when, and when it was ignored; part:
        merged into a device by hand as a part of it (a firewall's interface), which no sync takes the device's fields from. */
     if (o.review !== undefined && (!o.review || typeof o.review !== 'object' || Array.isArray(o.review) || !INTAKE_SOURCES.includes(o.review.src)
-      || Object.entries(o.review).some(([k, v]) => !['src', 'at', 'ignored', 'merged', 'filled', 'moved', 'part', 'queues'].includes(k) || (k === 'part' && v !== '1') || typeof v !== 'string' || v.length > (k === 'moved' || k === 'queues' ? 4000 : k === 'filled' ? 100 : 40)))) bad(`${o.name}: the review mark names its source and when.`);
+      || Object.entries(o.review).some(([k, v]) => !['src', 'at', 'ignored', 'merged', 'filled', 'moved', 'part', 'queues', 'vm'].includes(k) || (k === 'part' && v !== '1') || typeof v !== 'string' || v.length > (k === 'moved' || k === 'queues' ? 4000 : k === 'filled' ? 100 : 40)))) bad(`${o.name}: the review mark names its source and when.`);
     if (o.ad !== undefined && (!o.ad || typeof o.ad !== 'object' || Array.isArray(o.ad)
       || Object.values(o.ad).some(v => Array.isArray(v) ? v.length > 30 || v.some(x => typeof x !== 'string' || x.length > 60) : typeof v !== 'string' || v.length > 400))) bad(`${o.name}: the Active Directory data is an object of short texts.`);
     /* What each source says of a field ([value, as of]) and the source a person picked for it. */
@@ -688,24 +689,24 @@ export function normalizeVirtual(s, { rules = false } = {}) {
     if (virtualType(o)) { n++; continue; }
     if (rules && (o.type === 'server' || o.type === 'pc') && !o.kind && o.feed && virtualByRules(s, o)) {
       o.kind = 'vm'; n++;
-      if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: new Date().toISOString(), msg: `Kind set to Virtual machine (the type rules call it virtual: ${[o.model && `model ${o.model}`, o.feed.assetType && `Lansweeper type ${o.feed.assetType}`, `name ${o.name || '-'}`].filter(Boolean).join(', ')})` });
+      if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: stamp(new Date()), msg: `Kind set to Virtual machine (the type rules call it virtual: ${[o.model && `model ${o.model}`, o.feed.assetType && `Lansweeper type ${o.feed.assetType}`, `name ${o.name || '-'}`].filter(Boolean).join(', ')})` });
     } else if (rules && (o.type === 'server' || o.type === 'pc') && o.kind === 'vm' && !o.kindHand && !guestOf(s, o.id)
       && autoVm(s, o) && !virtualByRules(s, o)) {
       /* Kind Virtual machine the type rules set once, that they no longer give (Lansweeper now reports another model or
          type): taken off. Never one a person set, nor one a host runs. */
       delete o.kind; n++;
-      if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: new Date().toISOString(), msg: 'Kind Virtual machine taken off (the type rules no longer call it virtual)' });
+      if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: stamp(new Date()), msg: 'Kind Virtual machine taken off (the type rules no longer call it virtual)' });
     } else if (rules && o.type === 'server' && !o.kind && isServerModel(o.model)) {
       /* A server line's model (ProLiant, PowerEdge) is a physical machine. */
       o.kind = 'physical'; n++;
-      if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: new Date().toISOString(), msg: `Kind set to Physical (a server model: ${o.model})` });
+      if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: stamp(new Date()), msg: `Kind set to Physical (a server model: ${o.model})` });
     }
     /* A hypervisor host: a server, not known or physical, that virtual machines run on, or whose system or model says
        hypervisor (ESXi, SimpliVity …). Never over a Kind a person picked, nor over Virtual machine. */
     if (rules && o.type === 'server' && o.feed && (!o.kind || o.kind === 'physical') && !o.kindHand && (hosts.has(o.id) || isHypervisor(o))) {
       const why = hosts.has(o.id) ? 'virtual machines run on it' : 'its system or model is a hypervisor';
       o.kind = 'host'; n++;
-      if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: new Date().toISOString(), msg: `Kind set to Hypervisor host (${why})` });
+      if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: stamp(new Date()), msg: `Kind set to Hypervisor host (${why})` });
     }
   }
   return n;
@@ -729,7 +730,7 @@ const typeMapSaysVm = (s, o) => { const t = String((o.feed && o.feed.assetType) 
 export function saveState(db, s, { restore = false, merged = [] } = {}) {
   normalizeVirtual(s);
   /* What is attached to a device is where it is (follow-host.js); a restored backup is taken as it was. */
-  if (!restore && s && Array.isArray(s.objs)) { const at = new Date().toISOString(); followHosts(s.objs, s.rels, (o, msg) => { if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: at, msg }); }); }
+  if (!restore && s && Array.isArray(s.objs)) { const at = stamp(new Date()); followHosts(s.objs, s.rels, (o, msg) => { if (s.history && typeof s.history === 'object') (s.history[o.id] ??= []).unshift({ t: at, msg }); }); }
   /* A page or backup from before the source picker may still send o.ovr: it becomes picks (fill.js). */
   if (s && Array.isArray(s.objs)) for (const o of s.objs) liftOvr(o, s.policy || {});
   checkState(s);
