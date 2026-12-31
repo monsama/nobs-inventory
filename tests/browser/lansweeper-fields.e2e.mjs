@@ -156,9 +156,17 @@ try {
   await page.evaluate(async () => { (await import('/js/01-core.js')).st.feedOn = true; });
 
   // the other network adapters show under the MAC address, are found by the search, and count as an address in use
-  await page.evaluate(async () => { const c = await import('/js/01-core.js'); c.byId('o2').nics = [{ name: 'Intel Wi-Fi 6 AX201', ip: '10.50.0.7', mac: 'aa:bb:cc:00:00:02', mask: '255.255.0.0', dhcp: 'dhcp' }]; (await import('/js/02-views.js')).openObj('o2'); });
-  await page.waitForSelector('.nics li');
-  assert.match(await page.textContent('.nics li'), /Intel Wi-Fi 6 AX201\s*10\.50\.0\.7 \/ 255\.255\.0\.0\s*aa:bb:cc:00:00:02 · DHCP/);
+  await page.evaluate(async () => { const c = await import('/js/01-core.js'); c.byId('o2').nics = [{ name: 'Intel Wi-Fi 6 AX201', ip: '10.50.0.7', mac: 'aa:bb:cc:00:00:02', mask: '255.255.0.0', dhcp: 'dhcp' }]; c.byId('o2').nicName = 'Intel Ethernet I219-LM'; (await import('/js/02-views.js')).openObj('o2'); });
+  await page.waitForSelector('.nic-card');
+  // "Main adapter" with its name over the address fields, "Other adapters" with a card each, labelled by its kind
+  assert.deepEqual(await page.$$eval('.nic-sec', e => e.map(x => x.textContent.trim().replace(/\s+/g, ' '))), ['Main adapterIntel Ethernet I219-LM', 'Other adapters']);
+  assert.match(await page.textContent('.nic-card'), /Intel Wi-Fi 6 AX201\s*10\.50\.0\.7 \/ 255\.255\.0\.0\s*DHCP · aa:bb:cc:00:00:02/);
+  const nicBox = await page.evaluate(() => {
+    const card = document.querySelector('.nic-card'), lab = card.parentElement.previousElementSibling, ip = document.querySelector('#f_o2_ip').getBoundingClientRect(), c = card.getBoundingClientRect(), l = lab.getBoundingClientRect();
+    const end = document.querySelector('.nic-end'), next = end.nextElementSibling;
+    return { label: lab.textContent.trim(), left: Math.round(c.left - ip.left), right: Math.round(document.querySelector('#f_o2_ip').closest('.ctlrow').firstElementChild.getBoundingClientRect().right - c.right), labelMid: Math.round((l.top + l.bottom) / 2 - (c.top + c.bottom) / 2), endBefore: end.getBoundingClientRect().top >= c.bottom, nextAfter: next ? next.getBoundingClientRect().top >= end.getBoundingClientRect().bottom : true };
+  });
+  assert.deepEqual(nicBox, { label: 'Wi-Fi', left: 0, right: 0, labelMid: 0, endBefore: true, nextAfter: true }, 'the card lines up with the fields, its label in the middle, a line after the block');
   if (shots) await page.locator('.obj .panelbox').first().screenshot({ path: path.join(shots, 'other-adapters.png') });
   assert.deepEqual(await page.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.q = '10.50.0.7'; const r = c.filtered().map(o => o.id); c.st.q = ''; return r; }), ['o2'], 'found by its other address');
   await page.evaluate(async () => (await import('/js/02-views.js')).openObj('o1'));
@@ -166,7 +174,7 @@ try {
   await page.fill('#f_o1_ip', '10.50.0.7'); await page.press('#f_o1_ip', 'Tab');
   // both are DHCP addresses, so it is a note under the address (it has moved), not a warning on saving
   await page.waitForFunction(() => /DHCP address, also recorded on another device: PC-ENDED/.test(document.querySelector('#f_o1_ip_note').textContent));
-  await page.evaluate(async () => { const c = await import('/js/01-core.js'); c.byId('o1').ip = '10.10.20.5'; delete c.byId('o2').nics; });
+  await page.evaluate(async () => { const c = await import('/js/01-core.js'); c.byId('o1').ip = '10.10.20.5'; delete c.byId('o2').nics; delete c.byId('o2').nicName; });
 
   // AD groups from the directory: chips on the device; one opens the table filtered to that group, cleared from the sidebar
   await page.evaluate(async () => { const c = await import('/js/01-core.js'); c.byId('o1').adGroups = ['GPO-Kiosk', 'SW-Office365']; c.byId('o2').adGroups = ['SW-Office365']; (await import('/js/02-views.js')).openObj('o1'); });

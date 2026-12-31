@@ -57,7 +57,7 @@ export function recordsFromCsv(text) {
    found it (firstSeen). Only those it sent are set, so an older push script that sends none keeps what is there. */
 const scanDays = r => Object.fromEntries(['scanned', 'tried', 'firstSeen'].filter(k => r[k]).map(k => [k, r[k]]));
 const FEED_TEXT = ['name', 'serial', 'ip', 'ip6', 'mac', 'os', 'model', 'location', 'assetType', 'ref', 'cpu', 'ram', 'user', 'fw', 'boot', 'disk', 'patch', 'av', 'domain',
-  'mask', 'gateway', 'dns', 'dhcp', 'purchased', 'warranty', 'role', 'chassis', 'userDept', 'userName', 'scanned', 'tried', 'firstSeen', 'price', 'supplier', 'invoice', 'portCount', 'sfpCount'];
+  'mask', 'gateway', 'dns', 'dhcp', 'purchased', 'warranty', 'role', 'chassis', 'nicName', 'userDept', 'userName', 'scanned', 'tried', 'firstSeen', 'price', 'supplier', 'invoice', 'portCount', 'sfpCount'];
 /* Lists joined with "; " (every antivirus product, every drive) are longer than one value. */
 const LONG_TEXT = ['av', 'disk'];
 /* Records pushed as JSON (scripts/Lansweeper-Push.ps1) keep only the known fields, as short text. */
@@ -689,6 +689,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
         ...Object.fromEntries(FEED_FIELDS.map(k => [k, r[k]]).filter(([, v]) => v)),
         ...(r.user ? { user: r.user } : {}),
         ...(r.nics && r.nics.length ? { nics: r.nics } : {}),
+        ...(Array.isArray(r.nics) && r.nicName ? { nicName: r.nicName } : {}),
         ...Object.fromEntries(Object.keys(LS_FILL).filter(k => fieldOrder(s, k).includes('ls')).map(k => [k, k === 'price' ? priceOf(r[k]) : String(r[k] || '').trim()]).filter(([, v]) => v !== null && v !== '')),
         ...(toReview ? { review: { src: 'lansweeper', at: seen } } : { added: new Date().toISOString() })
       };
@@ -752,6 +753,11 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
     const keep = (found.nics || []).filter(n => n.merged), nics = Array.isArray(r.nics) ? [...r.nics.filter(n => !keep.some(k => k.ip === n.ip)), ...keep] : null;
     if (nicsOwned && nics && JSON.stringify(nics) !== JSON.stringify(found.nics || [])) {
       if (nics.length) found.nics = nics; else delete found.nics;
+      changed = true;
+    }
+    /* The main adapter's name goes with the adapters: sent only when they could be read. */
+    if (nicsOwned && Array.isArray(r.nics) && (r.nicName || '') !== (found.nicName || '')) {
+      if (r.nicName) found.nicName = r.nicName; else delete found.nicName;
       changed = true;
     }
     if (fillPorts(s, found, r, seen)) changed = true;
