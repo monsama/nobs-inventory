@@ -14,7 +14,7 @@ export const LS_FILL = { price: 'Price', supplier: 'Supplier', invoice: 'Order /
 
 /* Device fields Intune fills in while they are empty, or replaces where AD filled them (Settings → Entra & Intune →
    "Fill in empty fields"). A device Intune brought in is kept up to date in full. */
-export const GRAPH_FILL = { os: 'Operating system', model: 'Model', mac: 'MAC address', ram: 'Memory', disk: 'Disks' };
+export const GRAPH_FILL = { os: 'Operating system', model: 'Model', mac: 'MAC address', ram: 'Memory', disk: 'Disks', av: 'Antivirus' };
 
 /* Device fields the AD computer account fills in while they are empty (Settings → Active Directory → "Fill in empty
    fields"). The location when it names a room here, or a room its text is mapped to in Settings → Locations; with

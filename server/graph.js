@@ -245,7 +245,11 @@ export async function fetchGraphAll(cfg, now = new Date(), fetchImpl = fetch) {
     try { addSecureBoot(records, await fetchSecureBoot(token, managed, fetchImpl)); }
     catch (e) { secureBootError = 'Secure Boot was not read: ' + e.message; }
   }
-  return { records, users, peopleError, machines, defenderError, autopilot, autopilotError, fallback, secureBootError };
+  /* Microsoft Defender Antivirus as Intune reports it on each Windows device: for the Antivirus field beside Lansweeper. */
+  let protectionError = '';
+  try { addProtection(records, await fetchProtection(token, managed, fetchImpl)); }
+  catch (e) { protectionError = 'The antivirus state was not read: ' + e.message; }
+  return { records, users, peopleError, machines, defenderError, autopilot, autopilotError, fallback, secureBootError, protectionError };
 }
 
 /* ---------- Secure Boot ----------
@@ -282,6 +286,46 @@ export async function fetchSecureBoot(token, managed, fetchImpl = fetch) {
 }
 export function addSecureBoot(records, found) {
   for (const r of records) { const x = r.intuneId && found.get(r.intuneId); if (x && x.keep) r.secureBootKeep = true; else if (x) { r.secureBoot = x.secureBoot; if (x.at) r.secureBootAt = x.at; } }
+}
+
+/* ---------- Microsoft Defender Antivirus from Intune ----------
+   Intune reports each Windows device's protection (windowsProtectionState) only when that one device is asked for:
+   asked in batches of 20, with the permission the sync has. It knows Microsoft Defender Antivirus only, not another
+   product; a device where Defender is off (another product protects it) gets no value from Intune. The text is the one
+   the Lansweeper push writes ("Windows Defender, scanning on, up to date"), with "reboot pending" when Intune says so. */
+export function protectionText(p) {
+  if (!p || typeof p !== 'object' || p.malwareProtectionEnabled !== true) return '';
+  const state = clean(p.deviceState).toLowerCase();
+  const parts = ['Windows Defender', p.realTimeProtectionEnabled === true ? 'scanning on' : 'scanning OFF', p.signatureUpdateOverdue === true ? 'out of date' : 'up to date'];
+  if (p.rebootRequired === true || /rebootpending/.test(state)) parts.push('reboot pending');
+  return parts.join(', ');
+}
+/* Returns a Map of Intune device id to { av } (empty when Defender is off), or { keep: true } when Graph could not
+   answer for the device this time. Throws when Graph refuses the batch, or every device (the permission is missing). */
+export async function fetchProtection(token, managed, fetchImpl = fetch) {
+  const ids = (managed || []).filter(m => managedBy(m.managementAgent) === 'Intune' && /windows/i.test(clean(m.operatingSystem)) && m.id).map(m => m.id);
+  const out = new Map();
+  let refused = 0;
+  for (let i = 0; i < ids.length; i += BATCH) {
+    const part = ids.slice(i, i + BATCH);
+    const body = { requests: part.map((id, n) => ({ id: String(n), method: 'GET', url: `/deviceManagement/managedDevices/${encodeURIComponent(id)}/windowsProtectionState` })) };
+    const r = await fetchImpl(`${GRAPH}/$batch`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS) });
+    if (!r.ok) throw new HttpError(502, `Microsoft Graph answered ${r.status} for the antivirus state.`);
+    const j = await r.json();
+    for (const x of j.responses || []) {
+      const id = part[Number(x.id)];
+      if (!id) continue;
+      if (x.status === 401 || x.status === 403) { refused++; continue; }
+      if (x.status === 429 || x.status >= 500) { out.set(id, { keep: true }); continue; }
+      /* A device that has not reported its protection yet (404) has no value from Intune. */
+      out.set(id, { av: x.status === 200 ? protectionText(x.body) : '' });
+    }
+  }
+  if (refused && !out.size) throw new HttpError(502, 'Microsoft Graph refused the antivirus state (the app needs DeviceManagementManagedDevices.Read.All).');
+  return out;
+}
+export function addProtection(records, found) {
+  for (const r of records) { const x = r.intuneId && found.get(r.intuneId); if (x && x.keep) r.avKeep = true; else if (x && x.av) r.av = x.av; }
 }
 
 /* ---------- installed apps from Intune ----------
@@ -599,6 +643,8 @@ export function applyGraph(s, records, now = new Date()) {
     }
     /* Graph keeps a device it added up to date, until Lansweeper takes it over; then Graph only fills gaps, like everywhere. */
     const owns = !!before.added && !o.feed;
+    /* Graph could not answer for the antivirus this time: what Intune said before stays. */
+    if (r.avKeep && o.vals && o.vals.av && o.vals.av.graph) r.av = o.vals.av.graph[0];
     if (r.secureBootKeep && o.graph && o.graph.secureBoot) { r.secureBoot = o.graph.secureBoot; if (o.graph.secureBootAt) r.secureBootAt = o.graph.secureBootAt; }
     { const g = graphOf(r, at, owns); if (list.length > 1) g.others = othersOf(list, r); o.graph = freshen(o.graph, g); }
     /* What Intune says of each field, as of its last check-in, beside the field (o.vals), to pick from on the page. */
@@ -814,7 +860,7 @@ export async function syncGraph(db, cfg, now = new Date(), fetchImpl = fetch, { 
       apps = { wanted: new Set(want.map(o => o.id)), found: want.length ? await fetchApps(await graphToken(cfg, now, fetchImpl), want.map(o => o.graph.intuneId), fetchImpl) : new Map() };
     } catch (e) { appsError = 'Installed apps were not read: ' + e.message; }
   }
-  const { records, users, peopleError, machines, defenderError, autopilot, autopilotError, fallback, secureBootError } = await fetchGraphAll(cfg, now, fetchImpl);
+  const { records, users, peopleError, machines, defenderError, autopilot, autopilotError, fallback, secureBootError, protectionError } = await fetchGraphAll(cfg, now, fetchImpl);
   const s = loadState(db);
   const idsBefore = new Set(s.objs.map(o => o.id));
   s.graphFields = graphFieldReport(records, fallback, now);
@@ -839,6 +885,7 @@ export async function syncGraph(db, cfg, now = new Date(), fetchImpl = fetch, { 
   if (autopilotError) counts.autopilotError = autopilotError;
   if (cfg.secureBoot === 'on' && !secureBootError) counts.secureBoot = records.filter(r => r.secureBoot).length;
   if (secureBootError) counts.secureBootError = secureBootError;
+  if (protectionError) counts.protectionError = protectionError; else counts.antivirus = records.filter(r => r.av).length;
   /* Installed apps, for the devices Lansweeper sends no software for (Settings → Entra & Intune). An inventory they would
      make too large to keep gets none of them, and the sync says so; the rest of the sync is saved all the same. */
   if (apps) {
