@@ -17,7 +17,7 @@ import { loginCore, mergeSamePeople } from '../public/js/people-match.js';
 import { lsWrites, mappedRoom, markSource, noteValue, pickOf, priceOf } from './fill.js';
 import { parseCsv } from '../public/js/csv.js';
 import { printerDevice, printerIndex, realPrinters } from '../public/js/printers.js';
-import { TWIN_COMPUTERS, sameNameTwin } from '../public/js/name-twin.js';
+import { TWIN_COMPUTERS, hostLike, sameNameTwin } from '../public/js/name-twin.js';
 export { parseCsv };
 import { ipLocationOf, prefixOf, roomForIpLocation, suggestNets } from './lsnet.js';
 import { typeByRules, isServerModel } from '../public/js/type-rules.js';
@@ -482,7 +482,7 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
      "Virtual machine"). The hypervisor's one, of a name the push also brings as the machine's own asset, is no device of
      its own: it is left out, and a device made of it before waits in Pending devices, to be merged (below). */
   const shortName = n => String(n || '').trim().toLowerCase().split('.')[0];
-  const isGuest = r => !!r && String(r.assetType || '').trim() === 'Virtual Machine';
+  const isGuest = r => !!r && (String(r.assetType || '').trim() === 'Virtual Machine' || /^(?:vmware|hyper-v) guest$/i.test(String(r.assetType || '').trim()));
   const ownNames = new Set(records.filter(r => r && r.name && !isGuest(r)).map(r => shortName(r.name)).filter(Boolean));
   const guests = records.filter(r => isGuest(r) && ownNames.has(shortName(r.name)));
   if (guests.length) { records = records.filter(r => !guests.includes(r)); counts.vmGuests = guests.length; }
@@ -524,10 +524,12 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
   /* Lookups by serial number (the first device that has it) and by name, kept up to date as devices are added, so a
      push of thousands does not go through every device for every record. */
   const lc = v => String(v || '').toLowerCase();
-  const bySerial = new Map(), byName = new Map(), byAsset = new Map();
+  const bySerial = new Map(), byName = new Map(), byAsset = new Map(), byShort = new Map();
   const index = o => {
     if (o.serial){ const k = lc(o.serial); bySerial.set(k, [...(bySerial.get(k) || []), o]); }
     const k = lc(o.name); byName.set(k, [...(byName.get(k) || []), o]);
+    /* A device named by a DNS name (srv02.corp.example), also by its first part, for a record of its short name. */
+    if (k.includes('.') && !/^\d{1,3}(\.\d{1,3}){3}$/.test(k)) { const sk = shortName(k); byShort.set(sk, [...(byShort.get(sk) || []), o]); }
     /* Lansweeper's asset id: the same asset whatever its name or serial number says today. */
     const ref = o.feed && o.feed.ref != null && String(o.feed.ref).trim();
     if (ref && !byAsset.has(ref)) byAsset.set(ref, o);
@@ -565,7 +567,10 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
   /* DNS-named records come last, so with mergeTwins on the device they stand for is already here, also when both are new. */
   const dnsNamed = r => (!r.serial || isPlaceholderSerial(r.serial)) && /^[^.\s]+\.[^.\s]+/.test(r.name || '') && !/^\d{1,3}(\.\d{1,3}){3}$/.test(r.name);
   const cleaned = [];
-  for (const raw of [...records.filter(r => !dnsNamed(r)), ...records.filter(dnsNamed)]) {
+  /* Records with a serial number first, then those without, then the DNS-named ones: a dock's or a second record of a
+     device always finds the device already here, whatever order Lansweeper lists two assets of one name in. */
+  const realSerialOf = r => !!(r && r.serial && !isPlaceholderSerial(r.serial));
+  for (const raw of [...records.filter(r => !dnsNamed(r) && realSerialOf(r)), ...records.filter(r => !dnsNamed(r) && !realSerialOf(r)), ...records.filter(dnsNamed)]) {
     const r = clean(raw);
     cleaned.push(r);
     if (!r.name && !r.serial) continue;
@@ -595,9 +600,37 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
        or the API's ids before the push) is matched by name as before. */
     const otherAsset = o => { const k = o.feed && o.feed.ref != null ? String(o.feed.ref).trim() : '';
       return !!ref && !!k && k !== ref && (pushRefs.has(k) || !!(pushedRefs && pushedRefs.has(k))); };
-    const sameName = inUse(r.name ? (byName.get(lc(r.name)) || []).filter(o => !(r.serial && o.serial && lc(o.serial) !== lc(r.serial)) && !(ipName && o.status === 'retired') && !otherAsset(o)) : []);
+    /* The hypervisor's record of a virtual machine is never the machine's own asset by its name: it waits as its second record. */
+    const ownAsset = o => isGuest(r) && !!ref && !!o.feed && o.feed.ref != null && String(o.feed.ref).trim() !== ref && !isGuest(o.feed);
+    const sameName = inUse(r.name ? (byName.get(lc(r.name)) || []).filter(o => !(r.serial && o.serial && lc(o.serial) !== lc(r.serial)) && !(ipName && o.status === 'retired') && !otherAsset(o) && !ownAsset(o)) : []);
     const sameSerial = inUse(r.serial ? bySerial.get(lc(r.serial)) || [] : []);
     let found = (ref && byAsset.get(ref)) || one(sameSerial) || one(sameSerial.filter(o => lc(o.name) === lc(r.name))) || (!sameSerial.length ? one(sameName) : null);
+    /* A record with a serial number, of the host name of one device here without one: that device. One a second record made
+       first (a dock's, the hypervisor's of a virtual machine, in an earlier part of the push or on an earlier day), or one
+       another source added under the other form of the name (SRV02 and srv02.corp.example). The record it was made of
+       becomes its second record, and waits in Pending devices when Lansweeper brings it again. */
+    if (!found && realSerialOf(r) && !ipName && r.name && !sameSerial.length && hostLike(shortName(r.name))) {
+      const k = lc(r.name), sk = shortName(r.name);
+      const near = [...new Set([...(byName.get(k) || []), ...(sk !== k ? byName.get(sk) || [] : []), ...(byShort.get(sk) || [])])]
+        .filter(o => o.status !== 'retired' && !o.review && !matched.has(o.id));
+      const bare = near.filter(o => !o.serial || isPlaceholderSerial(o.serial));
+      /* Each asset of these names once: more than two is a model's name many devices share, never a second record. */
+      const refs = new Set([...near.map(o => (o.feed && o.feed.ref != null ? String(o.feed.ref).trim() : o.id)), ...[k, sk].flatMap(n => pushNames.get(n) || []).filter(Boolean), ref].filter(Boolean));
+      const c = bare.length === 1 && near.length === 1 && refs.size <= 2 && !bare[0].excluded && !bare[0].detached ? bare[0] : null;
+      const macOk = c && (() => { const a = lc(c.mac).replace(/[^0-9a-f]/g, ''), b = lc(r.mac).replace(/[^0-9a-f]/g, '');
+        return !a || !b || a === b || !c.feed || TWIN_COMPUTERS.includes(typeFor(s, r.assetType, r.model, roleOf(r.role, r.os), r.name, r.chassis)); })();
+      if (c && macOk) {
+        const old = c.feed && c.feed.ref != null ? String(c.feed.ref).trim() : '';
+        if (old && ref && old !== ref) { byAsset.delete(old); c.feed.ref = r.ref; }
+        if (ref) byAsset.set(ref, c);
+        c.serial = r.serial; markSource(c, 'serial', 'ls'); bySerial.set(lc(r.serial), [...(bySerial.get(lc(r.serial)) || []), c]);
+        ((s.history ??= {})[c.id] ??= []).unshift({ t: seen, msg: old && ref && old !== ref
+          ? `Lansweeper: asset ${ref} (serial number ${r.serial}) is this device; asset ${old}, without a serial number, that it was made of is its second record`
+          : `Lansweeper: ${r.name} (serial number ${r.serial}) is this device` });
+        counts.takenOver = (counts.takenOver || 0) + 1;
+        found = c;
+      }
+    }
     if (!found && (sameName.length > 1 || sameSerial.length > 1)) { counts.ambiguous = (counts.ambiguous || 0) + 1; continue; }
     /* Another asset of exactly the name of a device here that has a serial number, itself without one: most likely the
        same notebook, found again through a dock's or a USB network adapter (its model that adapter's maker). It is a
@@ -677,7 +710,10 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
     }
     if (!found) {
       if (!r.name) continue;
-      const toReview = !!(ipOnly || twin || nameTwin || (!byHand && intakeOf(s, 'lansweeper') === 'review'));
+      /* Another serial number under the host name of one device here (a new mainboard, a replacement machine named as the
+         old one): a person decides in Pending devices whether it is that device or another one. */
+      const replaces = realSerialOf(r) && hostLike(r.name) && (byName.get(lc(r.name)) || []).filter(o => o.status !== 'retired' && !o.review && o.serial && !isPlaceholderSerial(o.serial) && lc(o.serial) !== lc(r.serial)).length === 1;
+      const toReview = !!(ipOnly || twin || nameTwin || replaces || (!byHand && intakeOf(s, 'lansweeper') === 'review'));
       if (toReview) {
         waiting ??= s.objs.filter(o => o.review && !o.review.ignored).length;
         if (waiting >= REVIEW_MAX) { counts.reviewFull = (counts.reviewFull || 0) + 1; continue; }
@@ -726,6 +762,14 @@ export function mergeRecords(s, records, now = new Date(), ipLocations = null, {
        stays the same would look unscanned after a while. */
     if (found.feed){ const days = scanDays(r); if (Object.entries(days).some(([k, v]) => found.feed[k] !== v)){ Object.assign(found.feed, days); counts.scans = (counts.scans || 0) + 1; } }
     let changed = false;
+    /* The serial number Lansweeper scanned, on a device without one (another source added it by its name): Autopilot,
+       Intune and the duplicate checks find the device by it. Never one another device has, nor over one typed by hand. */
+    if ((!found.serial || isPlaceholderSerial(found.serial)) && realSerialOf(r) && pickOf(found, 'serial') !== 'hand'
+      && !(bySerial.get(lc(r.serial)) || []).some(o => o !== found && o.status !== 'retired')) {
+      found.serial = r.serial; markSource(found, 'serial', 'ls'); bySerial.set(lc(r.serial), [...(bySerial.get(lc(r.serial)) || []), found]);
+      ((s.history ??= {})[found.id] ??= []).unshift({ t: seen, msg: `Lansweeper: Serial number filled in: ${r.serial}` });
+      changed = true;
+    }
     /* A device still filed as Other gets the type the rules now find (new rules, a better model name), unless a person
        chose its type; a device that has a type keeps it (Settings → Feed → Apply to existing devices changes those). */
     if (found.type === 'other' && s.feedOn !== false && !typeSetByHand(s, found)) {

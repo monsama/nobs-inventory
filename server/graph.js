@@ -582,6 +582,11 @@ export function applyGraph(s, records, now = new Date()) {
   for (const o of strays) for (const id of [o.graph.id, o.graph.intuneId, realAadId(o.graph.aadId) ? o.graph.aadId : '']) if (id && !strayBy.has(low(id))) strayBy.set(low(id), o);
   const usual = live.filter(o => !strays.includes(o));
   const bySerial = groupBy(usual, o => low(o.serial)), byName = groupBy(usual, o => low(o.name));
+  /* A device named by a DNS name (mac-07.corp.local), also by its first part: Intune names it MAC-07. */
+  const IP4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+  const byShortName = groupBy(usual.filter(o => low(o.name).includes('.') && !IP4.test(low(o.name))), o => low(o.name).split('.')[0]);
+  const nameList = n => { const k = low(n), exact = byName.get(k) || []; if (exact.length || IP4.test(k)) return exact;
+    const sk = k.split('.')[0]; return [...new Set([...(byShortName.get(sk) || []), ...(sk !== k ? byName.get(sk) || [] : [])])]; };
   /* Entra's device id finds the device whatever its name says today, also one with no serial number (hybrid joined). */
   /* Not the empty id Intune gives a device that is not in Entra (all zeros), and only one device per id. */
   const realAad = realAadId;
@@ -598,7 +603,7 @@ export function applyGraph(s, records, now = new Date()) {
     const aad0 = realAad(r.aadId) && byAad.get(low(r.aadId));
     const aad = aad0 && !(r.serial && aad0.serial && low(aad0.serial) !== low(r.serial)) ? aad0 : null;
     const found = (aad && [aad]) || (r.serial && bySerial.get(low(r.serial)))
-      || (r.name && (byName.get(low(r.name)) || []).filter(o => !(o.serial && r.serial && low(o.serial) !== low(r.serial)))) || [];
+      || (r.name && nameList(r.name).filter(o => !(o.serial && r.serial && low(o.serial) !== low(r.serial)))) || [];
     /* Another serial number is another machine, also for a stray. */
     const stray0 = [r.graphId, r.intuneId, realAad(r.aadId) ? r.aadId : ''].map(id => id && strayBy.get(low(id))).find(Boolean);
     const stray = stray0 && !(stray0.serial && r.serial && low(stray0.serial) !== low(r.serial)) ? stray0 : null;
@@ -653,8 +658,17 @@ export function applyGraph(s, records, now = new Date()) {
     if (o.excluded || o.detached) continue;
     /* A device Autopilot brought in before it was set up is named by its serial number: its name in Intune replaces it,
        unless another device already has that name (the directory sync may have added it meanwhile). */
+    /* The directory sync may have added the machine meanwhile by its name (a hybrid join): that device, from AD alone and
+       without a serial number, waits in Pending devices as a second record of this one, to be merged. */
+    const adTwin = o.autopilot && o.serial && o.name === o.serial && r.name && low(r.name) !== low(o.serial)
+      ? s.objs.filter(x => x !== o && x.status !== 'retired' && low(x.name) === low(r.name)) : [];
+    if (adTwin.length === 1 && !adTwin[0].review && adTwin[0].inAd && !adTwin[0].feed && !adTwin[0].graph && !adTwin[0].serial && !adTwin[0].excluded && !adTwin[0].detached) {
+      const x = adTwin[0];
+      x.review = { src: 'ad', at };
+      (s.history[x.id] ??= []).unshift({ t: at, msg: `Waits in Pending devices: ${r.name} is ${o.code}, set up with Autopilot (serial number ${o.serial}, Microsoft Graph)` });
+    }
     if (o.autopilot && o.serial && o.name === o.serial && r.name && low(r.name) !== low(o.serial)
-      && !s.objs.some(x => x !== o && x.status !== 'retired' && low(x.name) === low(r.name))) {
+      && !s.objs.some(x => x !== o && x.status !== 'retired' && !x.review && low(x.name) === low(r.name))) {
       (s.history[o.id] ??= []).unshift({ t: at, msg: `Name changed from ${o.name} to ${r.name}: set up with Autopilot (Microsoft Graph)` });
       o.name = r.name;
     }

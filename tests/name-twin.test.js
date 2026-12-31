@@ -90,14 +90,81 @@ test('a virtual machine Lansweeper has twice: the hypervisor\'s record is no dev
   assert.deepEqual(s.objs.filter(o => !o.review).map(o => o.feed.ref).sort(), ['2281', '2290'], 'the machine\'s own asset, and a VM only the hypervisor knows');
   // made before as two devices: the hypervisor's one waits in Pending, said as the other's record
   const t = { objs: [], rels: [], users: [], types: {}, history: {}, locs: [], policy: {}, intake: { lansweeper: 'direct' } };
-  mergeRecords(t, recordsFromJson([hyp]), new Date('2026-12-30T20:00:00Z'));
-  mergeRecords(t, recordsFromJson([{ ...own, name: 'acmedc03.corp.example' }]), new Date('2026-12-30T20:01:00Z'));
-  const two = t.objs.find(o => o.feed.ref === '2281'); two.name = 'ACMEDC03';
+  t.objs.push({ id: 'o1', code: 'INV-2280', type: 'server', name: 'ACMEDC03', serial: '', status: 'active', ovr: {}, mac: hyp.mac, feed: { sys: 'Lansweeper', ref: '2280', assetType: 'Virtual Machine' } },
+    { id: 'o2', code: 'INV-2281', type: 'server', name: 'ACMEDC03', serial: own.serial, status: 'active', ovr: {}, mac: own.mac, feed: { sys: 'Lansweeper', ref: '2281', assetType: 'Virtual machine' } });
+  t.seq = 102; t.codeN = 2281;
+  const two = t.objs[1];
   assert.equal(t.objs.filter(o => !o.review).length, 2);
   mergeRecords(t, recordsFromJson([hyp, own]), new Date('2026-12-31T10:00:00Z'));
   const h = t.objs.find(o => o.feed.ref === '2280');
   assert.equal(h.review && h.review.vm, two.id, 'waits in Pending as the record of the other');
-  assert.match(t.history[h.id][0].msg, /hypervisor's record of ACMEDC03/);
+  assert.ok(t.history[h.id].some(x => /hypervisor's record of ACMEDC03/.test(x.msg)), 'said why');
   assert.ok(!two.review, 'the machine\'s own stays');
   checkState(t);
+});
+
+test('duplicates: the order and the parts of a push, guest type names, a new mainboard, DNS and short names, placeholder serials', async () => {
+  const { mergeRecords, recordsFromJson } = await import('../server/feed.js');
+  const { checkState } = await import('../server/state.js');
+  const base = (objs = []) => ({ objs, rels: [], users: [], types: {}, history: {}, locs: [], policy: {}, seq: 100, codeN: 0, intake: { lansweeper: 'direct' } });
+  const active = s => s.objs.filter(o => o.status !== 'retired' && !o.review).map(o => `${o.name}/${o.serial || '-'}`);
+  const day1 = new Date('2026-12-30T10:00:00Z'), day2 = new Date('2026-12-31T10:00:00Z');
+  const nb = { name: 'ACMENB29', ref: '10', serial: '5CG4507255', assetType: 'Windows', role: 'workstation', model: 'HP EliteBook 840', mac: 'aa:bb:cc:dd:ee:01' };
+  const dock = { name: 'ACMENB29', ref: '11', assetType: 'Windows', model: 'Winstars Technology Ltd', mac: '80:3F:5D:08:09:11' };
+  // the dock's record listed first in one push: one device, the dock waits
+  let s = base(); mergeRecords(s, recordsFromJson([dock, nb]), day1);
+  assert.deepEqual(active(s), ['ACMENB29/5CG4507255']); checkState(s);
+  // the dock's record in an earlier part of the push, or on an earlier day: the device it made is the notebook
+  s = base(); const refs = new Set(['11']); mergeRecords(s, recordsFromJson([dock]), day1, [], { pushedRefs: new Set() });
+  mergeRecords(s, recordsFromJson([nb]), day1, [], { pushedRefs: refs });
+  assert.deepEqual(active(s), ['ACMENB29/5CG4507255'], 'taken over across the parts of a push');
+  assert.equal(s.objs[0].feed.ref, '10', 'the notebook\'s asset');
+  assert.ok(s.history[s.objs[0].id].some(h => /asset 11, without a serial number, that it was made of is its second record/.test(h.msg)));
+  mergeRecords(s, recordsFromJson([nb, dock]), day2);
+  assert.deepEqual(active(s), ['ACMENB29/5CG4507255'], 'and the dock\'s record waits from then on'); checkState(s);
+  // the hypervisor's record in an earlier part of the push, and other type names for it
+  const own = { name: 'SRV01', ref: '200', serial: 'VMware-42 1a 2b', assetType: 'Virtual machine', model: 'VMware, Inc. VMware Virtual Platform', role: 'server', os: 'Windows Server 2022', mac: '00:50:56:aa:bb:cc' };
+  const vc = { name: 'SRV01', ref: '201', assetType: 'Virtual Machine', mac: '00:50:56:aa:bb:cc' };
+  s = base(); mergeRecords(s, recordsFromJson([vc]), day1, [], { pushedRefs: new Set() });
+  mergeRecords(s, recordsFromJson([own]), day1, [], { pushedRefs: new Set(['201']) });
+  assert.deepEqual(active(s), ['SRV01/VMware-42 1a 2b']);
+  for (const t of ['VMware Guest', 'Hyper-V Guest']) {
+    s = base(); mergeRecords(s, recordsFromJson([{ ...vc, assetType: t }, own]), day1);
+    assert.deepEqual(active(s), ['SRV01/VMware-42 1a 2b'], t);
+  }
+  // another serial number under the name of one device here: it waits, a person decides
+  s = base(); mergeRecords(s, recordsFromJson([nb]), day1);
+  mergeRecords(s, recordsFromJson([{ ...nb, ref: '12', serial: '5CG9999999' }]), day2);
+  assert.deepEqual(active(s), ['ACMENB29/5CG4507255']);
+  assert.ok(s.objs.find(o => o.serial === '5CG9999999').review, 'the new serial number waits'); checkState(s);
+  // the DNS name first and the short name with a serial number the next day, and the other way round
+  s = base(); mergeRecords(s, recordsFromJson([{ name: 'srv02.corp.example', ref: '300', mac: '00:11:22:33:44:55' }]), day1);
+  mergeRecords(s, recordsFromJson([{ name: 'SRV02', ref: '301', serial: 'CZ1234', mac: '00:11:22:33:44:55' }]), day2);
+  assert.deepEqual(active(s), ['srv02.corp.example/CZ1234']);
+  s = base(); mergeRecords(s, recordsFromJson([{ name: 'SRV03', ref: '310' }]), day1);
+  mergeRecords(s, recordsFromJson([{ name: 'srv03.corp.example', ref: '311', serial: 'CZ5' }]), day2);
+  assert.deepEqual(active(s), ['SRV03/CZ5']); checkState(s);
+  // a placeholder serial number counts as none
+  s = base(); mergeRecords(s, recordsFromJson([{ name: 'PC7', ref: '400', serial: 'To be filled by O.E.M.' }, { name: 'PC7', ref: '401', serial: 'ABC' }]), day1);
+  assert.deepEqual(active(s), ['PC7/ABC']);
+  // the serial number fills a device another source added by its name; not one another device has
+  s = base([{ id: 'o1', code: 'INV-0001', type: 'pc', name: 'PC-7', serial: '', status: 'active', inAd: true }]);
+  mergeRecords(s, recordsFromJson([{ name: 'PC-7', ref: '500', serial: 'SN777' }]), day1);
+  assert.equal(s.objs[0].serial, 'SN777');
+  assert.ok(s.history.o1.some(h => /Serial number filled in: SN777/.test(h.msg))); checkState(s);
+  // eighteen access points of one name without a serial number, and one with: still nineteen
+  s = base(); mergeRecords(s, recordsFromJson([...Array.from({ length: 18 }, (_, i) => ({ name: 'Instant On', ref: String(600 + i), mac: `00:00:00:00:00:${String(i).padStart(2, '0')}` })), { name: 'Instant On', ref: '700', serial: 'AP1', mac: '00:00:00:00:01:00' }]), day1);
+  assert.equal(active(s).length, 19);
+});
+
+test('duplicates: Graph finds a device named by its DNS name; settle keeps a short name beside its DNS name waiting', async () => {
+  const { applyGraph } = await import('../server/graph.js');
+  const { settleWaiting } = await import('../server/settle.js');
+  const s = { objs: [{ id: 'o1', code: 'INV-0001', type: 'pc', name: 'mac-07.corp.local', serial: '', status: 'active', feed: { sys: 'Lansweeper', ref: '1' } }], rels: [], users: [], types: {}, history: {}, locs: [], policy: {}, seq: 100, codeN: 1, intake: { graph: 'direct' } };
+  applyGraph(s, [{ name: 'MAC-07', serial: 'C02XYZ', graphId: 'g1', aadId: '11111111-1111-1111-1111-111111111111', os: 'macOS' }], new Date('2026-12-31T10:00:00Z'));
+  assert.equal(s.objs.filter(o => !o.review && o.status !== 'retired').length, 1, 'one device');
+  assert.equal(s.objs[0].serial, 'C02XYZ');
+  const t = { objs: [{ id: 'o1', code: 'INV-0001', type: 'server', name: 'srv-lx1.corp.local', serial: 'VMW1', status: 'active' },
+    { id: 'o2', code: '', type: 'server', name: 'SRV-LX1', serial: '', status: 'active', inAd: true, review: { src: 'ad', at: '30.12.2026 10:00' } }], rels: [], users: [], types: {}, history: {}, locs: [], policy: {}, intake: { ad: 'direct' } };
+  assert.equal(settleWaiting(t, '31.12.2026 10:00', new Date('2026-12-31T10:00:00Z')), 0, 'not added beside its DNS name');
 });

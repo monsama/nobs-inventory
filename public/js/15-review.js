@@ -52,18 +52,22 @@ function indexes(){
   const key = objs.length + ':' + REVIEW.length;
   if (idx && idx.key === key) return idx;
   const add = (m, k, x) => { if (k){ const a = m.get(k); if (a) a.push(x); else m.set(k, [x]); } };
-  const inv = { serial: new Map(), name: new Map() }, wait = { serial: new Map(), name: new Map() };
-  for (const x of objs) if (x.status !== 'retired'){ add(inv.serial, realSerial(x.serial), x); add(inv.name, lc(x.name), x); }
+  const inv = { serial: new Map(), name: new Map(), short: new Map() }, wait = { serial: new Map(), name: new Map() };
+  for (const x of objs) if (x.status !== 'retired'){ add(inv.serial, realSerial(x.serial), x); add(inv.name, lc(x.name), x); add(inv.short, shortName(x.name), x); }
   for (const x of REVIEW) if (!x.review.ignored && !x.review.merged){ add(wait.serial, realSerial(x.serial), x); add(wait.name, lc(x.name), x); }
   idx = { key, inv, wait, why: new WeakMap() };
   queueMicrotask(() => { idx = null; });
   return idx;
 }
 const other = (list, o) => (list || []).find(x => x !== o) || null;
+/* The host name: SRV-LX1 and srv-lx1.corp.local are one machine's names (an address is its own). */
+const shortName = n => { const k = lc(n); return IPV4.test(k) ? k : k.split('.')[0]; };
 export function mergeTarget(o){
   if (!o) return null;
   const { inv } = indexes(), tw = twinOf(o);
-  return (realSerial(o.serial) && other(inv.serial.get(realSerial(o.serial)), o)) || other(inv.name.get(lc(o.name)), o)
+  /* By the host name too, unless the two have different serial numbers (two machines) or a person kept both. */
+  const byShort = o.notTwin ? null : (inv.short.get(shortName(o.name)) || []).find(x => x !== o && !(realSerial(o.serial) && realSerial(x.serial) && realSerial(o.serial) !== realSerial(x.serial))) || null;
+  return (realSerial(o.serial) && other(inv.serial.get(realSerial(o.serial)), o)) || other(inv.name.get(lc(o.name)), o) || byShort
     || (tw && tw.status !== 'retired' && objs.includes(tw) ? tw : null);
 }
 /* Why a device waits in Pending devices, in a few words, the reason that matters most first. clear: nothing about it needs a

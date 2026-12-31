@@ -253,8 +253,16 @@ test('Autopilot: Intune\'s name is not given when another device has it; a model
   const s = state([{ id: 'a', name: 'SER9', serial: 'SER9', status: 'active', type: 'pc', autopilot: { groupTag: 'X' } }, { id: 'b', name: 'PC-9', status: 'active', type: 'pc', inAd: true }]);
   s.modelMap = { 'HP EliteBook': 'EliteBook 840' };
   applyGraph(s, [rec({ name: 'PC-9', serial: 'SER9' })], NOW);
-  assert.equal(s.objs[0].name, 'SER9', 'not a second PC-9');
+  // the AD account of a hybrid join: it waits in Pending as this device's second record, and Intune's name is given
+  assert.equal(s.objs[0].name, 'PC-9', 'named as in Intune');
+  assert.ok(s.objs[1].review && s.objs[1].review.src === 'ad', 'the AD-only device waits, to be merged');
+  assert.ok(s.history.b.some(h => /set up with Autopilot/.test(h.msg)), 'said why');
   assert.equal(s.objs[0].model, 'EliteBook 840', 'the renamed model, not Intune\'s');
+  // a device of that name another sync knows (Lansweeper) is another machine: the name is not given, nothing waits
+  const u = state([{ id: 'a', name: 'SER8', serial: 'SER8', status: 'active', type: 'pc', autopilot: { groupTag: 'X' } }, { id: 'b', name: 'PC-8', status: 'active', type: 'pc', inAd: true, feed: { sys: 'Lansweeper', ref: '7' } }]);
+  applyGraph(u, [rec({ name: 'PC-8', serial: 'SER8' })], NOW);
+  assert.equal(u.objs[0].name, 'SER8', 'not a second PC-8');
+  assert.ok(!u.objs[1].review);
 });
 
 test('sign-in lock: an address that signed in to a login before is not locked out by failures from elsewhere', () => {
