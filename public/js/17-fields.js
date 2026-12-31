@@ -372,8 +372,10 @@ export function propRow(o, f, menu = ''){
   const comboNoteSlot = k === 'model' || k === 'ip' ? `<span hidden></span><p class="fieldnote" id="f_${o.id}_${k}_note" aria-live="polite" hidden></p>` : '';
   /* The bars sit under the field and end where it ends: the source mark and the menu keep their columns free. */
   const barsBelow = bars ? `<span></span><div class="ctlrow below">${bars}<span class="fsrc-slot" aria-hidden="true"></span>${menu ? '<span class="fm-slot" aria-hidden="true"></span>' : ''}</div>` : '';
-  const nics = k === 'mac' ? nicsHtml(o) + mergedHtml(o) : '';
-  return `<label for="f_${o.id}_${k}">${esc(label)}</label><div class="ctlrow">${ctl}${sourceMark(o, k)}${menu}</div>${comboNoteSlot}${barsBelow}${fieldNote(o, k)}${nics}`;
+  const nics = k === 'mac' ? nicsHtml(o, !!menu) + mergedHtml(o) : '';
+  /* A device with more than one adapter: its address fields under "Main adapter", the rest under "Other adapters". */
+  const head = k === 'ip' && Array.isArray(o.nics) && o.nics.length ? `<div class="form-sec nic-sec">Main adapter${o.nicName ? `<span class="muted">${esc(o.nicName)}</span>` : ''}</div>` : '';
+  return `${head}<label for="f_${o.id}_${k}">${esc(label)}</label><div class="ctlrow">${ctl}${sourceMark(o, k)}${menu}</div>${comboNoteSlot}${barsBelow}${fieldNote(o, k)}${nics}`;
 }
 /* The records merged into this device (a dock's DNS-named one, a second record of it): kept as ignored, listed here so
    the merge is seen, with Open and Unmerge (15-review.js). */
@@ -391,13 +393,15 @@ export function mergedHtml(o){
   })}</ul>`);
 }
 /* The device's other network adapters from Lansweeper (Wi-Fi next to the cable, a second network), under the MAC address. */
-export function nicsHtml(o){
+export function nicsHtml(o, menu = false){
   const list = Array.isArray(o.nics) ? o.nics : [];
   if (!list.length) return '';
-  return String(html`<label>Other adapters</label><ul class="nics" aria-label="Other network adapters">${list.map(n => html`<li>
+  /* What kind of adapter, from its name, as the label beside it. */
+  const kind = n => /wi-?fi|wireless|wlan|802\.11/i.test(n.name || '') ? 'Wi-Fi' : /bluetooth/i.test(n.name || '') ? 'Bluetooth' : /vpn|virtual|hyper-v|vethernet|\btap\b/i.test(n.name || '') ? 'Virtual' : 'Adapter';
+  return String(html`<div class="form-sec nic-sec">Other adapters</div>${list.map(n => html`<label>${kind(n)}</label><div class="ctlrow"><div class="nic-card">
     <span class="nic-name">${n.name || 'Network adapter'}</span>
-    <span class="nic-addr mono">${n.ip}${n.mask ? html`<span class="muted"> / ${n.mask}</span>` : ''}</span>
-    <span class="nic-meta muted">${[n.mac ? html`<span class="mono">${n.mac}</span>` : '', n.dhcp === 'dhcp' ? 'DHCP' : n.dhcp === 'static' ? 'Static' : '', n.gateway ? 'gateway ' + n.gateway : ''].filter(Boolean).map((p, i) => html`${i ? ' · ' : ''}${p}`)}</span></li>`)}</ul>`);
+    <span class="nic-addr">${n.ip}${n.mask ? html`<span class="muted"> / ${n.mask}</span>` : ''}</span>
+    <span class="nic-meta muted">${[n.dhcp === 'dhcp' ? 'DHCP' : n.dhcp === 'static' ? 'Static' : '', n.gateway ? 'gateway ' + n.gateway : '', n.mac ? html`<span class="mono">${n.mac}</span>` : ''].filter(Boolean).map((p, i) => html`${i ? ' · ' : ''}${p}`)}</span></div><span class="fsrc-slot" aria-hidden="true"></span>${menu ? rawHtml('<span class="fm-slot" aria-hidden="true"></span>') : ''}</div>`)}<div class="nic-end" aria-hidden="true"></div>`);
 }
 /* Disks as Lansweeper sends them ("C: 117/237 GB; D: 812/931 GB", free/size) as one bar per drive: how full it is, and
    the space left. Returns '' when the text is not in that form. */

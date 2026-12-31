@@ -1038,7 +1038,11 @@ function Get-LsRecords {
             $nic = Select-Adapter $adapters[[string]$rec['ref']] $rec['ip']
             if ($nic) { foreach ($k in @('ip6', 'mask', 'gateway', 'dns', 'dhcp')) { $rec[$k] = $nic[$k] } }
             # Sent only when the adapters could be read; then a device with one adapter sends an empty list.
-            if ($adapters.Count) { $rec['nics'] = Get-OtherAdapters $adapters[[string]$rec['ref']] $nic $rec['ip'] }
+            if ($adapters.Count) {
+                $rec['nics'] = Get-OtherAdapters $adapters[[string]$rec['ref']] $nic $rec['ip']
+                # The main adapter's name ("Intel(R) Ethernet Connection I219-LM"), shown over its address fields.
+                $rec['nicName'] = if ($nic) { [string]$nic['name'] } else { '' }
+            }
         }
         $health = Get-HealthByAsset $conn
         foreach ($rec in $list) {

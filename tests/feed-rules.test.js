@@ -125,8 +125,10 @@ test('other network adapters: kept with valid addresses, never the main one; a p
   ], rels: [], policy: { ip: true } });
   const nics = [{ name: 'Intel Wi-Fi 6 AX201', ip: '10.50.0.7', mac: 'AA:BB:CC:00:00:02', mask: '255.255.0.0', gateway: '', dhcp: 'dhcp' },
     { name: 'Same as main', ip: '10.10.20.42' }, { name: 'Broken', ip: 'not an ip' }, { name: 'Twice', ip: '10.50.0.7' }];
-  mergeRecords(s, recordsFromJson([{ name: 'NB-A', serial: 'A1', ref: 'a', ip: '10.10.20.42', nics }, { name: 'PC-B', serial: 'B1', ref: 'b', ip: '10.10.20.43', nics }]), now);
+  mergeRecords(s, recordsFromJson([{ name: 'NB-A', serial: 'A1', ref: 'a', ip: '10.10.20.42', nics, nicName: 'Intel Ethernet I219-LM' }, { name: 'PC-B', serial: 'B1', ref: 'b', ip: '10.10.20.43', nics, nicName: 'Realtek PCIe GbE' }]), now);
   const a = s.objs.find(o => o.id === 'a'), b = s.objs.find(o => o.id === 'b');
+  assert.equal(a.nicName, 'Intel Ethernet I219-LM', 'the main adapter is named');
+  assert.equal(b.nicName, undefined, 'not on an address kept by hand');
   assert.equal(a.nics.length, 1);
   assert.equal(a.nics[0].ip, '10.50.0.7');
   assert.equal(a.nics[0].dhcp, 'dhcp');
@@ -134,7 +136,9 @@ test('other network adapters: kept with valid addresses, never the main one; a p
   assert.equal(b.nics, undefined, 'an address kept by hand keeps its adapters as they are');
   mergeRecords(s, recordsFromJson([{ name: 'NB-A', serial: 'A1', ref: 'a', ip: '10.10.20.42' }]), now);
   assert.equal(a.nics.length, 1, 'not sent: kept');
+  assert.equal(a.nicName, 'Intel Ethernet I219-LM', 'its name too');
   mergeRecords(s, recordsFromJson([{ name: 'NB-A', serial: 'A1', ref: 'a', ip: '10.10.20.42', nics: [] }]), now);
   assert.equal(a.nics, undefined, 'sent empty: removed');
+  assert.equal(a.nicName, undefined, 'sent without a name: removed');
   checkState(s);
 });
