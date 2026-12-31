@@ -1,7 +1,7 @@
 /* Pending devices: the devices a sync found (Lansweeper, AD, Entra or Intune) that wait for someone to say whether they belong
    in the inventory. Cards and Table show them (st.scope, 01-core.js); Accept makes one an ordinary device, Ignore keeps it
    out of every sync from then on, so it does not come back. Ignored devices can be brought back from their own list. */
-import { TWIN_COMPUTERS } from './name-twin.js';
+import { TWIN_COMPUTERS, hostKey, shortAndDns } from './name-twin.js';
 import { evEl, $, $$, byId, PERSONAL, TYPES, REVIEW, REVIEW_SRC, REVIEW_STALE_DAYS, dayText, hist, lastSeenOf, now, objs, rels, setWhyOf, st, toastUndo, twinOf } from './01-core.js';
 import { closeModal, confirmModal, modal } from './19-modal.js';
 import { html } from './html.js';
@@ -52,8 +52,8 @@ function indexes(){
   const key = objs.length + ':' + REVIEW.length;
   if (idx && idx.key === key) return idx;
   const add = (m, k, x) => { if (k){ const a = m.get(k); if (a) a.push(x); else m.set(k, [x]); } };
-  const inv = { serial: new Map(), name: new Map() }, wait = { serial: new Map(), name: new Map() };
-  for (const x of objs) if (x.status !== 'retired'){ add(inv.serial, realSerial(x.serial), x); add(inv.name, lc(x.name), x); }
+  const inv = { serial: new Map(), name: new Map(), short: new Map() }, wait = { serial: new Map(), name: new Map() };
+  for (const x of objs) if (x.status !== 'retired'){ add(inv.serial, realSerial(x.serial), x); add(inv.name, lc(x.name), x); add(inv.short, hostKey(x.name), x); }
   for (const x of REVIEW) if (!x.review.ignored && !x.review.merged){ add(wait.serial, realSerial(x.serial), x); add(wait.name, lc(x.name), x); }
   idx = { key, inv, wait, why: new WeakMap() };
   queueMicrotask(() => { idx = null; });
@@ -62,8 +62,12 @@ function indexes(){
 const other = (list, o) => (list || []).find(x => x !== o) || null;
 export function mergeTarget(o){
   if (!o) return null;
+  /* A person said it is a device of its own ("Not a duplicate"): it is not flagged again, as server/settle.js adds it. */
+  if (!o || o.notTwin) return null;
   const { inv } = indexes(), tw = twinOf(o);
-  return (realSerial(o.serial) && other(inv.serial.get(realSerial(o.serial)), o)) || other(inv.name.get(lc(o.name)), o)
+  /* By the host name too, unless the two have different serial numbers (two machines) or a person kept both. */
+  const byShort = (inv.short.get(hostKey(o.name)) || []).find(x => x !== o && shortAndDns(x.name, o.name) && !x.review && !x.notTwin && !(realSerial(o.serial) && realSerial(x.serial) && realSerial(o.serial) !== realSerial(x.serial))) || null;
+  return (realSerial(o.serial) && other(inv.serial.get(realSerial(o.serial)), o)) || other(inv.name.get(lc(o.name)), o) || byShort
     || (tw && tw.status !== 'retired' && objs.includes(tw) ? tw : null);
 }
 /* Why a device waits in Pending devices, in a few words, the reason that matters most first. clear: nothing about it needs a
@@ -134,7 +138,7 @@ function merge(pairs, how = ''){
       queuesMoved = add.join('\n').slice(0, 4000); delete o.queues;
     }
     const filled = [];
-    if (!dock) for (const k of ['serial', 'model', 'os', 'domain', 'mac', 'user']) if (o[k] && !t[k]){ t[k] = o[k]; filled.push(k); if (o.src && o.src[k]) (t.src ??= {})[k] = o.src[k]; }
+    if (!dock) for (const k of ['serial', 'model', 'os', 'domain', 'mac', 'user', 'adGuid']) if (o[k] && !t[k]){ t[k] = o[k]; filled.push(k); if (o.src && o.src[k]) (t.src ??= {})[k] = o.src[k]; }
     /* Only the relations moved here are checked: one that now links the device to itself, or one the device already has
        (same ends, kind, port and LAG), goes. Parallel links elsewhere are left alone. */
     const moved = rels.filter(r => r.from === o.id || r.to === o.id);
@@ -297,7 +301,9 @@ export const dupOf = o => mergeTarget(o) || twinOf(o);
 /* Does the RESOLVE way kind for each record and the device it most likely is (dupOf): merges it, keeps it as a shared
    dock, marks it as no duplicate, or makes it obsolete (retired and excluded, or ignored while still in Pending devices). */
 function resolve(kind, list){
-  const pairs = list.map(o => [o, dupOf(o)]).filter(([, t]) => t);
+  /* Two inventory devices that point at each other are one pair: the second of them is the device kept, not merged too. */
+  const pairs = [], from = new Set(), into = new Set();
+  for (const o of list){ const t = dupOf(o); if (!t || into.has(o) || from.has(t)) continue; pairs.push([o, t]); from.add(o); into.add(t); }
   if (!pairs.length) return;
   const n = pairs.length, what = n === 1 ? pairs[0][0].name : `${n} records`;
   if (kind === 'dock' || kind === 'same'){ withUndo([...new Set(pairs.flat())], `${what} merged into ${n === 1 ? pairs[0][1].name : 'their devices'}`, () => merge(pairs, kind)); return; }

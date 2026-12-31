@@ -93,16 +93,23 @@ const readable = e => {
 const bind = (client, dn, password) => client.bind(dn, password).catch(e => { throw readable(e); });
 
 /* An entry as { dn, attrs }, the attribute names in lower case, each with its values as a list. */
+/* AD's objectGUID as it writes it (5f0c1a2b-…): 16 bytes, the first three parts in reverse byte order. */
+export function guidText(b) {
+  if (!Buffer.isBuffer(b) || b.length !== 16) return '';
+  const h = b.toString('hex'), r = s => s.match(/../g).reverse().join('');
+  return `${r(h.slice(0, 8))}-${r(h.slice(8, 12))}-${r(h.slice(12, 16))}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
 function normalize(entry) {
   const attrs = {};
-  for (const [k, v] of Object.entries(entry)) if (k !== 'dn') attrs[k.toLowerCase()] = [].concat(v).map(x => Buffer.isBuffer(x) ? x.toString() : x);
+  for (const [k, v] of Object.entries(entry)) if (k !== 'dn') attrs[k.toLowerCase()] = [].concat(v).map(x => Buffer.isBuffer(x) ? (k.toLowerCase() === 'objectguid' ? guidText(x) : x.toString()) : x);
   return { dn: String(entry.dn ?? ''), attrs };
 }
 /* Paged, so a directory with more users than one answer holds is read in full. A directory that does not page answers in
    one piece instead. */
 export async function ldapSearch(client, base, filter, attributes = USER_ATTRS) {
   try {
-    const { searchEntries } = await client.search(base, { scope: 'sub', filter, attributes, paged: { pageSize: 500 } });
+    /* objectGUID is bytes: read as such, or it would come as broken text. */
+    const { searchEntries } = await client.search(base, { scope: 'sub', filter, attributes, paged: { pageSize: 500 }, explicitBufferAttributes: ['objectGUID', 'objectguid'] });
     return searchEntries.map(normalize);
   } catch (e) { throw readable(e); }
 }
@@ -282,7 +289,7 @@ export const computerBaseOf = config => {
    is not sent the LAPS password (ms-Mcs-AdmPwd, msLAPS-Password) or BitLocker recovery keys, which live on or under it.
    Written in lower case: AD does not mind, and a directory stand-in that compares names as written still answers. */
 export const COMPUTER_ATTRS = ['cn', 'dnshostname', 'memberof', 'operatingsystem', 'operatingsystemversion', 'lastlogontimestamp', 'whencreated', 'whenchanged', 'useraccountcontrol',
-  'description', 'managedby', 'location', 'serviceprincipalname', 'pwdlastset'];
+  'description', 'managedby', 'location', 'serviceprincipalname', 'pwdlastset', 'objectguid'];
 /* What a computer runs, as its service principal names tell: MSSQLSvc/db1.corp:1433 is SQL Server. Only the kinds
    known here are named; the rest (HOST, RestrictedKrbHost and the like every computer has) are left out. */
 /** @type {[RegExp, string][]} */
@@ -324,7 +331,9 @@ export function computerOf(a, dn = '') {
     os: adOs(a.operatingsystem?.[0], a.operatingsystemversion?.[0]), domain: dns.includes('.') ? dns.slice(dns.indexOf('.') + 1).toLowerCase() : '',
     logon: adDay(a.lastlogontimestamp?.[0]), created: adDay(a.whencreated?.[0]), changed: adDay(a.whenchanged?.[0]), pwdSet: adDay(a.pwdlastset?.[0]), ou: ouOf(dn), disabled: (Number(a.useraccountcontrol?.[0]) & 2) === 2,
     description: String(a.description?.[0] || '').trim().slice(0, 400), managedBy: a.managedby?.[0] ? cnOf(a.managedby[0]).slice(0, 200) : '',
-    location: String(a.location?.[0] || '').trim().slice(0, 200), services: servicesOf(a.serviceprincipalname) };
+    location: String(a.location?.[0] || '').trim().slice(0, 200), services: servicesOf(a.serviceprincipalname),
+    /* The account's own id: it stays when the computer is renamed, so the device is found again by it. */
+    guid: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(a.objectguid?.[0] || '')) ? String(a.objectguid[0]).toLowerCase() : '' };
 }
 
 /* Every computer account under the computer base, read with the service account, as computerOf gives them (one without

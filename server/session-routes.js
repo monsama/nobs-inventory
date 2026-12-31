@@ -97,8 +97,9 @@ export function registerSessionRoutes(app, ctx) {
     const t0 = Date.now();
     const failFloor = () => new Promise(r => setTimeout(r, Math.max(0, loginFailMs - (Date.now() - t0))));
     try {
-      const login = String(req.body?.login ?? '').trim().slice(0, 200);
-      const password = String(req.body?.password ?? '');
+      const str = v => typeof v === 'string' ? v : '';
+      const login = str(req.body?.login).trim().slice(0, 200);
+      const password = str(req.body?.password);
       const keys = ['login:' + login.toLowerCase(), 'ip:' + (req.ip || '')];
       if (throttle.blocked(keys)) {
         const known = db.prepare("SELECT data FROM docs WHERE kind = 'user'").all().some(r => String(JSON.parse(r.data).login || '').toLowerCase() === login.toLowerCase());
@@ -198,7 +199,7 @@ export function registerSessionRoutes(app, ctx) {
     try {
       const u = userDoc(req.user.id);
       if (!u) throw new HttpError(404, 'No such user.');
-      const clean = v => String(v ?? '').trim().slice(0, 100);
+      const clean = v => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').trim().slice(0, 100);
       const first = clean(req.body?.first), last = clean(req.body?.last), dept = clean(req.body?.dept);
       if (!first && !last) throw new HttpError(400, 'Give a first or last name.');
       /* A directory user's name and department come from the directory (the next sync would undo them here). */
@@ -209,6 +210,9 @@ export function registerSessionRoutes(app, ctx) {
           .some(o => [o.login, o.entra && o.entra.upn, ...(o.aliases || [])].some(v => v && String(v).toLowerCase().replace(/^.*\\/, '') === k.replace(/^.*\\/, '')));
         if (taken) throw new HttpError(400, 'That is the sign-in name of another person. Give your own name.');
         Object.assign(u, { first, last, name, dept }); delete u.deptFrom;
+        /* A name typed here never counts as a login (public/js/people-match.js lsLoginName): the directory sync would take
+           this record for that account's, and give it its role. */
+        if (u.source === 'lansweeper' && !u.login) u.nameByHand = true;
       }
       saveUserDoc(u); bumpUser(u.id);
       audit(db, u.id, 'changed own details');

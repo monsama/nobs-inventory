@@ -302,13 +302,14 @@ test('computer groups: the sync reads the computer accounts and gives each devic
   assert.equal(computerBaseOf({ searchBase: 'OU=Users,DC=example,DC=ch', computerBase: 'OU=Clients,DC=example,DC=ch' }), 'OU=Clients,DC=example,DC=ch');
   const computer = (cn, groups) => ({ attrs: { cn: [cn], dNSHostName: [cn.toLowerCase() + '.test.ch'], memberOf: groups.map(g => `CN=${g},OU=Groups,DC=test`), objectClass: ['computer'] } });
   const dir = await startDirectory({
-    'cn=zh-pc-0151,ou=clients,dc=test': computer('ZH-PC-0151', ['SW-Office365', 'GPO-Kiosk']),
+    'cn=zh-pc-0151,ou=clients,dc=test': { attrs: { ...computer('ZH-PC-0151', ['SW-Office365', 'GPO-Kiosk']).attrs, objectGUID: [Buffer.from('5f0c1a2b3e4d1f60a1b2c3d4e5f60718', 'hex')] } },
     'cn=zh-pc-0152,ou=clients,dc=test': computer('ZH-PC-0152', []),
     'cn=anna,ou=people,dc=test': person('anna', 'Anna Test', 'IT', ['IT-Inventory'], 'x'),
   });
   try {
     const list = await ldapListComputers(cfg(`ldap://127.0.0.1:${dir.address().port}`));
     assert.deepEqual(list.map(c => [c.name, c.groups]), [['ZH-PC-0151', ['GPO-Kiosk', 'SW-Office365']], ['ZH-PC-0152', []]], 'only computers, groups by name');
+    assert.deepEqual(list.map(c => c.guid), ['2b1a0c5f-4d3e-601f-a1b2-c3d4e5f60718', ''], 'the account\'s id read as bytes, written as AD does');
     assert.ok(dir.asked.length && !dir.asked.includes('*') && !dir.asked.some(a => /admpwd|laps|fve/i.test(a)), 'named attributes only, no LAPS or BitLocker: ' + dir.asked.join(','));
     const s = { objs: [
       { id: 'a', name: 'zh-pc-0151', status: 'active' }, { id: 'b', name: 'ZH-PC-0152.test.ch', status: 'active', adGroups: ['Old'] },

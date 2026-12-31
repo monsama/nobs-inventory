@@ -24,7 +24,7 @@ test('AD times and operating systems read the way the page shows them', () => {
   const c = computerOf({ cn: ['SRV-01'], dnshostname: ['srv-01.Corp.Example.ch'], operatingsystem: ['Windows Server 2022 Datacenter'], operatingsystemversion: ['10.0 (20348)'],
     lastlogontimestamp: ['133430688000000000'], whencreated: ['20211005123456.0Z'], pwdlastset: ['133430688000000000'], memberof: [] });
   assert.deepEqual(c, { name: 'SRV-01', dns: 'srv-01.Corp.Example.ch', groups: [], os: 'Windows Server 2022 Datacenter (10.0.20348)', domain: 'corp.example.ch', logon: '2023-10-29', created: '2021-10-05', changed: '', pwdSet: '2023-10-29', ou: '', disabled: false,
-    description: '', managedBy: '', location: '', services: [] });
+    description: '', managedBy: '', location: '', services: [], guid: '' });
   const d = computerOf({ cn: ['NB-7'], useraccountcontrol: ['4098'] }, 'CN=NB-7,OU=Notebooks,OU=Clients,DC=corp,DC=ch');
   assert.equal(d.disabled, true, 'userAccountControl 4098 has ACCOUNTDISABLE (2)');
   assert.equal(d.ou, 'Clients / Notebooks', 'the OUs, outermost first');
@@ -253,8 +253,16 @@ test('Autopilot: Intune\'s name is not given when another device has it; a model
   const s = state([{ id: 'a', name: 'SER9', serial: 'SER9', status: 'active', type: 'pc', autopilot: { groupTag: 'X' } }, { id: 'b', name: 'PC-9', status: 'active', type: 'pc', inAd: true }]);
   s.modelMap = { 'HP EliteBook': 'EliteBook 840' };
   applyGraph(s, [rec({ name: 'PC-9', serial: 'SER9' })], NOW);
-  assert.equal(s.objs[0].name, 'SER9', 'not a second PC-9');
+  // the AD account of a hybrid join: it waits in Pending as this device's second record, and Intune's name is given
+  assert.equal(s.objs[0].name, 'PC-9', 'named as in Intune');
+  assert.ok(s.objs[1].review && s.objs[1].review.src === 'ad', 'the AD-only device waits, to be merged');
+  assert.ok(s.history.b.some(h => /set up with Autopilot/.test(h.msg)), 'said why');
   assert.equal(s.objs[0].model, 'EliteBook 840', 'the renamed model, not Intune\'s');
+  // a device of that name another sync knows (Lansweeper) is another machine: the name is not given, nothing waits
+  const u = state([{ id: 'a', name: 'SER8', serial: 'SER8', status: 'active', type: 'pc', autopilot: { groupTag: 'X' } }, { id: 'b', name: 'PC-8', status: 'active', type: 'pc', inAd: true, feed: { sys: 'Lansweeper', ref: '7' } }]);
+  applyGraph(u, [rec({ name: 'PC-8', serial: 'SER8' })], NOW);
+  assert.equal(u.objs[0].name, 'SER8', 'not a second PC-8');
+  assert.ok(!u.objs[1].review);
 });
 
 test('sign-in lock: an address that signed in to a login before is not locked out by failures from elsewhere', () => {
@@ -385,4 +393,41 @@ test('a device\'s old overrides (o.ovr) become picks: false is By hand, true is 
 test('managed service accounts are no computers: the computer search leaves them out', () => {
   assert.match(COMPUTER_FILTER, /^\(&\(objectClass=computer\)/);
   for (const c of ['msDS-GroupManagedServiceAccount', 'msDS-ManagedServiceAccount', 'msDS-DelegatedManagedServiceAccount']) assert.ok(COMPUTER_FILTER.includes(`(!(objectClass=${c}))`), c);
+});
+
+test('AD objectGUID: read as AD writes it; a computer renamed in AD stays one device, renamed, and is not offered again', async () => {
+  const { guidText } = await import('../server/ldap.js');
+  const { applyComputers, listAdUnmatched } = await import('../server/ldap-sync.js');
+  const { checkState } = await import('../server/state.js');
+  // 2b1a0c5f-4d3e-... : the first three parts are stored in reverse byte order
+  assert.equal(guidText(Buffer.from('5f0c1a2b3e4d1f60a1b2c3d4e5f60718', 'hex')), '2b1a0c5f-4d3e-601f-a1b2-c3d4e5f60718');
+  assert.equal(guidText(Buffer.from('00', 'hex')), '');
+  const G = '2b1a0c5f-4d3e-601f-a1b2-c3d4e5f60718';
+  assert.equal(computerOf({ cn: ['PC-1'], objectguid: [G.toUpperCase()] }).guid, G);
+  assert.equal(computerOf({ cn: ['PC-1'], objectguid: ['\u0000garbage'] }).guid, '', 'only a GUID');
+  const s = state([{ id: 'o1', code: 'INV-0001', type: 'pc', name: 'OLD-01', serial: 'SN9', status: 'active', feed: { sys: 'Lansweeper', ref: '9' } }]);
+  applyComputers(s, [computerOf({ cn: ['OLD-01'], objectguid: [G] })], NOW);
+  assert.equal(s.objs[0].adGuid, G, 'tied to the account by its id');
+  // renamed in AD: the same device, now named NEW-01; the account is not offered as a new device
+  const renamed = [computerOf({ cn: ['NEW-01'], dnshostname: ['new-01.corp.example'], objectguid: [G] })];
+  applyComputers(s, renamed, NOW);
+  assert.equal(s.objs[0].name, 'NEW-01'); assert.ok(s.objs[0].inAd && !s.objs[0].adGone);
+  assert.ok(s.history.o1.some(h => /Active Directory: Name changed from OLD-01 to NEW-01: the computer account was renamed/.test(h.msg)));
+  assert.equal(listAdUnmatched(s, renamed).adUnmatched, 0);
+  checkState(s);
+  // a name a person gave is kept; still one device, and still not offered
+  const t = state([{ id: 'o1', code: 'INV-0001', type: 'pc', name: 'Reception PC', serial: '', status: 'active', adGuid: G, pick: { name: 'hand' } }]);
+  applyComputers(t, renamed, NOW);
+  assert.equal(t.objs[0].name, 'Reception PC'); assert.ok(t.objs[0].inAd);
+  assert.equal(listAdUnmatched(t, renamed).adUnmatched, 0);
+  // a device added from the renamed account before: the old device keeps its name and the account; the namesake has none
+  const u = state([{ id: 'o1', code: 'INV-0001', type: 'pc', name: 'OLD-01', serial: '', status: 'active', adGuid: G, inAd: true },
+    { id: 'o2', code: 'INV-0002', type: 'pc', name: 'NEW-01', serial: '', status: 'active', inAd: true }]);
+  applyComputers(u, renamed, NOW);
+  assert.equal(u.objs[0].name, 'OLD-01', 'not a second NEW-01'); assert.ok(u.objs[0].inAd);
+  assert.ok(!u.objs[1].inAd, 'the account is the other device\'s');
+  // a re-joined computer (a new account of the same name, a new id): found by its name, tied to the new id
+  const v = state([{ id: 'o1', code: 'INV-0001', type: 'pc', name: 'PC-5', serial: '', status: 'active', adGuid: G }]);
+  applyComputers(v, [computerOf({ cn: ['PC-5'], objectguid: ['11111111-2222-3333-4444-555555555555'] })], NOW);
+  assert.equal(v.objs[0].adGuid, '11111111-2222-3333-4444-555555555555');
 });

@@ -25,6 +25,9 @@ export function registerSheetRoutes(app, ctx) {
     try {
       const opts = reportOptions({ ...req.query, ...(req.method === 'POST' ? { ids: (req.body || {}).ids } : {}), kind: req.params.kind });
       if (opts.kind !== req.params.kind) throw new HttpError(404, 'No such report.');
+      /* One at a time for each person and two at a time in all, as the lists below: a PDF takes the server a second. */
+      if (making.has(req.user.id) || making.size >= 2) throw new HttpError(429, 'A file is being made already. Try again in a moment.');
+      making.add(req.user.id); res.on('close', () => making.delete(req.user.id));
       const s = scopeState(loadState(db), scopeOf(req.user)), r = buildReport(s, opts);
       const day = new Date().toISOString().slice(0, 10), base = `nobs-${opts.kind}${opts.kind === 'costs' ? '-' + opts.year : ''}${opts.kind === 'handback' ? '-' + opts.id.replace(/[^\w-]/g, '_') : ''}-${day}`;
       if (opts.kind === 'stocktake' && !(s.stocktakes || []).some(t => t.id === opts.id && t.finished)) throw new HttpError(404, 'No such stocktake.');

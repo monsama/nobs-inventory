@@ -82,3 +82,32 @@ test('a backup file cannot bring in a person with a role whom Microsoft sign-in 
   assert.equal(s.users.find(u => u.id === 'u-y').role, 'viewer', 'a device owner without any way to sign in comes back as it was');
   db.close();
 });
+
+test('the first admin password goes to the built-in account only; a name typed by a person is no login; odd input is a plain refusal', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const { openDb } = await import('../server/db.js');
+  const { bootstrap } = await import('../server/index.js');
+  const { loadState, saveState } = await import('../server/state.js');
+  const { checkLocalPassword } = await import('../server/auth.js');
+  const { exactKeys } = await import('../public/js/people-match.js');
+  const { reportOptions } = await import('../public/js/reports.js');
+  const db = openDb(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ni-bs-')), 'i.db'));
+  bootstrap(db, { NI_ADMIN_PASSWORD: 'firstpass12345' }, () => {});
+  const s = loadState(db);
+  s.users[0].login = 'it-admin';
+  s.users.push({ id: 'ldap-admin', login: 'admin', name: 'Directory Admin', source: 'ldap', active: true, role: 'admin' });
+  saveState(db, s);
+  bootstrap(db, { NI_ADMIN_PASSWORD: 'firstpass12345' }, () => {});
+  assert.equal(checkLocalPassword(db, 'ldap-admin', 'firstpass12345'), false, 'a directory account called admin gets no local password');
+  db.close();
+  // a Lansweeper person's one-word name is their login, unless they typed it themselves
+  assert.ok(exactKeys({ source: 'lansweeper', name: 'janna' }).has('janna'));
+  assert.ok(!exactKeys({ source: 'lansweeper', name: 'janna', nameByHand: true }).has('janna'));
+  assert.equal(reportOptions({ kind: 'constructor', group: '__proto__' }).kind, 'inventory');
+  assert.equal(reportOptions({ group: 'constructor' }).group, 'site');
+  const srv = await startServer();
+  try {
+    const r = await srv.call('POST', '/api/login', { body: { login: { toString: 1 }, password: 'x' } });
+    assert.equal(r.status, 401, 'a login that is no text is a failed sign-in, not a server error');
+  } finally { await srv.close(); }
+});

@@ -19,8 +19,8 @@ const STATUS_LABEL = { active: 'In use', stock: 'In stock', retired: 'Retired' }
 
 /* The options a report may be asked for, made safe: unknown values fall back to the defaults. */
 export function reportOptions(q = {}, today = new Date()) {
-  const kind = REPORTS[q.kind] ? q.kind : 'inventory';
-  const group = GROUPS[q.group] ? q.group : 'site';
+  const kind = Object.hasOwn(REPORTS, String(q.kind)) ? q.kind : 'inventory';
+  const group = Object.hasOwn(GROUPS, String(q.group)) ? q.group : 'site';
   const years = Math.min(15, Math.max(1, Math.round(Number(q.years)) || 5));
   const y = Math.round(Number(q.year));
   const year = y >= 2000 && y <= 2100 ? y : today.getFullYear();
