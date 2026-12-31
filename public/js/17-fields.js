@@ -110,10 +110,10 @@ export const avEntries = o => String(o.av || '').split(';').map(x => x.trim()).f
    With edit, a remove button per entry, a combo to add one and a hidden input holding the whole text (data-k="av"). */
 export function avCtl(o, id, edit){
   const items = avEntries(o);
-  /* The scan state Lansweeper adds ("scanning on, up to date") is only shown while the sync keeps it current. */
-  const live = lsLive() && feedLinked(o);
+  /* The scan state Lansweeper or Intune adds ("scanning on, up to date") is only shown while that sync keeps it current. */
+  const live = (o.src || {}).av === 'graph' ? !!(o.graph && !o.graph.gone) : lsLive() && feedLinked(o);
   /* Laid out like Attachments: one entry per product, its scan state as chips, a field to add another underneath. */
-  const STATE = { 'scanning on': ['ok', 'Scanning on'], 'scanning off': ['bad', 'Scanning off'], 'up to date': ['ok', 'Up to date'], 'out of date': ['warn', 'Out of date'] };
+  const STATE = { 'scanning on': ['ok', 'Scanning on'], 'scanning off': ['bad', 'Scanning off'], 'up to date': ['ok', 'Up to date'], 'out of date': ['warn', 'Out of date'], 'reboot pending': ['warn', 'Reboot pending'] };
   const entry = (x, i) => {
     const [name, ...rest] = x.split(',').map(t => t.trim());
     const chips = live ? rest.map(t => { const s = STATE[t.toLowerCase()]; return s ? `<span class="chip ${s[0]}">${s[1]}</span>` : `<span class="chip">${esc(t)}</span>`; }).join('') : '';

@@ -90,6 +90,7 @@ test('the sync reads the apps only when Settings says so, and only for the devic
     const fake = async (url, opts) => {
       url = String(url);
       if (url.includes('/oauth2/')) return reply(200, { access_token: 'T' });
+      if (url.endsWith('/$batch') && JSON.parse(opts.body).requests[0].url.includes('windowsProtectionState')) return reply(200, { responses: JSON.parse(opts.body).requests.map(r => ({ id: r.id, status: 404, body: {} })) });
       if (url.endsWith('/$batch')) { const b = JSON.parse(opts.body); asked.push(...b.requests.map(r => /managedDevices\/([^/]+)\//.exec(r.url)[1])); return reply(200, { responses: b.requests.map(r => ({ id: r.id, status: 200, body: { value: [{ displayName: 'Slack', version: '4' }, { displayName: 'Microsoft.Photos', version: '1' }] } })) }); }
       if (url.includes('/deviceManagement/managedDevices')) return reply(200, { value: [
         { id: 'im1', azureADDeviceId: 'a1', deviceName: 'MAC-1', serialNumber: 'MAC1', operatingSystem: 'macOS', managementAgent: 'mdm' },

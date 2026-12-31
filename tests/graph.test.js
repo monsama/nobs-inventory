@@ -317,7 +317,9 @@ test('Secure Boot: asked of the Windows devices Intune manages, in batches of 20
     url = String(url);
     if (url.includes('/oauth2/')) return reply(200, { access_token: 'GRAPH' });
     if (url.endsWith('/$batch')) {
-      const b = JSON.parse(opts.body); batches.push(b.requests.length);
+      const b = JSON.parse(opts.body);
+      if (b.requests[0].url.includes('windowsProtectionState')) return reply(200, { responses: b.requests.map(r => ({ id: r.id, status: 404, body: {} })) });
+      batches.push(b.requests.length);
       return reply(200, { responses: b.requests.map(r => {
         const id = /managedDevices\/([^?]+)/.exec(r.url)[1];
         if (refuse) return { id: r.id, status: 403, body: {} };
@@ -402,4 +404,48 @@ test('a PC added from Graph that Intune shows as a laptop, or named as a noteboo
   assert.deepEqual(s.objs.map(o => o.type), ['notebook', 'pc', 'notebook', 'notebook', 'pc', 'pc']);
   assert.match(s.history.c[0].msg, /Intune says laptop/);
   assert.equal(graphType({}, { platform: 'Windows', name: 'X-1', chassis: 'laptop' }), 'notebook', 'a new one is a notebook from the start');
+});
+
+test('Antivirus from Intune: Defender as the push writes it, beside Lansweeper, kept when Graph cannot answer', async () => {
+  const { fetchGraphAll, applyGraph, protectionText } = await import('../server/graph.js');
+  assert.equal(protectionText({ malwareProtectionEnabled: true, realTimeProtectionEnabled: true, signatureUpdateOverdue: false, deviceState: 'clean' }), 'Windows Defender, scanning on, up to date');
+  assert.equal(protectionText({ malwareProtectionEnabled: true, realTimeProtectionEnabled: false, signatureUpdateOverdue: true, deviceState: 'rebootPending' }), 'Windows Defender, scanning OFF, out of date, reboot pending');
+  assert.equal(protectionText({ malwareProtectionEnabled: false, realTimeProtectionEnabled: false }), '', 'Defender off: another product protects it');
+  const reply = (status, json) => ({ ok: status === 200, status, json: async () => json });
+  const managed = [
+    { id: 'm1', azureADDeviceId: 'aad-1', deviceName: 'PC-1', serialNumber: 'S1', operatingSystem: 'Windows', managementAgent: 'mdm' },
+    { id: 'm2', azureADDeviceId: 'aad-2', deviceName: 'PC-2', serialNumber: 'S2', operatingSystem: 'Windows', managementAgent: 'mdm' },
+    { id: 'i1', azureADDeviceId: 'aad-3', deviceName: 'IPHONE', serialNumber: 'S3', operatingSystem: 'iOS', managementAgent: 'mdm' }];
+  let throttle = false;
+  const asked = [];
+  const fakeFetch = async (url, opts) => {
+    url = String(url);
+    if (url.includes('/oauth2/')) return reply(200, { access_token: 'GRAPH' });
+    if (url.endsWith('/$batch')) {
+      const b = JSON.parse(opts.body);
+      return reply(200, { responses: b.requests.map(r => {
+        const id = /managedDevices\/([^/?]+)/.exec(r.url)[1]; asked.push(id);
+        if (throttle) return { id: r.id, status: 429, body: {} };
+        return { id: r.id, status: 200, body: id === 'm1' ? { malwareProtectionEnabled: true, realTimeProtectionEnabled: true, signatureUpdateOverdue: false, rebootRequired: true } : { malwareProtectionEnabled: false } };
+      }) });
+    }
+    if (url.includes('/deviceManagement/managedDevices')) return reply(200, { value: managed });
+    return reply(200, { value: [] });
+  };
+  const got = await fetchGraphAll(cfg, NOW, fakeFetch);
+  assert.deepEqual(asked.sort(), ['m1', 'm2'], 'the Windows devices only');
+  const by = id => got.records.find(r => r.intuneId === id);
+  assert.equal(by('m1').av, 'Windows Defender, scanning on, up to date, reboot pending');
+  assert.equal(by('m2').av, undefined);
+  const s = { objs: [
+    { id: 'o1', name: 'PC-1', serial: 'S1', type: 'pc', status: 'active', ovr: {} },
+    { id: 'o2', name: 'PC-2', serial: 'S2', type: 'pc', status: 'active', ovr: {}, av: 'Cortex XDR, scanning on, up to date', src: { av: 'ls' }, feed: { sys: 'Lansweeper', ref: '2' } }], history: {} };
+  applyGraph(s, got.records, NOW);
+  assert.equal(s.objs[0].av, 'Windows Defender, scanning on, up to date, reboot pending', 'an empty field is filled from Intune');
+  assert.equal(s.objs[0].src.av, 'graph');
+  assert.equal(s.objs[1].av, 'Cortex XDR, scanning on, up to date', 'what Lansweeper says stays');
+  throttle = true;
+  const again = await fetchGraphAll(cfg, NOW, fakeFetch);
+  applyGraph(s, again.records, NOW);
+  assert.equal(s.objs[0].vals.av.graph[0], 'Windows Defender, scanning on, up to date, reboot pending', 'throttled: what Intune said stays');
 });

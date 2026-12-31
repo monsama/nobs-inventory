@@ -153,7 +153,11 @@ try {
   await page.evaluate(async () => { const c = await import('/js/01-core.js'); c.st.feedOn = false; (await import('/js/02-views.js')).openObj('o1'); });
   await page.waitForSelector('.avpick .avitem');
   assert.deepEqual(await page.$$eval('.avpick .avitem', is => is.map(i => i.querySelector('b').textContent.trim())), ['Windows Defender', 'SentinelOne']);
-  await page.evaluate(async () => { (await import('/js/01-core.js')).st.feedOn = true; });
+  // from Intune, the state shows while Graph has the device, the sync of Lansweeper paused or not; a reboot pending too
+  await page.evaluate(async () => { const c = await import('/js/01-core.js'), o = c.byId('o1'); o._av = o.av; o.av = 'Windows Defender, scanning on, up to date, reboot pending'; o.src = { ...(o.src || {}), av: 'graph' }; o._g = o.graph; o.graph = { id: 'g1', seen: '2026-12-01' }; (await import('/js/02-views.js')).openObj('o1'); });
+  await page.waitForSelector('.avpick .av-state');
+  assert.deepEqual(await page.$$eval('.avpick .av-state .chip', cs => cs.map(c => c.textContent.trim())), ['Scanning on', 'Up to date', 'Reboot pending']);
+  await page.evaluate(async () => { const c = await import('/js/01-core.js'), o = c.byId('o1'); o.av = o._av; delete o._av; delete o.src.av; o.graph = o._g; delete o._g; if (!o.graph) delete o.graph; c.st.feedOn = true; });
 
   // the other network adapters show under the MAC address, are found by the search, and count as an address in use
   await page.evaluate(async () => { const c = await import('/js/01-core.js'); c.byId('o2').nics = [{ name: 'Intel Wi-Fi 6 AX201', ip: '10.50.0.7', mac: 'aa:bb:cc:00:00:02', mask: '255.255.0.0', dhcp: 'dhcp' }]; c.byId('o2').nicName = 'Intel Ethernet I219-LM'; (await import('/js/02-views.js')).openObj('o2'); });
