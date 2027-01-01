@@ -1112,6 +1112,8 @@ export const retiredLeftOut = () => retiredHidden() ? filteredAsIs(st.q.trim().t
 const FILTER_TESTS = {
   type: o => ofTypeSel(o, st.type) && (!st.srvKind || st.type !== 'server' || kindOf(o) === st.srvKind),
   loc: o => !st.loc || (st.loc.includes(' / ') ? o.loc === st.loc : String(o.loc || '').split(' / ')[0] === st.loc),
+  /* The devices whose AD location (or print queue's, or user's office) says this text: a click on it in the list. */
+  dirLoc: o => !st.dirLoc || String((dirLocOf(o) || {}).text || '').toLowerCase() === String(st.dirLoc).toLowerCase(),
   status: o => (!st.status || o.status === st.status) && (!st.live || o.status !== 'retired'),
   newWeek: o => !st.newWeek || addedRecently(o),
   warranty: o => !st.warranty || warrantyState(o) === st.warranty,

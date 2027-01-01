@@ -9,7 +9,7 @@ import { sourcesPanel } from './18-sources.js';
 import { accessoriesHtml, canAddPorts, comboHtml, comboNote, notesHtml, extraFields, fieldMenu, ipClash, propRow, savedAt, typeFieldsOf, FIELD_GROUPS, fieldGroup, groupIndex, nicsHtml, mergedHtml } from './17-fields.js';
 import './srcpick.js';
 import { dateValue } from './datefield.js';
-import { reviewBanner, bindReviewBanner, mergeTarget, resolveModal, reviewDo } from './15-review.js';
+import { reviewBanner, bindReviewBanner, mergeTarget, pendingDupOf, resolveModal, reviewDo } from './15-review.js';
 import { bindDeviceResp, deviceRespPanel } from './11-contacts.js';
 import { bindDeviceLinks, deviceLinksPanel } from './12-links.js';
 import { bindMaint, maintPanel } from './26-maintenance.js';
@@ -165,6 +165,8 @@ export function retireModal(o){
    the top of its page, with the device to open and, to clean it up, Merge: its address goes to that device as a dock's
    adapter, and it is kept as ignored so no sync brings it back. A device still waiting in Pending devices is said so. */
 function twinBanner(o){
+  /* A waiting record's banner says it already (reviewBanner), with Merge. */
+  if (pendingDupOf(o)) return '';
   const tw = twinOf(o);
   /* The device itself says so too: its probable second records, to open or resolve from here. */
   const tws = twinsOf(o);
@@ -1010,7 +1012,7 @@ export function renderObj(o){
     const tr = $('#twResolve'); if (tr) tr.onclick = () => resolveModal(tws);
   }
   if (tw){
-    $('#twOpen').onclick = () => openObj(tw.id);
+    const to = $('#twOpen'); if (to) to.onclick = () => openObj(tw.id);
     const tr = $('#twResolve'); if (tr) tr.onclick = () => resolveModal([o]);
     const tm = $('#twMerge');
     if (tm) tm.onclick = () => reviewDo('merge', [o]);

@@ -224,7 +224,7 @@ export function enterCheck(type = null){
   if (!LIST_TABS.includes(st.tab)) st.tab = 'cards';
 }
 export function resetFilters(){
-  st.type = st.srvKind = st.loc = st.status = st.warranty = st.supFilter = st.seen = st.gone = st.where = st.adGroup = st.intune = st.osFam = st.resp = st.person = st.quality = st.ids = st.handField = null; st.scanOld = st.ipOnly = st.twins = st.live = st.newWeek = false; st.q = '';
+  st.type = st.srvKind = st.loc = st.dirLoc = st.status = st.warranty = st.supFilter = st.seen = st.gone = st.where = st.adGroup = st.intune = st.osFam = st.resp = st.person = st.quality = st.ids = st.handField = null; st.scanOld = st.ipOnly = st.twins = st.live = st.newWeek = false; st.q = '';
   Object.values(TBL).forEach(t => { t.filters = {}; }); saveTBL();
 }
 /** A filter typed under a column of the device table counts too: Clear filters clears it. */
@@ -257,6 +257,7 @@ export function renderFilterBar(){
     typeSelLabel(st.type) && ['type', 'Type', typeSelLabel(st.type)],
     st.type === 'server' && st.srvKind && SRV_KINDS[st.srvKind] && ['srvKind', 'Kind', SRV_KINDS[st.srvKind]],
     st.loc && ['loc', 'Location', st.loc],
+    st.dirLoc && ['dirLoc', 'AD location', st.dirLoc],
     st.status && STATUS[st.status] && ['status', 'Status', STATUS[st.status].label],
     st.live && ['live', '', 'Not retired'],
     st.warranty && ['warranty', 'Warranty', st.warranty === 'soon' ? `ends within ${WARRANTY_SOON_DAYS} days` : 'ended'],
@@ -434,7 +435,7 @@ export function placeSide(){
   const g = $('#sideGrip'); if (g){ g.setAttribute('aria-valuenow', String(sidePinned() ? sideWidth() : 0)); g.setAttribute('aria-valuemin', '0'); g.setAttribute('aria-valuemax', String(SIDE_MAX)); }
   const rail = $('#sideRail'); if (rail) rail.setAttribute('aria-expanded', String(sidePinned()));
   const sb = $('#sideBtn');
-  const n = $('#sideN'); if (n){ const k = [st.type, st.srvKind, st.loc, st.status, st.warranty, st.supFilter, st.seen, st.gone, st.where, st.adGroup, st.intune, st.osFam, st.resp, st.quality, st.handField].filter(Boolean).length + (st.scanOld ? 1 : 0) + (st.twins ? 1 : 0) + (st.live ? 1 : 0) + (st.newWeek ? 1 : 0); n.textContent = String(k); n.hidden = !k; const rl = $('#sideRail'); if (rl) rl.setAttribute('aria-label', `Show the filters${k ? `, ${k} in force` : ''}`); if (sb) sb.setAttribute('aria-label', `Filters${k ? `, ${k} in force` : ''}${sidePinned() ? ', kept open' : ''}`); }
+  const n = $('#sideN'); if (n){ const k = [st.type, st.srvKind, st.loc, st.dirLoc, st.status, st.warranty, st.supFilter, st.seen, st.gone, st.where, st.adGroup, st.intune, st.osFam, st.resp, st.quality, st.handField].filter(Boolean).length + (st.scanOld ? 1 : 0) + (st.twins ? 1 : 0) + (st.live ? 1 : 0) + (st.newWeek ? 1 : 0); n.textContent = String(k); n.hidden = !k; const rl = $('#sideRail'); if (rl) rl.setAttribute('aria-label', `Show the filters${k ? `, ${k} in force` : ''}`); if (sb) sb.setAttribute('aria-label', `Filters${k ? `, ${k} in force` : ''}${sidePinned() ? ', kept open' : ''}`); }
 }
 /* The Filters button says whether the drawer is open, however it closes (Escape, a tap beside it, a filter picked). */
 new MutationObserver(() => { const b = $('#sideBtn'); if (b) b.setAttribute('aria-expanded', String(document.body.classList.contains('side-open'))); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
