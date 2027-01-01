@@ -2,7 +2,7 @@
    in the inventory. Cards and Table show them (st.scope, 01-core.js); Accept makes one an ordinary device, Ignore keeps it
    out of every sync from then on, so it does not come back. Ignored devices can be brought back from their own list. */
 import { TWIN_COMPUTERS, hostKey, shortAndDns } from './name-twin.js';
-import { evEl, $, $$, byId, PERSONAL, TYPES, REVIEW, REVIEW_SRC, REVIEW_STALE_DAYS, dayText, hist, lastSeenOf, now, objs, rels, setWhyOf, st, toastUndo, twinOf } from './01-core.js';
+import { evEl, $, $$, byId, PERSONAL, TYPES, REVIEW, REVIEW_SRC, REVIEW_STALE_DAYS, dayText, hist, lastSeenOf, now, objs, rels, setWhyOf, st, toastUndo, twinOf, twinWhy } from './01-core.js';
 import { closeModal, confirmModal, modal } from './19-modal.js';
 import { html } from './html.js';
 import { unplace } from './03-object-modals.js';
@@ -367,10 +367,32 @@ export function resolveModal(list){
   $$('[name=dupWay]').forEach(r => r.onchange = label); label();
   ok.onclick = () => { const k = $('[name=dupWay]:checked').value; closeModal(); reviewDo(k, list); };
 }
+/* A waiting record that is most likely a second record of a device here: the device (its page says it in one banner,
+   with Merge as the way to go, instead of a Pending banner and a duplicate banner side by side). */
+export function pendingDupOf(o){
+  if (!o || !o.review || o.review.ignored) return null;
+  const t = mergeTarget(o), tw = twinOf(o);
+  return t && (!tw || tw === t) ? t : null;
+}
+/* What the record and the device have in common: same name, IP and MAC address, no serial number. */
+function sameFacts(o, t){
+  const same = [lc(o.name) === lc(t.name) ? 'name' : '', o.ip && o.ip === t.ip ? 'IP' : '', o.mac && lc(o.mac) === lc(t.mac) ? 'MAC address' : ''].filter(Boolean);
+  const s = same.length > 1 ? `${same.slice(0, -1).join(', ')} and ${same[same.length - 1]}` : same[0] || '';
+  const serial = realSerial(o.serial) ? (realSerial(t.serial) === realSerial(o.serial) ? 'same serial number' : '') : 'no serial number';
+  return [s && `same ${s === 'IP' ? 'IP address' : s}`, serial].filter(Boolean).join(', ');
+}
+function dupBanner(o, t, edit){
+  const tw = twinOf(o), facts = sameFacts(o, t), reason = waitReason(o).text, cut = reason.indexOf(': ');
+  const why = o.review.vm ? `the hypervisor's record of it, as Lansweeper lists a virtual machine twice${facts ? ` (${facts})` : ''}`
+    : tw === t ? twinWhy(o) : facts || (cut >= 0 ? reason.slice(cut + 2) : reason);
+  return html`<div class="rv-banner warn"><span><b>Probably a second record of ${t.name} (${t.code})</b>: ${why}. It waits in Pending devices, not in the inventory.</span><button type="button" data-rvpage="open">Open ${t.name}</button>${edit ? html`<button type="button" data-rvpage="resolve" title="Keep both, add as a docking station, or make it obsolete">Other ways…</button><button type="button" class="primary" data-rvpage="merge" title="Folds it into ${t.name}; it is kept as ignored, so no sync brings it back">Merge into ${t.name}</button>` : ''}</div>`;
+}
 /* The device page of a device waiting for review says so, with the same two buttons. */
 export function reviewBanner(o){
   if (!o || !o.review) return '';
   const edit = isAdmin(), src = REVIEW_SRC[o.review.src] || o.review.src;
+  const dup = pendingDupOf(o);
+  if (dup) return String(dupBanner(o, dup, edit));
   return String(o.review.ignored
     ? html`<div class="rv-banner off"><span>${o.review.merged && byIdOf(o.review.merged) ? html`Merged into <b>${byIdOf(o.review.merged).name}</b> and` : `Ignored: found by ${src},`} kept out of the inventory and every sync.</span>${edit ? html`<button type="button" data-rvpage="restore" title="Take it off the ignored list: it waits in Pending devices again${o.review.merged ? ', and leaves the device it was merged into' : ''}">${o.review.merged ? '↩ Unmerge' : '↩ Unignore'}</button>${o.review.merged ? '' : html`<button type="button" class="rv-yes" data-rvpage="accept" title="Unignore and take it into the inventory">✓ Accept</button>`}` : ''}</div>`
     : html`<div class="rv-banner"><span>Pending: found by ${src}, not in any list, count or cost yet. <b>${waitReason(o).text}${waitReason(o).clear ? ': it can be added' : ''}.</b></span>${edit ? html`<button type="button" class="rv-no" data-rvpage="ignore">✕ Ignore</button>${mergeTarget(o) ? html`<button type="button" data-rvpage="merge" title="Fold it into the device the inventory has; it is kept as ignored">Merge into ${mergeTarget(o).name} (${mergeTarget(o).code})</button>` : ''}<button type="button" class="rv-yes" data-rvpage="accept">✓ Accept</button>` : ''}</div>`);
@@ -380,6 +402,8 @@ export function reviewBanner(o){
 export function bindReviewBanner(o){
   $$('[data-rvpage]').forEach(b => b.onclick = () => {
     const k = b.dataset.rvpage;
+    if (k === 'open'){ const t = pendingDupOf(o); if (t) import('./02-views.js').then(v => v.openObj(t.id)); return; }
+    if (k === 'resolve'){ resolveModal([o]); return; }
     /* The next one waiting, taken before this one leaves the list: opened once this one is done, so a record after
        record is worked through without going back to the list. */
     const waiting = REVIEW.filter(x => x.review && !x.review.ignored);

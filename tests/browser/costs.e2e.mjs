@@ -39,7 +39,7 @@ try {
   await page.waitForSelector('.card');
 
   // a price typed with a comma is saved as a number
-  await page.click('.card[data-open=o2]'); await page.waitForSelector('.obj .form');
+  await page.click('.card[data-open=o2] .c-name'); await page.waitForSelector('.obj .form');
   await page.fill('[data-k=price]', "1'499,50"); await page.locator('[data-k=price]').press('Tab');
   await page.fill('[data-k=supplier]', 'Brack'); await page.locator('[data-k=supplier]').press('Tab');
   await page.waitForFunction(async () => (await import('/js/01-core.js')).byId('o2').price === 1499.5);

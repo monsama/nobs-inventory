@@ -131,14 +131,14 @@ const dirLine = o => { const d = dirLocOf(o); if (!d || d.state === 'same') retu
   const who = `${d.src === 'AD' ? 'AD location' : d.src === 'Print queue' ? 'Location of its print queue on the print server' : 'Office of the user'} “${d.text}”`;
   const tip = d.state === 'new' ? (d.auto ? `${who} is no room here yet: the next AD sync makes it a room (Settings → Locations)` : `${who} is no room here yet: add it, or map it to a room, in Settings → Locations`)
     : d.state === 'fill' ? `${who} is the room ${d.room}; this device has no room yet` : `${who} is the room ${d.room}, not ${o.loc}`;
-  return html`<span class="c-lsrc ls-${d.state}" title="${tip}">${d.src === 'Print queue' ? 'Queue location' : d.src}: ${d.text}</span>`; };
+  return html`<span class="c-lsrc ls-${d.state}" title="${tip}" data-godirloc="${d.text}" role="button" tabindex="0">${d.src === 'Print queue' ? 'Queue location' : d.src}: ${d.text}</span>`; };
 const locCell = (o, idx) => {
   const dl = dirLine(o);
   /* The room line: its own room, else its host's, else the host a virtual machine runs on. */
   const h = !o.loc && hostOf(o, idx), r = !o.loc && !(h && h.loc) && runsOn(o, idx);
-  const first = o.loc ? html`<span class="c-ll" title="${o.loc}">${shortLoc(o.loc)}</span>` : h && h.loc ? html`<span class="c-ll" title="${h.loc}, from ${h.name}">${shortLoc(h.loc)}</span>` : r ? html`<span class="c-ll sub${r.status === 'retired' ? ' warn' : ''}" title="${r.status === 'retired' ? `${r.name}, the host it runs on, is retired` : `Runs on ${r.name}`}">on ${r.name}${r.status === 'retired' ? ' (retired)' : ''}</span>` : '';
+  const first = o.loc ? html`<span class="c-ll" title="${o.loc}" data-goloc="${o.loc}" role="button" tabindex="0">${shortLoc(o.loc)}</span>` : h && h.loc ? html`<span class="c-ll" title="${h.loc}, from ${h.name}">${shortLoc(h.loc)}</span>` : r ? html`<span class="c-ll sub${r.status === 'retired' ? ' warn' : ''}" title="${r.status === 'retired' ? `${r.name}, the host it runs on, is retired` : `Runs on ${r.name}`}">on ${r.name}${r.status === 'retired' ? ' (retired)' : ''}</span>` : '';
   if (dl) return first ? html`<span class="c-loc has-src">${first}${dl}</span>` : html`<span class="c-loc">${dl}</span>`;
-  if (o.loc) return html`<span class="c-loc" title="${o.loc}">${shortLoc(o.loc)}</span>`;
+  if (o.loc) return html`<span class="c-loc" title="${o.loc}"><span class="c-go" data-goloc="${o.loc}" role="button" tabindex="0">${shortLoc(o.loc)}</span></span>`;
   if (h && h.loc) return html`<span class="c-loc" title="${h.loc}, from ${h.name}">${shortLoc(h.loc)}</span>`;
   return r ? html`<span class="c-loc sub">on ${r.name}</span>` : html`<span class="c-loc"></span>`;
 };
@@ -488,6 +488,16 @@ document.addEventListener('click', e => {
   e.preventDefault(); e.stopImmediatePropagation();
   resolveModal(c.dataset.resolve.split(',').map(byId).filter(Boolean));
 }, true);
+/* A room or an AD location in the list shows every device there instead of opening the card (Enter does the same). */
+const goLoc = e => {
+  const c = evEl(e).closest && evEl(e).closest('#view [data-goloc], #view [data-godirloc]'); if (!c) return;
+  if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if ('goloc' in c.dataset){ st.loc = c.dataset.goloc; st.dirLoc = null; } else { st.dirLoc = c.dataset.godirloc; st.loc = null; }
+  view(); window.scrollTo(0, 0);
+};
+document.addEventListener('click', goLoc, true);
+document.addEventListener('keydown', goLoc, true);
 /* The ports chip of a switch opens its Ports tab instead of the card. */
 document.addEventListener('click', e => {
   const c = evEl(e).closest && evEl(e).closest('#view [data-goports]'); if (!c) return;
